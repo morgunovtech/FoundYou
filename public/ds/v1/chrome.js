@@ -127,14 +127,25 @@
      menu (so Escape and the arrows work) and when a menu closes. Chrome then
      paints the keyboard focus ring around a button the visitor has just
      clicked with the mouse. A focus that follows a pointer action is marked
-     with data-pointer-focus, and components.css draws no ring on it; any key
-     press removes the mark, so keyboard navigation keeps its ring. */
+     with data-pointer-focus, and components.css draws no ring on it; a key
+     press removes the mark, so keyboard navigation keeps its ring. A modifier
+     on its own, or a shortcut with ⌘ / Ctrl / Alt, is not navigation: ⌘⇧4 for
+     a screenshot used to paint the ring around the menu just opened with the
+     mouse. */
   let byPointer = false;
+  const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'Fn', 'OS'];
   document.addEventListener('pointerdown', () => { byPointer = true; }, true);
-  document.addEventListener('keydown', () => {
+  document.addEventListener('keydown', (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || MODIFIER_KEYS.includes(event.key)) return;
     byPointer = false;
     dropdowns.forEach((d) => d.toggle.removeAttribute('data-pointer-focus'));
   }, true);
+  /* What a visitor can reach in a panel: its links and buttons that are
+     rendered. In the folded «Меню» the group's toggle is in the panel's markup
+     but not on the screen (display: none) — the arrows stopped on it for good,
+     and the three items after it could not be reached with them. */
+  const itemsOf = (d) =>
+    Array.from(d.panel.querySelectorAll('button, a')).filter((el) => el.getClientRects().length > 0);
   const focusToggle = (d, options) => {
     if (byPointer) d.toggle.setAttribute('data-pointer-focus', '');
     d.toggle.focus(options);
@@ -172,7 +183,7 @@
          event.detail === 0 means a synthesised keyboard activation; pointer
          activation reports a positive click count. */
       if (willOpen && event.detail === 0) {
-        d.panel.querySelector('button, a')?.focus();
+        itemsOf(d)[0]?.focus();
       } else if (willOpen && !d.root.contains(document.activeElement)) {
         /* Pointer open: the mousedown above kept focus where it was (possibly
            on <body>). Park it on the toggle so Escape, arrows and the
@@ -197,7 +208,7 @@
     });
     d.root.addEventListener('keydown', (event) => {
       if (!d.root.classList.contains('is-open')) return;
-      const items = Array.from(d.panel.querySelectorAll('button, a'));
+      const items = itemsOf(d);
       if (!items.length) return;
       const i = items.indexOf(document.activeElement);
       if (event.key === 'ArrowDown') {
@@ -220,10 +231,11 @@
     if (!event.target.closest('.v4-dropdown')) closeDropdowns();
   });
 
-  /* The mobile nav panel only exists ≤640px: crossing that boundary with a
-     panel open (rotation, window resize) would leave the hidden toggle at
-     aria-expanded="true" and the inline links under the open-panel handlers. */
-  onMediaChange(window.matchMedia('(max-width: 640px)'), () => closeDropdowns());
+  /* The «Меню» nav panel only exists ≤960px (v4.0.0; 640px before): crossing
+     that boundary with a panel open (rotation, window resize) would leave the
+     hidden toggle at aria-expanded="true" and the inline links under the
+     open-panel handlers. */
+  onMediaChange(window.matchMedia('(max-width: 960px)'), () => closeDropdowns());
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
@@ -263,7 +275,9 @@
 
   /* --- Anchor navigation (handles repeated clicks on same anchor) --- */
 
-  const navLinks = Array.from(document.querySelectorAll('.v4-bar-mid a[href^="#"]'));
+  /* The on-page line under the hero (v3.0.0) holds a page's section links;
+     the bar keeps them on pages of the family that still list sections there. */
+  const navLinks = Array.from(document.querySelectorAll('.v4-onpage a[href^="#"], .v4-bar-mid a[href^="#"]'));
 
   navLinks.forEach((link) => {
     link.addEventListener('click', (e) => {
