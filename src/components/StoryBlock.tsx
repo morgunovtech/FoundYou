@@ -429,7 +429,7 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
 
       {profile ? (
         <div className="fy-raw">
-          <button type="button" className="v4-btn fy-btn-sm" aria-expanded={rawData} aria-controls="raw-data" onClick={() => setRawData((v) => !v)}>
+          <button type="button" className="v4-btn v4-btn--sm" aria-expanded={rawData} aria-controls="raw-data" onClick={() => setRawData((v) => !v)}>
             {rawData ? t('rawDataHide') : t('rawDataShow')}
           </button>
           {rawData ? (

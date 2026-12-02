@@ -2,22 +2,26 @@
   "origin": "https://s.morgunov.tech",
   "root": "public",
   "files": {
-    "ds/v1/fonts.css": "64eea157",
-    "ds/v1/tokens.css": "5629caeb",
-    "ds/v1/base.css": "0e404315",
-    "ds/v1/components.css": "52192cae",
-    "ds/v1/chrome.js": "57a9beca",
-    "ds/v1/USAGE.md": "724cb65e",
+    "ds/v1/fonts.css": "499be680",
+    "ds/v1/tokens.css": "50fa198d",
+    "ds/v1/base.css": "03b78c6e",
+    "ds/v1/components.css": "e3070e59",
+    "ds/v1/chrome.js": "1730f2ec",
+    "ds/v1/USAGE.md": "b7f7e775",
     "fonts/OFL.txt": "cc979ca3",
     "fonts/plex-mono-cyr-400.woff2": "9836f315",
     "fonts/plex-mono-cyr-500.woff2": "caa0275b",
     "fonts/plex-mono-latin-400.woff2": "bb87500e",
     "fonts/plex-mono-latin-500.woff2": "d32f0e07",
     "fonts/plex-sans-cyr-400.woff2": "e24ab12d",
+    "fonts/plex-sans-cyr-400-italic.woff2": "1cff7334",
     "fonts/plex-sans-cyr-500.woff2": "36c96e59",
     "fonts/plex-sans-cyr-600.woff2": "76fa1c68",
+    "fonts/plex-sans-cyr-600-italic.woff2": "bd917e66",
     "fonts/plex-sans-latin-400.woff2": "24828974",
+    "fonts/plex-sans-latin-400-italic.woff2": "7a4e432a",
     "fonts/plex-sans-latin-500.woff2": "4d42c785",
-    "fonts/plex-sans-latin-600.woff2": "90d9c226"
+    "fonts/plex-sans-latin-600.woff2": "90d9c226",
+    "fonts/plex-sans-latin-600-italic.woff2": "e24fdbeb"
   }
 }

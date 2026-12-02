@@ -673,10 +673,10 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
       <div className="fy-toolbar">
         <p className="fy-hint">{t('cleanupHint')}</p>
         <div className="fy-toolbar-actions">
-          <button type="button" className="v4-btn fy-btn-sm" onClick={handleApplyAll}>
+          <button type="button" className="v4-btn v4-btn--sm" onClick={handleApplyAll}>
             {t('cleanupApplyAll')}
           </button>
-          <button type="button" className="v4-btn fy-btn-sm" data-smoke="metadata-only" onClick={handleMetadataOnly}>
+          <button type="button" className="v4-btn v4-btn--sm" data-smoke="metadata-only" onClick={handleMetadataOnly}>
             {t('cleanupMetadataOnly')}
           </button>
         </div>
@@ -959,7 +959,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
               {manualMasks.map((mask, index) => (
                 <li key={mask.id}>
                   <span>{t('manualMaskItem', { index: index + 1 })}</span>
-                  <button type="button" className="v4-btn fy-btn-sm" onClick={() => onManualMaskRemove(mask.id)}>
+                  <button type="button" className="v4-btn v4-btn--sm" onClick={() => onManualMaskRemove(mask.id)}>
                     {t('manualMaskRemove')}
                   </button>
                 </li>

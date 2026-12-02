@@ -36,7 +36,7 @@ export const TextDetails: React.FC<TextDetailsProps> = ({ ocrResult, ocrLoading,
       <div className="fy-ocr-text">
         <pre className={`fy-ocr-pre ${expanded ? 'is-expanded' : ''}`}>{ocrResult.fullText}</pre>
         {ocrResult.fullText.length > 200 && !expanded ? (
-          <button type="button" className="v4-btn fy-btn-sm fy-ocr-more" aria-label={t('showAction')} onClick={() => setExpanded(true)}>
+          <button type="button" className="v4-btn v4-btn--sm fy-ocr-more" aria-label={t('showAction')} onClick={() => setExpanded(true)}>
             …
           </button>
         ) : null}

@@ -187,7 +187,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
         </label>
       </div>
       <div className="fy-demo">
-        <button type="button" className="v4-btn fy-btn-sm" onClick={loadDemo} disabled={loading || demoLoading}>
+        <button type="button" className="v4-btn v4-btn--sm" onClick={loadDemo} disabled={loading || demoLoading}>
           {demoLoading ? t('demoLoading') : t('demoButton')}
         </button>
       </div>

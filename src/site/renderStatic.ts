@@ -275,13 +275,15 @@ export function renderBar(lang: Language, options: ChromeOptions = {}): string {
 
 /**
  * The family footer: name · year · the build mark on the left, the privacy line on the right,
- * and nothing else. The build mark is the release as a link to the changelog on GitHub.
+ * and nothing else. The build mark is the release as a link to the changelog on GitHub. A «·»
+ * is written with a no-break space before it, as the contract's snippet has it: on a phone the
+ * line wraps, and a row must not start with a separator.
  */
 export function renderFoot(lang: Language, build: BuildInfo, options: ChromeOptions = {}): string {
   const year = build.date.slice(0, 4);
   return [
     `<footer class="v4-foot"${options.attrs ?? ''}>`,
-    `<span>morgunov.tech / found you · ${year} · <a class="v4-build" href="${CHANGELOG_URL}" target="_blank" rel="noopener noreferrer">v${escapeHtml(build.version)}</a></span>`,
+    `<span>morgunov.tech / found you&nbsp;· ${year}&nbsp;· <a class="v4-build" href="${CHANGELOG_URL}" target="_blank" rel="noopener noreferrer">v${escapeHtml(build.version)}</a></span>`,
     `<span class="v4-foot-privacy">${escapeHtml(t(lang, 'footerPrivacy'))}</span>`,
     '</footer>'
   ].join('\n');

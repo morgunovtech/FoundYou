@@ -15,12 +15,12 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({ message, onRetry, onDi
       {onRetry || onDismiss ? (
         <div className="fy-error-actions">
           {onRetry ? (
-            <button type="button" className="v4-btn fy-btn-sm" onClick={onRetry}>
+            <button type="button" className="v4-btn v4-btn--sm" onClick={onRetry}>
               {t('retry')}
             </button>
           ) : null}
           {onDismiss ? (
-            <button type="button" className="v4-btn fy-btn-sm" onClick={onDismiss} aria-label={t('dismiss')}>
+            <button type="button" className="v4-btn v4-btn--sm" onClick={onDismiss} aria-label={t('dismiss')}>
               &times;
             </button>
           ) : null}

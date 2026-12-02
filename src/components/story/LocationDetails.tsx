@@ -407,16 +407,16 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
             <MapBlock lat={coords.lat} lon={coords.lon} accuracy={geo.accuracyMeters ?? undefined} heading={heading} fieldOfView={fieldOfView} />
           ) : null}
           <div className="fy-map-actions">
-            <button type="button" className="v4-btn fy-btn-sm" onClick={handleCopyCoords}>
+            <button type="button" className="v4-btn v4-btn--sm" onClick={handleCopyCoords}>
               {copied ? t('coordinatesCopied') : t('insightCompactCopyCoordinates')}
             </button>
             <span className="sr-only" role="status">
               {copied ? t('coordinatesCopied') : ''}
             </span>
-            <a className="v4-btn fy-btn-sm" href={googleMapsLink(coords.lat, coords.lon)} target="_blank" rel="noreferrer">
+            <a className="v4-btn v4-btn--sm" href={googleMapsLink(coords.lat, coords.lon)} target="_blank" rel="noreferrer">
               {t('openMaps')}
             </a>
-            <a className="v4-btn fy-btn-sm" href={streetViewLink(coords.lat, coords.lon, metadata?.gps?.heading)} target="_blank" rel="noreferrer">
+            <a className="v4-btn v4-btn--sm" href={streetViewLink(coords.lat, coords.lon, metadata?.gps?.heading)} target="_blank" rel="noreferrer">
               {t('openStreetView')}
             </a>
             {/* The map is behind a gate that explains what OSM would learn; the Google links deserve the same one line. */}

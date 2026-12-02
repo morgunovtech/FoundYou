@@ -94,7 +94,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <div className="fy-error" role="alert">
               <span>{labels.inlineTitle}</span>
               <div className="fy-error-actions">
-                <button type="button" className="v4-btn fy-btn-sm" onClick={this.handleReset}>
+                <button type="button" className="v4-btn v4-btn--sm" onClick={this.handleReset}>
                   {labels.retry}
                 </button>
               </div>

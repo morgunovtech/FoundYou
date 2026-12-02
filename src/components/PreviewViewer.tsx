@@ -106,7 +106,7 @@ export const PreviewViewer: React.FC<PreviewViewerProps> = ({ fileInfo, detectio
       {fullScreen ? (
         <div className="fy-lightbox" role="dialog" aria-modal="true" aria-label={fileInfo.file.name} onClick={closeFullscreen}>
           <div className="fy-lightbox-inner" onClick={(e) => e.stopPropagation()}>
-            <button ref={closeRef} type="button" className="v4-btn fy-btn-sm" onClick={closeFullscreen}>
+            <button ref={closeRef} type="button" className="v4-btn v4-btn--sm" onClick={closeFullscreen}>
               {t('fullscreenClose')}
             </button>
             <div className="fy-lightbox-media">

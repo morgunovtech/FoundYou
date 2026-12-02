@@ -224,7 +224,7 @@ export const MapBlock: React.FC<MapBlockProps> = ({ lat, lon, accuracy, heading,
         <p>{t('mapGateBody')}</p>
         <p>{t('mapGateRisk')}</p>
       </Explainer>
-      <button type="button" className="v4-btn fy-btn-sm" onClick={() => setShown(true)}>
+      <button type="button" className="v4-btn v4-btn--sm" onClick={() => setShown(true)}>
         {t('mapGateButton')}
       </button>
     </div>
