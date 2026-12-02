@@ -38,6 +38,7 @@ const decode = (text: string) =>
     .replace(/&quot;/g, '"')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, String.fromCharCode(160))
     .replace(/&amp;/g, '&');
 
 /** Opening tags, closing tags and text of a fragment, in order; attributes by name. */
@@ -157,7 +158,7 @@ describe('the family footer', () => {
     expect(CHANGELOG_URL).toBe('https://github.com/morgunovtech/FoundYou/blob/main/CHANGELOG.md');
     const foot = renderFoot('ru', { version: '9.9.9', date: '2026-11-25', id: 'abc1234' });
     expect(foot).toContain(
-      `<span>morgunov.tech / found you · 2026 · <a class="v4-build" href="${CHANGELOG_URL}" target="_blank" rel="noopener noreferrer">v9.9.9</a></span>`
+      `<span>morgunov.tech / found you&nbsp;· 2026&nbsp;· <a class="v4-build" href="${CHANGELOG_URL}" target="_blank" rel="noopener noreferrer">v9.9.9</a></span>`
     );
     // Neither the date nor the commit: the changelog has the first, a visitor does not ask for the second.
     expect(foot).not.toContain('2026-11-25');

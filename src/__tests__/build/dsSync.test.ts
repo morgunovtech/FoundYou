@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   CRITICAL_PAGES,
+  alignCriticalBase,
   criticalLines,
   findings,
   freshUrl,
@@ -101,6 +102,81 @@ describe('replaceCriticalLines', () => {
   });
 });
 
+const BASE = `/* base.css */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--v4-bg);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+body.no-transition,
+body.no-transition * {
+  transition: none !important;
+}
+
+/* 16px on every device { and a brace } */
+body.v4-page {
+  font-family: var(--v4-sans);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.v4-page .skip-link {
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+@media print {
+  body.v4-page {
+    font-size: 11pt;
+  }
+}
+`;
+
+const INLINE = [
+  '<style>',
+  '      :root{--v4-bg:#edeae5}',
+  '      *,*::before,*::after{box-sizing:border-box}',
+  '      body{margin:0}',
+  '      body.no-transition,body.no-transition *{transition:none !important}',
+  '      body.v4-page{background:var(--v4-bg);font-family:var(--v4-sans);font-size:14px;line-height:1.55}',
+  '      [data-theme="high-contrast"] body.v4-page{font-size:16px}',
+  '      .v4-page .skip-link{position:fixed;padding:6px 12px;font-size:13px}',
+  '      .fy-404 h1{font-size:40px}',
+  '</style>',
+  '<p>body{margin:0} is not a line of its own here</p>'
+].join('\n');
+
+describe('alignCriticalBase', () => {
+  it('sets every declaration both sides carry to the value of base.css and names what differed', () => {
+    const { html, drift } = alignCriticalBase(INLINE, BASE);
+    expect(drift).toEqual([
+      { selector: 'body.v4-page', prop: 'font-size', page: '14px', base: '16px' },
+      { selector: 'body.v4-page', prop: 'line-height', page: '1.55', base: '1.6' },
+      { selector: '.v4-page .skip-link', prop: 'padding', page: '6px 12px', base: '8px 12px' },
+      { selector: '.v4-page .skip-link', prop: 'font-size', page: '13px', base: '14px' }
+    ]);
+    // The page's own declarations (the background, position) and the indentation stay.
+    expect(html).toContain(
+      '\n      body.v4-page{background:var(--v4-bg);font-family:var(--v4-sans);font-size:16px;line-height:1.6}\n'
+    );
+    expect(html).toContain('\n      .v4-page .skip-link{position:fixed;padding:8px 12px;font-size:14px}\n');
+    expect(html.split('\n')).toHaveLength(INLINE.split('\n').length);
+  });
+
+  it('leaves alone a rule base.css lacks, the @media copies and a page already in step', () => {
+    const { html } = alignCriticalBase(INLINE, BASE);
+    expect(html).toContain('[data-theme="high-contrast"] body.v4-page{font-size:16px}');
+    expect(html).toContain('.fy-404 h1{font-size:40px}');
+    expect(html).not.toContain('11pt');
+    expect(alignCriticalBase(html, BASE)).toEqual({ html, drift: [] });
+  });
+});
+
 describe('findings', () => {
   const manifest: DsManifest = {
     origin: 'https://example.test',
@@ -130,6 +206,15 @@ describe('findings', () => {
     expect(findings(manifest, treeOver({ ...synced, 'public/fonts/a.woff2': undefined as never }))).toContain(
       'fonts/a.woff2: missing under public/ (run --write)'
     );
+  });
+
+  it('names an inline base rule that says something else than base.css', () => {
+    const withBase = { ...synced, 'public/ds/v1/base.css': BASE };
+    expect(findings(manifest, treeOver(withBase))).toEqual([]);
+    const stale = `${synced['index.html']}\n      body.v4-page{font-size:14px;line-height:1.6}`;
+    expect(findings(manifest, treeOver({ ...withBase, 'index.html': stale }))).toEqual([
+      'index.html: the inline body.v4-page says font-size:14px, ds/v1/base.css says 16px (run --write)'
+    ]);
   });
 });
 

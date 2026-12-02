@@ -6,17 +6,21 @@
  *                                  serves it (chrome.js drives the menus of 404.html; the app has its own)
  *   public/fonts/*.woff2, OFL.txt  IBM Plex, the same files the origin serves under /fonts/
  *   index.html, 404.html           the three critical token lines (:root, dark, high-contrast),
- *                                  minified from tokens.css so the first paint is themed
+ *                                  minified from tokens.css so the first paint is themed, and the
+ *                                  inline copies of base.css rules (body, body.v4-page, the skip
+ *                                  link): a declaration both sides carry has the value of base.css
  *
  * `ds.json` at the repo root is the manifest: every file with the first 8 hex characters of
  * its SHA-1 — the same number the origin stamps as `?v=` (about-me-page scripts/version-stamp.py),
  * so an entry reads «synced to tokens.css fa7fc139».
  *
- *   node scripts/ds-sync.mjs --check   offline: every file hashes as the manifest says and the
- *                                      critical lines are what tokens.css produces; exit 1 otherwise.
+ *   node scripts/ds-sync.mjs --check   offline: every file hashes as the manifest says, the critical
+ *                                      lines are what tokens.css produces and the inline copies of
+ *                                      base.css rules agree with it; exit 1 otherwise.
  *                                      CI runs it, so a hand edit of a copy fails the build.
  *   node scripts/ds-sync.mjs --write   online: fetch every file from the origin, write what changed,
- *                                      update the manifest, regenerate the critical lines. The last
+ *                                      update the manifest, regenerate the critical lines and bring the
+ *                                      inline base rules to the values of base.css. The last
  *                                      line, `summary: …`, is the commit message of the weekly PR
  *                                      (.github/workflows/ds-sync.yml).
  *
@@ -92,17 +96,93 @@ export function criticalLines(tokensCss) {
         const colon = d.indexOf(':');
         if (colon < 0) throw new Error(`tokens.css: no «:» in «${d}» under ${selector}`);
         const prop = d.slice(0, colon).trim();
-        const value = d
-          .slice(colon + 1)
-          .replace(/\s+/g, ' ')
-          // Whitespace is already single spaces here, so « ?, ?» is the whole of «\s*,\s*».
-          .replace(/ ?, ?/g, ',')
-          .trim();
-        return `${prop}:${value}`;
+        return `${prop}:${minifyValue(d.slice(colon + 1))}`;
       });
     lines[selector] = `${selector}{${declarations.join(';')}}`;
   }
   return lines;
+}
+
+/** A declaration's value as the critical lines write it: whitespace collapsed, no space after a comma. */
+function minifyValue(value) {
+  return (
+    value
+      .replace(/\s+/g, ' ')
+      // Whitespace is already single spaces here, so « ?, ?» is the whole of «\s*,\s*».
+      .replace(/ ?, ?/g, ',')
+      .trim()
+  );
+}
+
+/** A selector list on one line: `a,\n b *` → `a,b *`. */
+function minifySelector(selector) {
+  return selector.replace(/\s+/g, ' ').replace(/ ?, ?/g, ',').trim();
+}
+
+/**
+ * The top-level rules of base.css: minified selector → (property → minified value).
+ * @param {string} baseCss
+ * @returns {Map<string, Map<string, string>>}
+ */
+function baseRules(baseCss) {
+  const rules = new Map();
+  for (const block of topLevelBlocks(baseCss)) {
+    if (block.selector.startsWith('@')) continue;
+    const selector = minifySelector(block.selector);
+    const declarations = rules.get(selector) ?? new Map();
+    for (const d of block.body.split(';')) {
+      const colon = d.indexOf(':');
+      if (colon < 0) continue;
+      declarations.set(d.slice(0, colon).trim(), minifyValue(d.slice(colon + 1)));
+    }
+    rules.set(selector, declarations);
+  }
+  return rules;
+}
+
+/** One inline rule on a line of its own: `selector{prop:value;…}`. */
+const INLINE_RULE = /^([^{}<>@]+)\{([^{}]*)\}$/;
+
+/**
+ * Walks the page's inline copies of base.css rules — a line that is one rule whose selector
+ * base.css declares at the top level (`body.v4-page{…}`, `.v4-page .skip-link{…}`) — and
+ * returns the page with every declaration both sides carry set to the value of base.css,
+ * plus one entry per declaration that differed. A property only the page has (the background
+ * the critical subset adds to `body.v4-page`) is left alone, and so is a rule base.css lacks.
+ * The page went on saying `font-size:14px;line-height:1.55` after base.css moved to 16px / 1.6:
+ * a first paint in one size and a jump to another once the stylesheet arrived.
+ * @param {string} html
+ * @param {string} baseCss
+ * @returns {{ html: string, drift: Array<{ selector: string, prop: string, page: string, base: string }> }}
+ */
+export function alignCriticalBase(html, baseCss) {
+  const rules = baseRules(baseCss);
+  const drift = [];
+  const out = html.split('\n').map((line) => {
+    const match = INLINE_RULE.exec(line.trim());
+    if (!match) return line;
+    const selector = minifySelector(match[1]);
+    const base = rules.get(selector);
+    if (!base) return line;
+    const declarations = match[2]
+      .split(';')
+      .map((d) => d.trim())
+      .filter(Boolean)
+      .map((d) => {
+        const colon = d.indexOf(':');
+        if (colon < 0) return d;
+        const prop = d.slice(0, colon).trim();
+        const value = d.slice(colon + 1).trim();
+        const canon = base.get(prop);
+        if (canon === undefined || canon === value) return `${prop}:${value}`;
+        drift.push({ selector, prop, page: value, base: canon });
+        return `${prop}:${canon}`;
+      });
+    if (!drift.some((d) => d.selector === selector)) return line;
+    const indent = line.slice(0, line.length - line.trimStart().length);
+    return `${indent}${selector}{${declarations.join(';')}}`;
+  });
+  return { html: out.join('\n'), drift };
 }
 
 /**
@@ -146,6 +226,19 @@ export function findings(manifest, read) {
     const actual = shortHash(bytes);
     if (actual !== expected)
       out.push(`${file}: manifest ${expected}, file ${actual} (run --write, or fix the manifest)`);
+  }
+  const base = read(path.posix.join(manifest.root, 'ds/v1/base.css'));
+  if (base !== null) {
+    const baseCss = Buffer.from(base).toString('utf8');
+    for (const page of CRITICAL_PAGES) {
+      const html = read(page);
+      if (html === null) continue;
+      for (const d of alignCriticalBase(Buffer.from(html).toString('utf8'), baseCss).drift) {
+        out.push(
+          `${page}: the inline ${d.selector} says ${d.prop}:${d.page}, ds/v1/base.css says ${d.base} (run --write)`
+        );
+      }
+    }
   }
   const tokens = read(path.posix.join(manifest.root, 'ds/v1/tokens.css'));
   if (tokens === null) return out;
@@ -251,14 +344,18 @@ async function write() {
   // The critical lines follow tokens.css; they are named in the summary only when no file
   // moved (a stale hand-minified line), otherwise they are a consequence of the file above.
   const lines = criticalLines(readFileSync(path.join(ROOT, manifest.root, 'ds/v1/tokens.css'), 'utf8'));
+  const basePath = path.join(ROOT, manifest.root, 'ds/v1/base.css');
+  const baseCss = existsSync(basePath) ? readFileSync(basePath, 'utf8') : null;
   const pages = [];
   for (const page of CRITICAL_PAGES) {
     const file = path.join(ROOT, page);
     const html = readFileSync(file, 'utf8');
-    const next = replaceCriticalLines(html, lines, page);
+    const withTokens = replaceCriticalLines(html, lines, page);
+    const next = baseCss === null ? withTokens : alignCriticalBase(withTokens, baseCss).html;
+    if (withTokens !== html) console.log(`${page}: critical token lines regenerated`);
+    if (next !== withTokens) console.log(`${page}: inline base rules brought to base.css`);
     if (next !== html) {
       writeFileSync(file, next);
-      console.log(`${page}: critical token lines regenerated`);
       pages.push(`${page} critical lines`);
     }
   }

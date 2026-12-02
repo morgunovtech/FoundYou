@@ -14,7 +14,7 @@ export const SiteFooter: React.FC = () => {
   return (
     <footer className="v4-foot">
       <span>
-        morgunov.tech / found you · {year} ·{' '}
+        morgunov.tech / found you&nbsp;· {year}&nbsp;·{' '}
         <a className="v4-build" href={CHANGELOG_URL} target="_blank" rel="noopener noreferrer">
           v{__VERSION__}
         </a>

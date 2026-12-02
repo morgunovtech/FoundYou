@@ -33,7 +33,7 @@ export const ProTable: React.FC<ProTableProps> = ({ groups, showMoreLabel }) => 
               </table>
             </div>
             {hidden > 0 ? (
-              <button type="button" className="v4-btn fy-btn-sm" onClick={() => setExpanded((prev) => ({ ...prev, [group.group]: true }))}>
+              <button type="button" className="v4-btn v4-btn--sm" onClick={() => setExpanded((prev) => ({ ...prev, [group.group]: true }))}>
                 {showMoreLabel(hidden)}
               </button>
             ) : null}

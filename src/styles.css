@@ -6,16 +6,21 @@
    no gradients, no emoji, no font-weight 700. Colours and type come only
    from --v4-* tokens; sizes and gaps are literals (no --space-* twins).
    Prefix for everything page-specific: .fy-  (Found You).
+
+   TYPE — the family's one voice (ds/v1/USAGE.md, «Type, space and button
+   states»). Every size here is one of: the page title clamp(40px, 6.2vw,
+   56px) (a phone: clamp(32px, 10.6vw, 40px)); 24 / 20 a section title and its
+   step number; 18 the hero lead and the leak index; 16 text (the base); 14 a
+   secondary line — a hint, a note, a row of data; 13 mono — a value copied
+   out of the file (a coordinate, a tag of the raw table, recognised text);
+   12 caps — the caption. ONE caption style: sans caps from the --v4-label-*
+   tokens; mono is never caps. The text inside the two SVG sketches and the
+   map's attribution are 9px and are not part of this scale.
+
+   SPACE — 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. A card pads 24 (16 on a phone).
    ============================================================ */
 
 /* --- Shell ------------------------------------------------------------ */
-
-/* Dynamic content (map canvas, drawing overlay, lazy previews) must not be
-   deferred by content-visibility: MapLibre measures its container on init. */
-.fy-main .v4-section + .v4-section {
-  content-visibility: visible;
-  contain-intrinsic-size: none;
-}
 
 /* dvh, not vh: on iOS Safari 100vh is the viewport with the toolbars hidden, so a short page
    (the first screen before a photo) got a blank band and the footer sat below the fold. */
@@ -35,9 +40,9 @@
 .fy-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 40px;
-  padding: 4px 0 36px;
-  margin: 0 0 28px;
+  gap: 48px;
+  padding: 4px 0 32px;
+  margin: 0 0 32px;
   align-items: start;
 }
 
@@ -46,11 +51,15 @@
 }
 
 .fy-h1 {
-  font-size: clamp(30px, 4.2vw, 48px);
+  font-size: clamp(40px, 6.2vw, 56px);
   line-height: 1.05;
   letter-spacing: -0.025em;
   font-weight: 600;
   margin: 0 0 16px;
+  /* A grid item: without this the title grows to its longest phrase instead of keeping to the column. */
+  min-width: 0;
+  /* Lines of about one length: at the family's size the English title left a lone «it» on its second line. */
+  text-wrap: balance;
 }
 
 /* Rotating sharing scenario in the title. Every phrase is stacked in one
@@ -59,14 +68,25 @@
    dissolve, no slide. The phrase is set in the DS text accent so the change
    reads as deliberate rather than as a glitch; the static title around it
    stays in the heading colour. Reduced motion never reaches this markup
-   (InfoBlock renders the plain title), so no animation guard is needed. */
+   (InfoBlock renders the plain title), so no animation guard is needed.
+   A phrase keeps to one line while the slot fits, and wraps between its words
+   where it does not: at the family's title size the Uzbek «ijtimoiy
+   tarmoqlarda» is wider than a phone's column and than the hero's left column
+   at 961–1099px, and with `nowrap` it ran out of the page and over the upload
+   card. A wrapped phrase makes the slot two lines tall for every phrase — an
+   empty line in the middle of the Uzbek title — so before it wraps the slot
+   may hang past the column into the space beside it: 32 of the 48px between
+   the hero's columns, 16 of a phone's 20px margin. That keeps one line on a
+   390px phone and from 1024px; narrower than that the Uzbek title has the
+   empty line (a shorter phrase is a matter of copy). */
 .fy-h1-scenario {
   display: inline-grid;
+  width: max-content;
+  max-width: calc(100% + 32px);
 }
 
 .fy-h1-scenario-item {
   grid-area: 1 / 1;
-  white-space: nowrap;
   color: var(--v4-orange-text);
   opacity: 0;
   transition: opacity 0.6s ease;
@@ -77,8 +97,8 @@
 }
 
 .fy-tagline {
-  font-size: 17px;
-  line-height: 1.45;
+  font-size: 18px;
+  line-height: 1.5;
   max-width: 52ch;
   margin: 0;
   color: var(--v4-fg);
@@ -95,22 +115,22 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   max-width: 52ch;
 }
 
 .fy-intro-list li {
   position: relative;
-  padding-left: 18px;
-  font-size: 15px;
-  line-height: 1.45;
+  padding-left: 16px;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 .fy-intro-list li::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 0.55em;
+  top: 9px;
   width: 6px;
   height: 6px;
   background: var(--v4-orange);
@@ -125,7 +145,7 @@
 .fy-card {
   background: var(--v4-paper);
   border: 1px solid var(--v4-line);
-  padding: 20px 22px;
+  padding: 24px;
   display: grid;
   gap: 12px;
   align-content: start;
@@ -140,7 +160,7 @@
 .fy-hint {
   margin: 0;
   color: var(--v4-muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -154,7 +174,7 @@
   justify-content: center;
   align-items: center;
   text-align: center;
-  padding: 24px 18px;
+  padding: 24px 16px;
   transition: border-color 0.15s ease, background-color 0.2s ease;
 }
 
@@ -168,7 +188,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   cursor: pointer;
 }
@@ -181,17 +201,15 @@
 .fy-drop-hint {
   margin: 4px 0 0;
   color: var(--v4-fg);
-  font-size: 13px;
+  font-size: 14px;
 }
 
+/* The formats and the size limit: the note under a button, a secondary line. */
 .fy-drop-meta {
   margin: 0;
   color: var(--v4-muted);
-  font-family: var(--v4-mono);
-  font-size: var(--v4-label-xs-size);
-  letter-spacing: var(--v4-label-xs-tracking);
-  text-transform: uppercase;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 /* --- Sections & layout grids ------------------------------------------ */
@@ -284,7 +302,7 @@
   grid-column: 1 / -1;
   margin: 0;
   max-width: 72ch;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--v4-muted);
 }
@@ -356,29 +374,12 @@
 .v4-section-head .fy-section-actions {
   align-self: center;
 }
-/* --- Buttons (small variant on top of .v4-btn) ------------------------- */
 
-.fy-btn-sm {
-  padding: 7px 10px;
-  min-height: 32px;
-  font-size: 11px;
-}
-
-.v4-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.v4-btn:disabled:hover {
-  background: transparent;
-  color: var(--v4-fg);
-}
-
-.v4-btn-primary:disabled:hover {
-  background: var(--v4-orange);
-  color: var(--v4-on-accent);
-  filter: none;
-}
+/* --- Buttons ------------------------------------------------------------
+   The small button is the layer's .v4-btn--sm (32px on screen, 44px to a
+   finger) and the disabled look is the layer's too — a dashed outline in the
+   tertiary ink; this page had its own copy of both until 1.8.0. What stays
+   here is the one state the layer has no word for: a toggle that is on. */
 
 .v4-btn[aria-pressed="true"] {
   background: var(--v4-fg);
@@ -390,9 +391,9 @@
 .fy-select,
 .fy-input {
   width: 100%;
-  padding: 8px 10px;
+  padding: 8px 12px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   border: 1px solid var(--v4-line);
   background: var(--v4-bg);
   color: var(--v4-fg);
@@ -403,7 +404,7 @@
 .fy-select {
   appearance: none;
   -webkit-appearance: none;
-  padding-right: 30px;
+  padding-right: 32px;
 }
 
 /* The chevron: a bordered square turned 45°, in the control's own colour.
@@ -445,7 +446,7 @@
 
 .fy-field {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .fy-field-label {
@@ -456,21 +457,23 @@
   color: var(--v4-muted);
 }
 
+/* The reading of a control — «Качество ~86 % · копия ≈ 363 KB»: a secondary line, and a number
+   in a line of text is set in the line's own face. */
 .fy-field-meta {
   color: var(--v4-muted);
-  font-family: var(--v4-mono);
-  font-size: 11px;
-  letter-spacing: 0.02em;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .fy-check {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  font-size: 13px;
-  line-height: 1.45;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.5;
   cursor: pointer;
-  padding: 2px 0;
+  padding: 4px 0;
 }
 
 .fy-check input[type="checkbox"] {
@@ -522,14 +525,15 @@
 
 .fy-progress {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .fy-progress-text {
-  font-family: var(--v4-mono);
   font-size: var(--v4-label-xs-size);
+  font-weight: var(--v4-label-weight);
   letter-spacing: var(--v4-label-xs-tracking);
   text-transform: uppercase;
+  line-height: 1.4;
   color: var(--v4-muted);
 }
 
@@ -609,11 +613,11 @@
   top: -1px;
   left: -1px;
   transform: translateY(-100%);
-  padding: 2px 6px;
+  padding: 2px 8px;
   background: var(--v4-orange);
   color: var(--v4-on-accent);
-  font-family: var(--v4-mono);
   font-size: var(--v4-label-xs-size);
+  font-weight: var(--v4-label-weight);
   letter-spacing: var(--v4-label-xs-tracking);
   text-transform: uppercase;
   line-height: 1.4;
@@ -623,7 +627,7 @@
 /* The scene caption is data, not an explanation: a grey rule, no tint. */
 .fy-scene {
   margin: 0;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-left: 2px solid var(--v4-line);
   color: var(--v4-fg);
   font-size: 14px;
@@ -682,18 +686,19 @@
 .fy-spec {
   display: grid;
   grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
-  gap: 10px 16px;
+  gap: 12px 16px;
   margin: 0;
   padding: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 
+/* The name of a row: the caption. The 3px set its 17px line on the first line of the value. */
 .fy-spec dt {
-  font-family: var(--v4-mono);
   font-size: var(--v4-label-xs-size);
   font-weight: var(--v4-label-weight);
-  text-transform: uppercase;
   letter-spacing: var(--v4-label-xs-tracking);
+  text-transform: uppercase;
+  line-height: 1.4;
   color: var(--v4-muted);
   padding-top: 3px;
 }
@@ -705,13 +710,13 @@
   overflow-wrap: anywhere;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 4px 12px;
   align-items: center;
 }
 
 .fy-spec--tight {
   grid-template-columns: minmax(100px, 130px) minmax(0, 1fr);
-  gap: 8px 14px;
+  gap: 8px 16px;
 }
 
 /* One «time zone» row: the camera and the place, each on its own line behind a small label. */
@@ -719,12 +724,11 @@
   flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 4px 12px;
   align-items: center;
 }
 
 .fy-zone-part > b {
-  font-family: var(--v4-mono);
   font-size: var(--v4-label-xs-size);
   font-weight: var(--v4-label-weight);
   letter-spacing: var(--v4-label-xs-tracking);
@@ -736,16 +740,17 @@
   .fy-spec,
   .fy-spec--tight {
     grid-template-columns: 1fr;
-    gap: 2px;
+    gap: 4px;
   }
   .fy-spec dd {
     margin-bottom: 8px;
   }
 }
 
+/* A value copied out of the file — a coordinate, an offset, a count: plain mono, never caps. */
 .fy-mono {
   font-family: var(--v4-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums lining-nums;
 }
@@ -761,13 +766,13 @@
 
 .fy-ocr-pre {
   font-family: var(--v4-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
   background: var(--v4-bg);
   border: 1px solid var(--v4-line);
-  padding: 12px 14px;
+  padding: 12px 16px;
   max-height: 140px;
   overflow: hidden;
   margin: 0;
@@ -794,24 +799,24 @@
 /* Pro table */
 .fy-pro {
   display: grid;
-  gap: 18px;
-  margin-bottom: 18px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .fy-pro-group .v4-h3 {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
 }
 
 .fy-pro-table {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--v4-mono);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .fy-pro-table td {
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--v4-line-soft);
   vertical-align: top;
 }
@@ -820,11 +825,13 @@
   white-space: nowrap;
   color: var(--v4-muted);
   width: 1%;
-  padding-right: 18px;
+  padding-right: 16px;
 }
 
+/* A long value — a hash, a base64 block — breaks wherever it has to; a sentence breaks between
+   its words (`break-all` cut every Russian word in half once the table was set in 13px). */
 .fy-pro-table td:last-child {
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .fy-table-scroll {
@@ -835,7 +842,7 @@
 
 .fy-insights {
   display: grid;
-  gap: 18px;
+  gap: 16px;
 }
 
 @media (min-width: 900px) {
@@ -860,13 +867,14 @@
 .fy-claim {
   display: inline-block;
   margin-left: 8px;
-  padding: 1px 6px;
+  padding: 2px 8px;
   border: 1px solid var(--v4-line);
   color: var(--v4-muted);
-  font-family: var(--v4-mono);
   font-size: var(--v4-label-xs-size);
+  font-weight: var(--v4-label-weight);
   letter-spacing: var(--v4-label-xs-tracking);
   text-transform: uppercase;
+  line-height: 1.4;
   vertical-align: middle;
 }
 
@@ -877,20 +885,20 @@
 
 .fy-home {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .fy-setting {
   display: grid;
   gap: 8px;
-  padding-top: 14px;
-  margin-top: 14px;
+  padding-top: 16px;
+  margin-top: 16px;
   border-top: 1px solid var(--v4-line-soft);
 }
 
 .fy-setting-value {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .fy-demo {
@@ -901,21 +909,21 @@
 
 .fy-map-gate {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   justify-items: start;
 }
 
 .fy-map-actions {
   display: grid;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .fy-lists {
   display: grid;
-  gap: 18px;
-  padding-top: 18px;
-  margin-top: 18px;
+  gap: 16px;
+  padding-top: 16px;
+  margin-top: 16px;
   border-top: 1px solid var(--v4-line-soft);
 }
 
@@ -941,9 +949,9 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 7px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--v4-line-soft);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .fy-rows li:last-child {
@@ -984,15 +992,11 @@
 
 .fy-cleanup {
   display: grid;
-  gap: 18px;
-}
-
-.fy-cleanup .fy-card {
-  gap: 10px;
+  gap: 16px;
 }
 
 .fy-cleanup .fy-card .v4-h3 {
-  margin: 0 0 2px;
+  margin: 0;
 }
 
 .fy-diff {
@@ -1052,12 +1056,12 @@
 }
 
 .fy-summary .v4-list {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .fy-masks {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .fy-masks .fy-rows li {
@@ -1126,9 +1130,9 @@
   background: var(--v4-paper);
   border: 1px solid var(--v4-line);
   border-left: 2px solid var(--v4-line);
-  padding: 14px 18px 16px;
+  padding: 16px 24px;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
@@ -1139,11 +1143,12 @@
   gap: 12px;
 }
 
+/* The title of a card is the caption over a group (the layer's .v4-h3). */
 .fy-fact-title {
   margin: 0;
-  font-family: var(--v4-mono);
   font-size: var(--v4-label-size);
   font-weight: var(--v4-label-weight);
+  line-height: 1.4;
   letter-spacing: var(--v4-label-tracking);
   text-transform: uppercase;
   color: var(--v4-muted);
@@ -1151,27 +1156,27 @@
 
 .fy-fact-value {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 16px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .fy-fact-sub {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--v4-muted);
 }
 
 .fy-fact-details {
-  margin-top: 6px;
+  margin-top: 8px;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 /* «Откуда файл»: three sub-blocks under one card, each with its own small heading. */
 .fy-origin {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 
 .fy-origin > h4 {
@@ -1194,12 +1199,13 @@
 }
 
 /* «Проверка кадра»: three results, each a heading, how / what, the verdict, the map or chart, a caveat. */
-/* Section number: mono, muted, at the heading's own size. The family layer dropped its
-   `.v4-section-num` in about-me-page v1.5.0 (sections of a page carry no number there), so the
-   whole rule lives here now; the steps of this page — look, read, clean — keep theirs. */
+/* Section number: mono, muted, at the heading's own size (24px, 20px on a phone). The family
+   layer dropped its `.v4-section-num` in about-me-page v1.5.0 (sections of a page carry no number
+   there), so the whole rule lives here now; the steps of this page — look, read, clean — keep theirs. */
 .fy-section-num {
   font-family: var(--v4-mono);
-  font-size: 22px;
+  font-size: 24px;
+  line-height: 1.2;
   letter-spacing: 0;
   font-weight: var(--v4-label-weight);
   color: var(--v4-muted);
@@ -1208,7 +1214,7 @@
 
 @media (max-width: 640px) {
   .fy-section-num {
-    font-size: 18px;
+    font-size: 20px;
   }
 }
 
@@ -1218,25 +1224,25 @@
   background: var(--v4-paper);
   border: 1px solid var(--v4-line);
   border-left: 2px solid var(--v4-orange);
-  padding: 12px 14px;
+  padding: 12px 16px;
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .fy-explainer-label {
   margin: 0;
   color: var(--v4-orange-text);
-  font-family: var(--v4-mono);
   font-size: var(--v4-label-xs-size);
   font-weight: var(--v4-label-weight);
   letter-spacing: var(--v4-label-xs-tracking);
   text-transform: uppercase;
+  line-height: 1.4;
 }
 
 .fy-explainer-body p {
   margin: 0;
   max-width: 72ch;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -1257,7 +1263,7 @@
 .fy-frame-how {
   margin: 0;
   max-width: 72ch;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--v4-muted);
 }
@@ -1265,7 +1271,7 @@
 .fy-frame-result {
   margin: 0;
   max-width: 72ch;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
 }
 
@@ -1307,7 +1313,7 @@
 }
 
 .fy-fact-details .fy-insights {
-  gap: 14px;
+  gap: 16px;
 }
 
 .fy-fact-details .fy-lists {
@@ -1316,13 +1322,13 @@
 }
 
 /* Device recipe for switching geotags off: a <details>, closed by default.
-   It is an instruction, not an explanation, so it may collapse; the mono
-   «show / hide» word on the right comes from data-more / data-less. */
+   It is an instruction, not an explanation, so it may collapse; the
+   «show / hide» word on the right — a caption — comes from data-more / data-less. */
 .fy-tip {
   margin: 0;
-  padding: 10px 12px;
+  padding: 12px;
   border: 1px solid var(--v4-line);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 .fy-tip summary {
@@ -1340,7 +1346,6 @@
 .fy-tip summary::after {
   content: attr(data-more);
   flex-shrink: 0;
-  font-family: var(--v4-mono);
   font-size: var(--v4-label-xs-size);
   font-weight: var(--v4-label-weight);
   letter-spacing: var(--v4-label-xs-tracking);
@@ -1364,7 +1369,7 @@
 
 .fy-geo-note {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--v4-muted);
   display: flex;
   flex-wrap: wrap;
@@ -1381,7 +1386,7 @@
 
 .fy-notice {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--v4-muted);
 }
 
@@ -1397,17 +1402,17 @@
   border: 1px solid var(--v4-orange);
   background: var(--v4-paper);
   color: var(--v4-fg);
-  padding: 10px 12px;
+  padding: 12px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .fy-error-actions {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
 .fy-error-page {
@@ -1418,25 +1423,25 @@
   border: 1px solid var(--v4-line);
   text-align: left;
   display: grid;
-  gap: 14px;
+  gap: 16px;
   justify-items: start;
 }
 
 .fy-error-page h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
+  line-height: 1.2;
   font-weight: 600;
   letter-spacing: -0.015em;
 }
 
 /* --- Status line under the page (download result) ---------------------- */
 
+/* A sentence, so not a caption: the secondary line. */
 .fy-status {
   margin: 16px 0 0;
-  font-family: var(--v4-mono);
-  font-size: var(--v4-label-xs-size);
-  letter-spacing: var(--v4-label-xs-tracking);
-  text-transform: uppercase;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 /* --- Responsive -------------------------------------------------------- */
@@ -1445,19 +1450,26 @@
   .fy-hero {
     grid-template-columns: 1fr;
     gap: 24px;
-    padding-bottom: 28px;
+    padding-bottom: 24px;
   }
 }
 
 @media (max-width: 640px) {
   .fy-hero {
     padding-top: 0;
-    margin-bottom: 20px;
+    margin-bottom: 24px;
+  }
+  .fy-h1 {
+    font-size: clamp(32px, 10.6vw, 40px);
+  }
+  .fy-h1-scenario {
+    max-width: calc(100% + 16px);
   }
   .fy-tagline {
-    font-size: 15px;
+    font-size: 16px;
   }
-  .fy-card {
+  .fy-card,
+  .fy-fact {
     padding: 16px;
   }
   .fy-drop {
@@ -1518,8 +1530,9 @@
 }
 
 .fy-leak-title {
-  font-family: var(--v4-mono);
   font-size: var(--v4-label-size);
+  font-weight: var(--v4-label-weight);
+  line-height: 1.4;
   letter-spacing: var(--v4-label-tracking);
   text-transform: uppercase;
   color: var(--v4-muted);
@@ -1527,8 +1540,8 @@
 
 .fy-leak-value {
   margin: 8px 0 4px;
-  font-size: 22px;
-  line-height: 1.2;
+  font-size: 18px;
+  line-height: 1.3;
   display: flex;
   gap: 12px;
   align-items: baseline;
@@ -1536,7 +1549,7 @@
 }
 
 .fy-leak-level {
-  font-size: 15px;
+  font-size: 16px;
 }
 
 /* Trust link under the upload zone, and the «how to check» section it points to */
@@ -1558,7 +1571,7 @@
 }
 
 .fy-verify-steps {
-  padding-left: 20px;
+  padding-left: 24px;
   display: grid;
   gap: 12px;
 }
@@ -1570,10 +1583,39 @@
   max-width: 720px;
 }
 
-.fy-site-lead {
+/* A section of the copy is a title and what follows it, 16px apart: there is no rule under
+   these titles, and the title used to sit on the first line of the text. */
+.fy-site > .v4-h2,
+.fy-howto > .v4-h2 {
+  margin-bottom: 16px;
+}
+
+/* `.fy-site > p` below resets the margins of a paragraph and is the more specific rule: the
+   lead needs the child selector too, or the list after it starts on its last line. */
+.fy-site > .fy-site-lead {
   margin: 0 0 16px;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
+}
+
+/* A link in running text is the layer's link, never the browser's blue, which no theme has
+   (ds/v1/USAGE.md, composition rule 9): the ink, a hairline under it, orange under the pointer. */
+.fy-site a,
+.fy-howto a {
+  color: var(--v4-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--v4-line);
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.fy-site a:hover,
+.fy-site a:focus-visible,
+.fy-howto a:hover,
+.fy-howto a:focus-visible {
+  color: var(--v4-orange-text);
+  text-decoration-color: var(--v4-orange-text);
 }
 
 .fy-site-terms {
@@ -1600,9 +1642,9 @@
 .fy-site-steps,
 .fy-site-list {
   margin: 0;
-  padding-left: 20px;
+  padding-left: 24px;
   display: grid;
-  gap: 10px;
+  gap: 8px;
   line-height: 1.5;
 }
 
@@ -1618,13 +1660,13 @@
 .fy-site-table td {
   text-align: left;
   vertical-align: top;
-  padding: 10px 12px 10px 0;
+  padding: 12px 12px 12px 0;
   border-bottom: 1px solid var(--v4-line-soft);
 }
 
 .fy-site-table thead th {
-  font-family: var(--v4-mono);
   font-size: var(--v4-label-size);
+  line-height: 1.4;
   letter-spacing: var(--v4-label-tracking);
   text-transform: uppercase;
   font-weight: var(--v4-label-weight);
@@ -1638,13 +1680,13 @@
 }
 
 .fy-site-qa + .fy-site-qa {
-  margin-top: 18px;
+  margin-top: 24px;
 }
 
 .fy-site-q {
   font-size: 16px;
   font-weight: 600;
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   letter-spacing: -0.01em;
 }
 
@@ -1656,7 +1698,7 @@
 }
 
 .fy-site > p + p {
-  margin-top: 10px;
+  margin-top: 16px;
 }
 
 @media (max-width: 640px) {

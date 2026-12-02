@@ -20,6 +20,15 @@ export function criticalLines(tokensCss: string): Record<string, string>;
 /** The page with its three critical lines replaced; throws naming the page when a line is missing. */
 export function replaceCriticalLines(html: string, lines: Record<string, string>, name?: string): string;
 
+/**
+ * The page with its inline copies of base.css rules set to the values of base.css, and one
+ * entry per declaration that differed.
+ */
+export function alignCriticalBase(
+  html: string,
+  baseCss: string
+): { html: string; drift: Array<{ selector: string; prop: string; page: string; base: string }> };
+
 /** One line per difference between the manifest and the tree; empty when in sync. */
 export function findings(manifest: DsManifest, read: (relPath: string) => Uint8Array | null): string[];
 
