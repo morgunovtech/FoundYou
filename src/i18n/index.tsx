@@ -30,7 +30,7 @@ function readStoredLanguage(): Language {
   } catch {
     // No storage: the language is still chosen, it is just not remembered.
   }
-  const browser = typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [];
+  const browser = typeof navigator !== 'undefined' ? (navigator.languages ?? [navigator.language]) : [];
   const fromPath = typeof window !== 'undefined' ? localeFromPath(window.location.pathname) : null;
   return initialLanguage(fromPath, stored, browser);
 }
@@ -46,7 +46,11 @@ function readStoredLanguage(): Language {
  * browser, and Russian when there is no list at all (no `navigator`). `public/theme-init.js`
  * mirrors this for the `lang` attribute before the first paint — keep the two in step.
  */
-export function initialLanguage(pathLang: Language | null, stored: string | null, browserLanguages: readonly string[]): Language {
+export function initialLanguage(
+  pathLang: Language | null,
+  stored: string | null,
+  browserLanguages: readonly string[]
+): Language {
   if (pathLang) return pathLang;
   if (stored === 'ru' || stored === 'en' || stored === 'uz') return stored;
   const bases = browserLanguages.map((tag) => String(tag).toLowerCase().split('-')[0]).filter(Boolean);
@@ -87,11 +91,14 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [lang]);
 
-  const value = useMemo<I18nContextValue>(() => ({
-    lang,
-    messages: messages[lang],
-    setLanguage
-  }), [lang, setLanguage]);
+  const value = useMemo<I18nContextValue>(
+    () => ({
+      lang,
+      messages: messages[lang],
+      setLanguage
+    }),
+    [lang, setLanguage]
+  );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 };
@@ -106,6 +113,8 @@ export const useI18n = () => {
 
 export const useT = () => {
   const { lang } = useI18n();
-  return useCallback((key: MessageKey, params?: Record<string, string | number>): string => formatMessage(lang, key, params), [lang]);
+  return useCallback(
+    (key: MessageKey, params?: Record<string, string | number>): string => formatMessage(lang, key, params),
+    [lang]
+  );
 };
-

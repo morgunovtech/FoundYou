@@ -44,17 +44,36 @@ export interface Authorship {
  */
 const PERSON_TAGS = ['Artist', 'artist', 'CameraOwnerName', 'OwnerName', 'XPAuthor', 'Byline', 'BylineTitle'];
 
-const RIGHTS_TAGS = ['Copyright', 'copyright', 'CopyrightNotice', 'Rights', 'WebStatement', 'UsageTerms', 'Credit', 'Source'];
+const RIGHTS_TAGS = [
+  'Copyright',
+  'copyright',
+  'CopyrightNotice',
+  'Rights',
+  'WebStatement',
+  'UsageTerms',
+  'Credit',
+  'Source'
+];
 
 /** The IPTC/XMP contact block a newsroom fills in: these are ways to reach a specific person. */
-const CONTACT_TAGS = ['CiEmailWork', 'CiTelWork', 'CiUrlWork', 'CiAdrExtadr', 'CiAdrCity', 'CiAdrCtry', 'Contact', 'SpecialInstructions'];
+const CONTACT_TAGS = [
+  'CiEmailWork',
+  'CiTelWork',
+  'CiUrlWork',
+  'CiAdrExtadr',
+  'CiAdrCity',
+  'CiAdrCtry',
+  'Contact',
+  'SpecialInstructions'
+];
 
 /**
  * Names a `Creator` value has to avoid to count as a person. The list is deliberately short and
  * matches on the whole trimmed value or a leading word, because a real surname must never be
  * silently dropped: a false «this is a tool» hides the very fact this card exists for.
  */
-const TOOL_LIKE = /(adobe|lightroom|photoshop|capture one|gimp|darktable|affinity|luminar|snapseed|picasa|camera|imagemagick|ffmpeg|canva|figma|midjourney|dall[-· ]?e|stable diffusion|automatic1111|comfyui|invokeai|novelai)/i;
+const TOOL_LIKE =
+  /(adobe|lightroom|photoshop|capture one|gimp|darktable|affinity|luminar|snapseed|picasa|camera|imagemagick|ffmpeg|canva|figma|midjourney|dall[-· ]?e|stable diffusion|automatic1111|comfyui|invokeai|novelai)/i;
 
 /** A version string on its own («13.2», «v2.4.1») is a program, not a person. */
 const VERSION_ONLY = /^v?\d+(\.\d+)*$/;

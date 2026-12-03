@@ -32,7 +32,11 @@ export type NetworkGuardVerdict = { allowed: true } | { allowed: false; host: st
  * Whether a request to `input` may leave the page. `origin` is the page's own origin
  * (`location.origin`); the check is pure so it can be tested without a window.
  */
-export function judgeRequest(input: unknown, origin: string, allowedHosts: readonly string[] = ALLOWED_EXTERNAL_HOSTS): NetworkGuardVerdict {
+export function judgeRequest(
+  input: unknown,
+  origin: string,
+  allowedHosts: readonly string[] = ALLOWED_EXTERNAL_HOSTS
+): NetworkGuardVerdict {
   const raw = input instanceof URL ? input.href : typeof input === 'string' ? input : readRequestUrl(input);
   if (raw === null) return { allowed: true };
   let url: URL;
@@ -56,11 +60,17 @@ function readRequestUrl(input: unknown): string | null {
 }
 
 function blocked(host: string): TypeError {
-  return new TypeError(`network-guard: a request to ${host} was refused; this page talks only to its own origin and the map tiles`);
+  return new TypeError(
+    `network-guard: a request to ${host} was refused; this page talks only to its own origin and the map tiles`
+  );
 }
 
 /** Installs the guard on the given global; called once from `main.tsx`. Returns what it wrapped, for tests. */
-export function installNetworkGuard(target: typeof globalThis = globalThis): { fetch: boolean; xhr: boolean; beacon: boolean } {
+export function installNetworkGuard(target: typeof globalThis = globalThis): {
+  fetch: boolean;
+  xhr: boolean;
+  beacon: boolean;
+} {
   const origin = target.location?.origin;
   if (!origin || origin === 'null') return { fetch: false, xhr: false, beacon: false };
   const installed = { fetch: false, xhr: false, beacon: false };

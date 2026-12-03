@@ -68,7 +68,7 @@ const KNOWN: Record<string, ResEntry> = {
   '1536x864': { devices: ['Laptop (FullHD at 125%)'], type: 'screenshot' },
   '1440x900': { devices: ['MacBook Air (non-Retina), monitor'], type: 'screenshot' },
   '1680x1050': { devices: ['Monitor (WSXGA+)'], type: 'screenshot' },
-  '1280x800': { devices: ['MacBook (non-Retina), tablet'], type: 'screenshot' },
+  '1280x800': { devices: ['MacBook (non-Retina), tablet'], type: 'screenshot' }
 };
 
 const CONTENT_TYPES: Record<Lang, Record<string, string>> = {
@@ -78,7 +78,7 @@ const CONTENT_TYPES: Record<Lang, Record<string, string>> = {
     stories: '~9:16 — Stories / Reels / TikTok',
     standard_photo: '4:3 — стандартная фотография',
     dslr_photo: '3:2 — зеркальная/беззеркальная камера',
-    panorama: 'Панорама',
+    panorama: 'Панорама'
   },
   en: {
     social_crop: 'Instagram / avatar (1:1)',
@@ -86,7 +86,7 @@ const CONTENT_TYPES: Record<Lang, Record<string, string>> = {
     stories: '~9:16 — Stories / Reels / TikTok',
     standard_photo: '4:3 — standard photo',
     dslr_photo: '3:2 — DSLR / mirrorless camera',
-    panorama: 'Panorama',
+    panorama: 'Panorama'
   },
   uz: {
     social_crop: 'Instagram / avatar (1:1)',
@@ -94,8 +94,8 @@ const CONTENT_TYPES: Record<Lang, Record<string, string>> = {
     stories: '~9:16 — Stories / Reels / TikTok',
     standard_photo: '4:3 — standart foto',
     dslr_photo: '3:2 — DSLR kamera',
-    panorama: 'Panorama',
-  },
+    panorama: 'Panorama'
+  }
 };
 
 function detectContentType(width: number, height: number, lang: Lang): { type: string; hint: string } {
@@ -121,6 +121,6 @@ export function analyzeResolution(width: number, height: number, lang: Lang): Re
     possibleDevices: match?.devices ?? [],
     contentType: content.type,
     contentHint: content.hint,
-    isScreenshot: match?.type === 'screenshot',
+    isScreenshot: match?.type === 'screenshot'
   };
 }

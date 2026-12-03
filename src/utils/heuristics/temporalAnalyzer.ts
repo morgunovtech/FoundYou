@@ -55,19 +55,19 @@ export function analyzeDateTime(shotDateLocal: string | undefined, lang: Lang): 
     insights.push({
       fact: t('temporalNight', { hour }),
       inference: '',
-      severity: 'medium',
+      severity: 'medium'
     });
   } else if (period === 'earlyMorning') {
     insights.push({
       fact: t('temporalEarlyMorning', { hour }),
       inference: '',
-      severity: 'low',
+      severity: 'low'
     });
   } else if (period === 'lunch') {
     insights.push({
       fact: t('temporalLunch'),
       inference: '',
-      severity: 'low',
+      severity: 'low'
     });
   }
 
@@ -76,13 +76,13 @@ export function analyzeDateTime(shotDateLocal: string | undefined, lang: Lang): 
     insights.push({
       fact: t('temporalWeekend'),
       inference: '',
-      severity: 'low',
+      severity: 'low'
     });
   } else if (isWorkingHour(hour)) {
     insights.push({
       fact: t('temporalWorkingHours'),
       inference: '',
-      severity: 'medium',
+      severity: 'medium'
     });
   }
 
@@ -93,30 +93,31 @@ export function analyzeDateTime(shotDateLocal: string | undefined, lang: Lang): 
     insights.push({
       fact: t('temporalFuture'),
       inference: t('temporalFutureWhy'),
-      severity: 'low',
+      severity: 'low'
     });
   } else if (age.kind === 'today' || age.kind === 'yesterday') {
     const today = age.kind === 'today';
     insights.push({
       fact: t(today ? 'temporalToday' : 'temporalYesterday'),
       inference: t('temporalFresh'),
-      severity: 'high',
+      severity: 'high'
     });
   } else if (age.kind === 'years') {
     const ageYears = age.value;
     // Russian needs three plural forms; the other two dictionaries carry a plain template.
-    const ageStr = lang === 'ru' ? pluralRu(ageYears, 'год', 'года', 'лет') : t('temporalYearsUnit', { years: ageYears });
+    const ageStr =
+      lang === 'ru' ? pluralRu(ageYears, 'год', 'года', 'лет') : t('temporalYearsUnit', { years: ageYears });
     insights.push({
       fact: t('temporalYearsAgo', { age: ageStr }),
       inference: t('temporalOld'),
-      severity: 'medium',
+      severity: 'medium'
     });
   } else if (age.kind === 'months') {
     const ageMonths = age.value;
     insights.push({
       fact: t('temporalMonthsAgo', { months: ageMonths }),
       inference: '',
-      severity: 'low',
+      severity: 'low'
     });
   }
 

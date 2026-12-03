@@ -7,10 +7,50 @@ const PATH = '/api/holidays';
 
 /** Nager.Date v3 shape for DE 2024 (trimmed). */
 const NAGER_DE_2024 = [
-  { date: '2024-01-01', localName: 'Neujahr', name: "New Year's Day", countryCode: 'DE', fixed: true, global: true, counties: null, launchYear: null, types: ['Public'] },
-  { date: '2024-10-03', localName: 'Tag der Deutschen Einheit', name: 'German Unity Day', countryCode: 'DE', fixed: true, global: true, counties: null, launchYear: 1990, types: ['Public'] },
-  { date: '2024-11-01', localName: 'Allerheiligen', name: "All Saints' Day", countryCode: 'DE', fixed: true, global: false, counties: ['DE-BW', 'DE-BY'], launchYear: null, types: ['Public'] },
-  { date: '2024-11-01', localName: 'Reformationstag (regional)', name: 'Reformation Day', countryCode: 'DE', fixed: true, global: false, counties: ['DE-SN'], launchYear: null, types: ['Public'] }
+  {
+    date: '2024-01-01',
+    localName: 'Neujahr',
+    name: "New Year's Day",
+    countryCode: 'DE',
+    fixed: true,
+    global: true,
+    counties: null,
+    launchYear: null,
+    types: ['Public']
+  },
+  {
+    date: '2024-10-03',
+    localName: 'Tag der Deutschen Einheit',
+    name: 'German Unity Day',
+    countryCode: 'DE',
+    fixed: true,
+    global: true,
+    counties: null,
+    launchYear: 1990,
+    types: ['Public']
+  },
+  {
+    date: '2024-11-01',
+    localName: 'Allerheiligen',
+    name: "All Saints' Day",
+    countryCode: 'DE',
+    fixed: true,
+    global: false,
+    counties: ['DE-BW', 'DE-BY'],
+    launchYear: null,
+    types: ['Public']
+  },
+  {
+    date: '2024-11-01',
+    localName: 'Reformationstag (regional)',
+    name: 'Reformation Day',
+    countryCode: 'DE',
+    fixed: true,
+    global: false,
+    counties: ['DE-SN'],
+    launchYear: null,
+    types: ['Public']
+  }
 ];
 
 beforeEach(() => {
@@ -62,7 +102,10 @@ describe('holidays: guards', () => {
 describe('holidays: Nager 200', () => {
   it('maps the matching entries to HolidaysResult', async () => {
     const fetch = mockFetch(async () => jsonResponse(NAGER_DE_2024));
-    const { response, body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'de', date: '2024-10-03' }));
+    const { response, body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'de', date: '2024-10-03' })
+    );
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -71,7 +114,9 @@ describe('holidays: Nager 200', () => {
       ok: true,
       data: {
         isHoliday: true,
-        holidays: [{ date: '2024-10-03', localName: 'Tag der Deutschen Einheit', name: 'German Unity Day', global: true }]
+        holidays: [
+          { date: '2024-10-03', localName: 'Tag der Deutschen Einheit', name: 'German Unity Day', global: true }
+        ]
       }
     });
     // Country is upper-cased in the upstream URL.
@@ -80,7 +125,10 @@ describe('holidays: Nager 200', () => {
 
   it('returns every entry of the day and keeps global:false', async () => {
     mockFetch(async () => jsonResponse(NAGER_DE_2024));
-    const { body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'DE', date: '2024-11-01' }));
+    const { body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'DE', date: '2024-11-01' })
+    );
     expect(body.data!.isHoliday).toBe(true);
     expect(body.data!.holidays).toHaveLength(2);
     expect(body.data!.holidays.every((h) => h.global === false)).toBe(true);
@@ -89,7 +137,10 @@ describe('holidays: Nager 200', () => {
 
   it('isHoliday:false with an empty list on an ordinary day', async () => {
     mockFetch(async () => jsonResponse(NAGER_DE_2024));
-    const { response, body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'DE', date: '2024-10-04' }));
+    const { response, body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'DE', date: '2024-10-04' })
+    );
     expect(response.status).toBe(200);
     expect(body).toEqual({ ok: true, data: { isHoliday: false, holidays: [] } });
   });
@@ -101,7 +152,10 @@ describe('holidays: Nager 200', () => {
         { date: '2024-05-01', localName: 'Mehnat kuni' }
       ])
     );
-    const { body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'XX', date: '2024-05-01' }));
+    const { body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'XX', date: '2024-05-01' })
+    );
     expect(body.data!.holidays).toEqual([
       { date: '2024-05-01', localName: 'Labour Day', name: 'Labour Day', global: true },
       { date: '2024-05-01', localName: 'Mehnat kuni', name: 'Mehnat kuni', global: false }
@@ -111,7 +165,10 @@ describe('holidays: Nager 200', () => {
   it('caches the raw list per country+year: a second date in the same year is a HIT', async () => {
     const fetch = mockFetch(async () => jsonResponse(NAGER_DE_2024));
     const first = await call(onRequest, urlOf(PATH, { country: 'DE', date: '2024-10-03' }));
-    const second = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'DE', date: '2024-01-01' }));
+    const second = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'DE', date: '2024-01-01' })
+    );
     expect(first.headers.get('X-Cache')).toBe('MISS');
     expect(second.response.headers.get('X-Cache')).toBe('HIT');
     expect(second.body.data!.holidays[0].localName).toBe('Neujahr');
@@ -132,7 +189,10 @@ describe('holidays: Nager 200', () => {
 describe('holidays: static fallback', () => {
   it('204 for UZ → Mustaqillik kuni on 2026-09-01', async () => {
     const fetch = mockFetch(async () => new Response(null, { status: 204 }));
-    const { response, body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'uz', date: '2026-09-01' }));
+    const { response, body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'uz', date: '2026-09-01' })
+    );
     expect(response.status).toBe(200);
     expect(body).toEqual({
       ok: true,
@@ -146,7 +206,10 @@ describe('holidays: static fallback', () => {
 
   it('404 for UZ → the same static table (Navruz)', async () => {
     mockFetch(async () => jsonResponse({ status: 404, title: 'SECRET Not Found' }, 404));
-    const { response, body, text } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'UZ', date: '2026-03-21' }));
+    const { response, body, text } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '2026-03-21' })
+    );
     expect(response.status).toBe(200);
     expect(body.data!.isHoliday).toBe(true);
     expect(body.data!.holidays[0]).toMatchObject({ date: '2026-03-21', name: 'Navruz', global: true });
@@ -155,14 +218,22 @@ describe('holidays: static fallback', () => {
 
   it('UZ ordinary day → isHoliday:false', async () => {
     mockFetch(async () => new Response(null, { status: 204 }));
-    const { body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'UZ', date: '2026-09-02' }));
+    const { body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '2026-09-02' })
+    );
     expect(body.data).toEqual({ isHoliday: false, holidays: [] });
   });
 
   it('the static year follows the requested date', async () => {
     mockFetch(async () => new Response(null, { status: 204 }));
-    const { body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'UZ', date: '2031-12-08' }));
-    expect(body.data!.holidays).toEqual([{ date: '2031-12-08', localName: 'Konstitutsiya kuni', name: 'Constitution Day', global: true }]);
+    const { body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '2031-12-08' })
+    );
+    expect(body.data!.holidays).toEqual([
+      { date: '2031-12-08', localName: 'Konstitutsiya kuni', name: 'Constitution Day', global: true }
+    ]);
   });
 
   it('the static list is cached: the second UZ lookup in the year is a HIT', async () => {
@@ -175,7 +246,10 @@ describe('holidays: static fallback', () => {
 
   it.each([204, 404])('unknown country on %d → isHoliday:false, 200', async (status) => {
     mockFetch(async () => new Response(status === 204 ? null : '{}', { status }));
-    const { response, body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'XX', date: '2026-09-01' }));
+    const { response, body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'XX', date: '2026-09-01' })
+    );
     expect(response.status).toBe(200);
     expect(body).toEqual({ ok: true, data: { isHoliday: false, holidays: [] } });
     expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -239,7 +313,10 @@ describe('holidays: the movable holidays of Uzbekistan', () => {
 
   it('an announced date is a fact, with no caveat', async () => {
     noCoverage();
-    const { body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'UZ', date: '2026-03-20' }));
+    const { body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '2026-03-20' })
+    );
     expect(body.data!.isHoliday).toBe(true);
     expect(body.data!.holidays[0].localName).toBe('Ramazon hayit');
     expect(body.data!.holidays[0].approximate).toBeUndefined();
@@ -247,7 +324,10 @@ describe('holidays: the movable holidays of Uzbekistan', () => {
 
   it('the other announced date too', async () => {
     noCoverage();
-    const { body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'UZ', date: '2026-05-27' }));
+    const { body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '2026-05-27' })
+    );
     expect(body.data!.holidays[0].localName).toBe('Qurbon hayit');
     expect(body.data!.holidays[0].approximate).toBeUndefined();
   });
@@ -256,7 +336,10 @@ describe('holidays: the movable holidays of Uzbekistan', () => {
     // Tabular calendar: 10 Dhu al-Hijjah 1448 lands on 2027-05-17. The flag is what keeps it
     // from being printed as a fact.
     noCoverage();
-    const { body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'UZ', date: '2027-05-17' }));
+    const { body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '2027-05-17' })
+    );
     expect(body.data!.isHoliday).toBe(true);
     expect(body.data!.holidays[0].localName).toBe('Qurbon hayit');
     expect(body.data!.holidays[0].approximate).toBe(true);
@@ -265,21 +348,33 @@ describe('holidays: the movable holidays of Uzbekistan', () => {
   it('the announced date wins over the computed one when they differ', async () => {
     // The table computes 2027-03-10; the Muslim Board announced 2027-03-09.
     noCoverage();
-    const announced = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'UZ', date: '2027-03-09' }));
+    const announced = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '2027-03-09' })
+    );
     expect(announced.body.data!.isHoliday).toBe(true);
-    const computed = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'UZ', date: '2027-03-10' }));
+    const computed = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '2027-03-10' })
+    );
     expect(computed.body.data!.isHoliday).toBe(false);
   });
 
   it('an ordinary day is still not a holiday', async () => {
     noCoverage();
-    const { body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'UZ', date: '2026-03-25' }));
+    const { body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '2026-03-25' })
+    );
     expect(body.data!.isHoliday).toBe(false);
   });
 
   it('no movable holidays are invented for another country', async () => {
     mockFetch(async () => new Response(null, { status: 404 }));
-    const { body } = await callJson<ApiResponse<HolidaysResult>>(onRequest, urlOf(PATH, { country: 'KZ', date: '2026-03-20' }));
+    const { body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'KZ', date: '2026-03-20' })
+    );
     expect(body.data!.isHoliday).toBe(false);
   });
 });

@@ -19,18 +19,25 @@ describe('the fake caches.default', () => {
     expect(await hit!.json()).toEqual({ ok: true });
   });
 
-  it.each(['no-store', 'private', 'no-cache', 'public, max-age=0', 'public, s-maxage=0'])('silently does not store %s', async (control) => {
-    const caches = makeCaches();
-    await caches.default.put(new Request(key), answer(control));
-    expect(caches.store.size).toBe(0);
-    expect(await caches.default.match(new Request(key))).toBeUndefined();
-  });
+  it.each(['no-store', 'private', 'no-cache', 'public, max-age=0', 'public, s-maxage=0'])(
+    'silently does not store %s',
+    async (control) => {
+      const caches = makeCaches();
+      await caches.default.put(new Request(key), answer(control));
+      expect(caches.store.size).toBe(0);
+      expect(await caches.default.match(new Request(key))).toBeUndefined();
+    }
+  );
 
   it('throws for a non-GET key, a 206 and Vary: *', async () => {
     const caches = makeCaches();
-    await expect(caches.default.put(new Request(key, { method: 'POST' }), answer('public, max-age=60'))).rejects.toThrow(TypeError);
+    await expect(
+      caches.default.put(new Request(key, { method: 'POST' }), answer('public, max-age=60'))
+    ).rejects.toThrow(TypeError);
     await expect(caches.default.put(new Request(key), answer('public, max-age=60', 206))).rejects.toThrow(TypeError);
-    await expect(caches.default.put(new Request(key), answer('public, max-age=60', 200, { Vary: '*' }))).rejects.toThrow(TypeError);
+    await expect(
+      caches.default.put(new Request(key), answer('public, max-age=60', 200, { Vary: '*' }))
+    ).rejects.toThrow(TypeError);
     expect(caches.store.size).toBe(0);
   });
 });

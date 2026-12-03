@@ -42,11 +42,20 @@ const SIGNALS: Record<string, Array<[Setting, number]>> = {
   laptop: [['workplace', 3]],
   keyboard: [['workplace', 3]],
   mouse: [['workplace', 3]],
-  chair: [['workplace', 1], ['home', 1]],
-  'dining table': [['home', 1], ['workplace', 1]],
+  chair: [
+    ['workplace', 1],
+    ['home', 1]
+  ],
+  'dining table': [
+    ['home', 1],
+    ['workplace', 1]
+  ],
 
   toilet: [['bathroom', 5]],
-  sink: [['bathroom', 3], ['kitchen', 2]],
+  sink: [
+    ['bathroom', 3],
+    ['kitchen', 2]
+  ],
   'hair drier': [['bathroom', 3]],
   toothbrush: [['bathroom', 4]],
 

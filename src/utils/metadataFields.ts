@@ -10,7 +10,15 @@ export const METADATA_GROUPS = ['exif', 'xmp', 'iptc', 'icc', 'png'] as const;
  * it — so the pre-export count must skip it too, or a PNG that carries nothing at all reads
  * «было 7 полей, осталось 0».
  */
-export const PNG_HEADER_FIELDS = new Set(['ImageWidth', 'ImageHeight', 'BitDepth', 'ColorType', 'Compression', 'Filter', 'Interlace']);
+export const PNG_HEADER_FIELDS = new Set([
+  'ImageWidth',
+  'ImageHeight',
+  'BitDepth',
+  'ColorType',
+  'Compression',
+  'Filter',
+  'Interlace'
+]);
 
 /**
  * How many metadata fields the original carries, over the same groups the post-export check

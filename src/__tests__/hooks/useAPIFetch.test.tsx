@@ -114,7 +114,13 @@ describe('useAPIFetch: non-retryable failures', () => {
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(outcome).toEqual({ ok: false, error: 'status-404', code: 'not-found', status: 404, retryable: false });
-    expect(result.current).toMatchObject({ data: null, loading: false, error: 'status-404', status: 404, retryable: false });
+    expect(result.current).toMatchObject({
+      data: null,
+      loading: false,
+      error: 'status-404',
+      status: 404,
+      retryable: false
+    });
   });
 
   it('403 forbidden and 400 invalid input are not retried either', async () => {
@@ -142,7 +148,13 @@ describe('useAPIFetch: non-retryable failures', () => {
     await act(async () => {
       outcome = await result.current.request('/api/x');
     });
-    expect(outcome).toEqual({ ok: false, error: 'no-hourly-data', code: 'no-hourly-data', status: 200, retryable: false });
+    expect(outcome).toEqual({
+      ok: false,
+      error: 'no-hourly-data',
+      code: 'no-hourly-data',
+      status: 200,
+      retryable: false
+    });
     expect(result.current.error).toBe('no-hourly-data');
   });
 
@@ -201,7 +213,13 @@ describe('useAPIFetch: retries', () => {
       outcome = await promise;
     });
     expect(outcome).toEqual({ ok: false, error: 'status-503', code: 'upstream-503', status: 503, retryable: true });
-    expect(result.current).toMatchObject({ data: null, loading: false, error: 'status-503', status: 503, retryable: true });
+    expect(result.current).toMatchObject({
+      data: null,
+      loading: false,
+      error: 'status-503',
+      status: 503,
+      retryable: true
+    });
     expect(fetch).toHaveBeenCalledTimes(3); // no fourth attempt
   });
 

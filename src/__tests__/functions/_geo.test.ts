@@ -15,7 +15,17 @@ import {
   round4,
   withCache
 } from '../../../functions/api/_geo';
-import { BASE, SAME_ORIGIN, call, fetchCall, installCaches, jsonResponse, mockFetch, rejectAborted, waitForAbort } from './_harness';
+import {
+  BASE,
+  SAME_ORIGIN,
+  call,
+  fetchCall,
+  installCaches,
+  jsonResponse,
+  mockFetch,
+  rejectAborted,
+  waitForAbort
+} from './_harness';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -130,7 +140,10 @@ describe('json', () => {
   });
 
   it('applies extra headers on top', () => {
-    const response = json({ ok: false, error: 'method-not-allowed' }, 405, { Allow: 'GET, HEAD', 'X-Robots-Tag': 'none' });
+    const response = json({ ok: false, error: 'method-not-allowed' }, 405, {
+      Allow: 'GET, HEAD',
+      'X-Robots-Tag': 'none'
+    });
     expect(response.status).toBe(405);
     expect(response.headers.get('Allow')).toBe('GET, HEAD');
     expect(response.headers.get('X-Robots-Tag')).toBe('none');
@@ -403,14 +416,20 @@ describe('withCache', () => {
     await Promise.all(promises);
     expect(miss.headers.get('Cache-Control')).toBe('no-store');
     expect(miss.headers.get('X-Cache')).toBe('MISS');
-    expect(caches.store.get(cacheKey('t', 'disk'))?.headers).toContainEqual(['cache-control', 'public, max-age=60, s-maxage=60']);
+    expect(caches.store.get(cacheKey('t', 'disk'))?.headers).toContainEqual([
+      'cache-control',
+      'public, max-age=60, s-maxage=60'
+    ]);
 
     const hit = await withCache(ctx, cacheKey('t', 'disk'), 60, produce);
     expect(hit.headers.get('Cache-Control')).toBe('no-store');
     expect(hit.headers.get('X-Cache')).toBe('HIT');
     expect(await hit.json()).toEqual({ ok: true, n: 1 });
     // The header was not stripped from the stored copy on the way out.
-    expect(caches.store.get(cacheKey('t', 'disk'))?.headers).toContainEqual(['cache-control', 'public, max-age=60, s-maxage=60']);
+    expect(caches.store.get(cacheKey('t', 'disk'))?.headers).toContainEqual([
+      'cache-control',
+      'public, max-age=60, s-maxage=60'
+    ]);
   });
 
   it('keys are distinct per URL', async () => {
@@ -455,7 +474,9 @@ describe('withCache', () => {
 
   it('awaits the put itself when the context has no waitUntil', async () => {
     const caches = installCaches();
-    await withCache({ request: new Request(`${BASE}/api/x`) }, cacheKey('t', 'sync'), 60, async () => json({ ok: true }, 200, undefined, 60));
+    await withCache({ request: new Request(`${BASE}/api/x`) }, cacheKey('t', 'sync'), 60, async () =>
+      json({ ok: true }, 200, undefined, 60)
+    );
     expect(caches.store.has(cacheKey('t', 'sync'))).toBe(true);
   });
 
@@ -464,7 +485,9 @@ describe('withCache', () => {
     caches.default.match.mockRejectedValueOnce(new Error('match boom'));
     caches.default.put.mockRejectedValueOnce(new Error('put boom'));
     const { ctx, promises } = context();
-    const response = await withCache(ctx, cacheKey('t', 'flaky'), 60, async () => json({ ok: true, n: 7 }, 200, undefined, 60));
+    const response = await withCache(ctx, cacheKey('t', 'flaky'), 60, async () =>
+      json({ ok: true, n: 7 }, 200, undefined, 60)
+    );
     await expect(Promise.all(promises)).resolves.toBeDefined();
     expect(response.headers.get('X-Cache')).toBe('MISS');
     expect(await response.json()).toEqual({ ok: true, n: 7 });
@@ -474,7 +497,9 @@ describe('withCache', () => {
 });
 
 describe('defineHandler', () => {
-  const echo = defineHandler(async ({ url }) => json({ ok: true, data: { q: url.searchParams.get('q') } }, 200, undefined, 60));
+  const echo = defineHandler(async ({ url }) =>
+    json({ ok: true, data: { q: url.searchParams.get('q') } }, 200, undefined, 60)
+  );
 
   it.each(['POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'])('%s → 405 with Allow', async (method) => {
     const response = await call(echo, `${BASE}/api/echo`, { method });

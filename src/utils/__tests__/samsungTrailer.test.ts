@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCK_HEAD_BYTES, SAMSUNG_TAIL_BYTES, blocksOutsideTail, mccCountry, parseSamsungTrailer, readSamsungTrailer } from '../samsungTrailer';
+import {
+  BLOCK_HEAD_BYTES,
+  SAMSUNG_TAIL_BYTES,
+  blocksOutsideTail,
+  mccCountry,
+  parseSamsungTrailer,
+  readSamsungTrailer
+} from '../samsungTrailer';
 
 const text = (s: string) => Array.from(s, (c) => c.charCodeAt(0));
 const u32 = (n: number) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >>> 24) & 0xff];
@@ -12,7 +19,9 @@ interface Block {
 
 /** A Blob over a byte array (typed as a plain ArrayBuffer for the DOM lib). */
 const asBlob = (bytes: Uint8Array) =>
-  new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: 'image/jpeg' });
+  new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], {
+    type: 'image/jpeg'
+  });
 
 /** A JPEG stub followed by a Samsung trailer in the documented layout. */
 function samsungFile(blocks: Block[], jpegBytes = 64): Uint8Array {

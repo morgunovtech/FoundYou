@@ -139,7 +139,13 @@ export function textEnergy(grid: Grid, radius: number): Float64Array {
 }
 
 /** Zeroes everything outside the `keep` fraction of cells with the most text energy. */
-export function keepTextTiles(energy: Float64Array, width: number, height: number, tiles: number, keep: number): Float64Array {
+export function keepTextTiles(
+  energy: Float64Array,
+  width: number,
+  height: number,
+  tiles: number,
+  keep: number
+): Float64Array {
   const tileW = Math.ceil(width / tiles);
   const tileH = Math.ceil(height / tiles);
   const ranked: Array<{ tx: number; ty: number; mean: number }> = [];

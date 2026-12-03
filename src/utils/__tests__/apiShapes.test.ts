@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { isElevation, isHistoricalWeather, isHolidays, isPlaceContext, isPoiList, isReverseGeocode } from '../apiShapes';
+import {
+  isElevation,
+  isHistoricalWeather,
+  isHolidays,
+  isPlaceContext,
+  isPoiList,
+  isReverseGeocode
+} from '../apiShapes';
 
 const POI = { name: 'Чайхана «Пскент»', category: 'cafe', distance: 320 };
 const REVERSE = {
@@ -42,7 +49,13 @@ describe('isReverseGeocode', () => {
     expect(isReverseGeocode(REVERSE)).toBe(true);
     expect(isReverseGeocode({ address: 'x', country: 'y', lat: 1, lon: 2 })).toBe(true);
     expect(
-      isReverseGeocode({ ...REVERSE, neighbourhood: 'Мирзо Улугбек МФЙ', localName: 'Amir Temur xiyoboni', placeRank: 30, buildingLevels: 9 })
+      isReverseGeocode({
+        ...REVERSE,
+        neighbourhood: 'Мирзо Улугбек МФЙ',
+        localName: 'Amir Temur xiyoboni',
+        placeRank: 30,
+        buildingLevels: 9
+      })
     ).toBe(true);
   });
 
@@ -78,7 +91,14 @@ describe('isReverseGeocode', () => {
 
 describe('isPlaceContext', () => {
   const ITEM = { kind: 'school', name: 'Школа № 50', distance: 180 };
-  const CONTEXT = { landuse: 'residential', sensitive: [ITEM], transport: [], placeName: 'Ташкент', placeKind: 'city', population: 2_860_000 };
+  const CONTEXT = {
+    landuse: 'residential',
+    sensitive: [ITEM],
+    transport: [],
+    placeName: 'Ташкент',
+    placeKind: 'city',
+    population: 2_860_000
+  };
 
   it('accepts the endpoint answer, with everything OSM did not have left out', () => {
     expect(isPlaceContext(CONTEXT)).toBe(true);
@@ -107,7 +127,10 @@ describe('isHistoricalWeather / isElevation / isHolidays', () => {
     expect(isElevation({ elevation: 392, resolutionMeters: 90 })).toBe(true);
     expect(isHolidays({ isHoliday: false, holidays: [] })).toBe(true);
     expect(
-      isHolidays({ isHoliday: true, holidays: [{ date: '2026-09-01', localName: 'Mustaqillik kuni', name: 'Independence Day', global: true }] })
+      isHolidays({
+        isHoliday: true,
+        holidays: [{ date: '2026-09-01', localName: 'Mustaqillik kuni', name: 'Independence Day', global: true }]
+      })
     ).toBe(true);
   });
 

@@ -1,5 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { type DigitalProfile, type ProfilePart, type ProfileSection, type ProfileSectionKind } from '../utils/heuristics/digitalProfile';
+import {
+  type DigitalProfile,
+  type ProfilePart,
+  type ProfileSection,
+  type ProfileSectionKind
+} from '../utils/heuristics/digitalProfile';
 import type { StructuredMetadata, BasicFileInfo } from '../types/metadata';
 import type { BoundingBox } from '../types/detection';
 import type { OCRResult } from '../hooks/useOCR';
@@ -126,7 +131,7 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
    * water, where it returns an `Etc/GMT` placeholder rather than a place).
    */
   const offlineZone = usePlaceTimezone(metadata?.gps?.lat, metadata?.gps?.lon);
-  const placeTimezone = offlineZone ?? (remote ? geo.weather.data?.timezone ?? null : null);
+  const placeTimezone = offlineZone ?? (remote ? (geo.weather.data?.timezone ?? null) : null);
 
   // terrain height come from the lookups when they are allowed and have answered.
   const stance = useMemo(
@@ -135,7 +140,7 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
         ? buildStance({
             metadata,
             placeTimezone,
-            terrainElevation: remote ? geo.elevation.data?.elevation ?? null : null
+            terrainElevation: remote ? (geo.elevation.data?.elevation ?? null) : null
           })
         : null,
     [metadata, placeTimezone, remote, geo.elevation.data?.elevation]
@@ -154,12 +159,16 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
 
   // «Device»: maker, marketing name, system, age of the model, camera module, shot counter.
   const deviceProfile = useMemo(
-    () => buildDeviceProfile({ metadata, filename: proData?.filename ?? null, resolution: proData?.resolution ?? null }),
+    () =>
+      buildDeviceProfile({ metadata, filename: proData?.filename ?? null, resolution: proData?.resolution ?? null }),
     [metadata, proData?.filename, proData?.resolution]
   );
 
   const proGroups = useMemo(
-    () => (rawData && profile ? buildProGroups(profile, metadata, proData, fileInfo, detections, ocrResult, t, { qrCodes, pii, stance }) : []),
+    () =>
+      rawData && profile
+        ? buildProGroups(profile, metadata, proData, fileInfo, detections, ocrResult, t, { qrCodes, pii, stance })
+        : [],
     [rawData, profile, metadata, proData, fileInfo, detections, ocrResult, t, qrCodes, pii, stance]
   );
 
@@ -217,7 +226,14 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
   const originUndetermined = profile ? profile.undetermined.includes('origin') : false;
 
   const stanceRow = stance ? (
-    <StanceFact key="stance" stance={stance} geo={geo} metadata={metadata} remote={remote} accuracyLabel={accuracyLabel} />
+    <StanceFact
+      key="stance"
+      stance={stance}
+      geo={geo}
+      metadata={metadata}
+      remote={remote}
+      accuracyLabel={accuracyLabel}
+    />
   ) : null;
 
   /*
@@ -239,13 +255,20 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
     </div>
   ) : null;
 
-  const timeDetails = dateFault
-    ? dateFaultDetails
-    : timeProfile
-    ? <TimeDetails timeProfile={timeProfile} geo={geo} metadata={metadata} remote={remote} />
-    : null;
+  const timeDetails = dateFault ? (
+    dateFaultDetails
+  ) : timeProfile ? (
+    <TimeDetails timeProfile={timeProfile} geo={geo} metadata={metadata} remote={remote} />
+  ) : null;
 
-  const textDetails = <TextDetails ocrResult={ocrResult} ocrLoading={ocrLoading} ocrError={ocrError} ocrProgressLabel={ocrProgressLabel} />;
+  const textDetails = (
+    <TextDetails
+      ocrResult={ocrResult}
+      ocrLoading={ocrLoading}
+      ocrError={ocrError}
+      ocrProgressLabel={ocrProgressLabel}
+    />
+  );
 
   // «QR-коды»: one row per code, the kind and a masked summary; the raw text stays in the raw data.
   const qrDetails =
@@ -296,12 +319,7 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
   };
 
   const authorCard = authorship ? (
-    <FactRow
-      key="author"
-      title={t('authorTitle')}
-      value={authorship.people.join(', ') || null}
-      sub={null}
-    >
+    <FactRow key="author" title={t('authorTitle')} value={authorship.people.join(', ') || null} sub={null}>
       <dl className="fy-spec fy-spec--tight">
         {authorship.findings.map((finding) => (
           <React.Fragment key={`${finding.tag}-${finding.value}`}>
@@ -354,18 +372,24 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
       kind === 'location'
         ? locationDetails
         : kind === 'qr'
-        ? qrDetails
-        : kind === 'documents'
-        ? documentDetails
-        : kind === 'time'
-        ? timeDetails
-        : kind === 'text'
-        ? textDetails
-        : null;
+          ? qrDetails
+          : kind === 'documents'
+            ? documentDetails
+            : kind === 'time'
+              ? timeDetails
+              : kind === 'text'
+                ? textDetails
+                : null;
     // Time: age, date, weekday, day kind, time of day and the clock make the headline; the rows place it.
     const shotDate =
-      kind === 'time' ? (dateFault ? t('dateFaultHeadline') : timeProfile ? timeHeadline(timeProfile, lang, t) : null) : null;
-    const value = kind === 'location' ? null : shotDate ?? section.text;
+      kind === 'time'
+        ? dateFault
+          ? t('dateFaultHeadline')
+          : timeProfile
+            ? timeHeadline(timeProfile, lang, t)
+            : null
+        : null;
+    const value = kind === 'location' ? null : (shotDate ?? section.text);
     const sub = kind === 'location' || shotDate ? null : section.subtext;
     return (
       <FactRow key={kind} title={section.title} value={value} sub={sub}>
@@ -398,7 +422,9 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
             <span className="fy-leak-level">{profile.leakLevel.label}</span>
           </p>
           <p className="fy-hint">{profile.leakLevel.description}</p>
-          {leakContributors ? <p className="fy-hint">{t('leakIndexContributors', { items: leakContributors })}</p> : null}
+          {leakContributors ? (
+            <p className="fy-hint">{t('leakIndexContributors', { items: leakContributors })}</p>
+          ) : null}
           {leakMissing ? <p className="fy-hint">{t('leakIndexMissing', { items: leakMissing })}</p> : null}
           {leakUndetermined ? <p className="fy-hint">{t('factsPartial', { items: leakUndetermined })}</p> : null}
           <Explainer title={t('leakIndexExplainTitle')}>
@@ -408,7 +434,9 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
       ) : null}
 
       <div className="fy-facts">
-        {FACT_ORDER.map((kind) => (kind === 'location' ? [renderFact(kind), writtenPlaceCard, stanceRow] : renderFact(kind)))}
+        {FACT_ORDER.map((kind) =>
+          kind === 'location' ? [renderFact(kind), writtenPlaceCard, stanceRow] : renderFact(kind)
+        )}
         {authorCard}
         {profile ? (
           <OriginCard
@@ -429,7 +457,13 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
 
       {profile ? (
         <div className="fy-raw">
-          <button type="button" className="v4-btn v4-btn--sm" aria-expanded={rawData} aria-controls="raw-data" onClick={() => setRawData((v) => !v)}>
+          <button
+            type="button"
+            className="v4-btn v4-btn--sm"
+            aria-expanded={rawData}
+            aria-controls="raw-data"
+            onClick={() => setRawData((v) => !v)}
+          >
             {rawData ? t('rawDataHide') : t('rawDataShow')}
           </button>
           {rawData ? (

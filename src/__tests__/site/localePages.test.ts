@@ -51,7 +51,9 @@ describe('the three language pages', () => {
         expect(html).toContain(`<html lang="${lang}"`);
         expect(html).toContain(`<link rel="canonical" href="${SITE_ORIGIN}${localePath(lang)}" />`);
         for (const other of LANGUAGES) {
-          expect(html).toContain(`<link rel="alternate" hreflang="${other}" href="${SITE_ORIGIN}${localePath(other)}" />`);
+          expect(html).toContain(
+            `<link rel="alternate" hreflang="${other}" href="${SITE_ORIGIN}${localePath(other)}" />`
+          );
         }
         expect(html).toContain(`<link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}/" />`);
         expect(html).toContain(`<meta property="og:url" content="${SITE_ORIGIN}${localePath(lang)}" />`);
@@ -82,7 +84,8 @@ describe('the three language pages', () => {
           for (const paragraph of section.paragraphs ?? []) expect(text).toContain(paragraph);
         }
         const verify = verifyCopy(lang);
-        for (const line of [verify.title, verify.lead, verify.stepNetwork, verify.stepOffline]) expect(text).toContain(line);
+        for (const line of [verify.title, verify.lead, verify.stepNetwork, verify.stepOffline])
+          expect(text).toContain(line);
       });
 
       it('has one h1 and enough text for a reader without JavaScript', () => {
@@ -97,7 +100,9 @@ describe('the three language pages', () => {
         expect(blocks).toHaveLength(1);
         const graph = blocks[0]['@graph'] as Node[];
         const byType = (type: string) => graph.find((node) => node['@type'] === type);
-        const faq = byType('FAQPage') as unknown as { mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }> };
+        const faq = byType('FAQPage') as unknown as {
+          mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }>;
+        };
         const questions = siteSections(lang).find((section) => section.id === 'sec-faq')?.questions ?? [];
         expect(faq.mainEntity.map((entry) => entry.name)).toEqual(questions.map((item) => item.question));
         expect(faq.mainEntity.map((entry) => entry.acceptedAnswer.text)).toEqual(questions.map((item) => item.answer));

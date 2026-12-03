@@ -27,10 +27,52 @@ export interface SceneTextInput {
 const MIN_TOKEN = 4;
 /** Street-type words on both sides carry no information («улица» matches every street). */
 const STOP = new Set([
-  'улица', 'ул', 'проспект', 'пр', 'переулок', 'пер', 'шоссе', 'площадь', 'бульвар', 'набережная', 'проезд', 'дом', 'корпус', 'строение',
-  'street', 'avenue', 'road', 'lane', 'drive', 'boulevard', 'square', 'house',
-  'ko‘chasi', 'kochasi', 'kuchasi', 'shoh', 'mahalla', 'mahallasi', 'tumani', 'shahar', 'shahri', 'uy', 'dom',
-  'магазин', 'кафе', 'ресторан', 'аптека', 'банк', 'shop', 'store', 'cafe', 'market', 'apteka', 'dokon', 'do‘kon', 'market'
+  'улица',
+  'ул',
+  'проспект',
+  'пр',
+  'переулок',
+  'пер',
+  'шоссе',
+  'площадь',
+  'бульвар',
+  'набережная',
+  'проезд',
+  'дом',
+  'корпус',
+  'строение',
+  'street',
+  'avenue',
+  'road',
+  'lane',
+  'drive',
+  'boulevard',
+  'square',
+  'house',
+  'ko‘chasi',
+  'kochasi',
+  'kuchasi',
+  'shoh',
+  'mahalla',
+  'mahallasi',
+  'tumani',
+  'shahar',
+  'shahri',
+  'uy',
+  'dom',
+  'магазин',
+  'кафе',
+  'ресторан',
+  'аптека',
+  'банк',
+  'shop',
+  'store',
+  'cafe',
+  'market',
+  'apteka',
+  'dokon',
+  'do‘kon',
+  'market'
 ]);
 
 export function normaliseToken(value: string): string {
@@ -84,7 +126,8 @@ export function matchSceneText(input: SceneTextInput): SceneMatch[] {
   if (roadMatched && input.houseNumber) {
     const number = normaliseToken(input.houseNumber);
     const raw = input.text.split(/[\s,.;()«»"'/\\|]+/).map(normaliseToken);
-    if (number && raw.includes(number)) matches.push({ kind: 'house', name: input.houseNumber, token: input.houseNumber });
+    if (number && raw.includes(number))
+      matches.push({ kind: 'house', name: input.houseNumber, token: input.houseNumber });
   }
   return matches;
 }

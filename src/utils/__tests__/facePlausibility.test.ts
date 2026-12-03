@@ -307,7 +307,11 @@ describe('selectPlausibleFaces', () => {
      * enough to win a merge; merging first removed the face, and only then did the gate throw
      * the helmet away too — leaving the person neither outlined nor blurred.
      */
-    const helmet = candidate({ x: 100, y: 100, width: 120, height: 120 }, helmetKeypoints.map((p) => ({ x: p.x - 59, y: p.y - 380 })), 0.75);
+    const helmet = candidate(
+      { x: 100, y: 100, width: 120, height: 120 },
+      helmetKeypoints.map((p) => ({ x: p.x - 59, y: p.y - 380 })),
+      0.75
+    );
     const real = faceAt(150, 150, 120, 0.9);
     const kept = selectPlausibleFaces([helmet, real], []);
     expect(kept).toEqual([1]);

@@ -13,7 +13,15 @@ const region = (text: string, box: Partial<OCRRegion> = {}): OCRRegion => ({
   ...box
 });
 const ocr = (...regions: OCRRegion[]): OCRResult => ({ fullText: regions.map((r) => r.text).join(' '), regions });
-const car = (box: Partial<BoundingBox> = {}): BoundingBox => ({ x: 0, y: 0, width: 400, height: 300, score: 0.8, label: 'car', ...box });
+const car = (box: Partial<BoundingBox> = {}): BoundingBox => ({
+  x: 0,
+  y: 0,
+  width: 400,
+  height: 300,
+  score: 0.8,
+  label: 'car',
+  ...box
+});
 const image = { width: 1000, height: 800 };
 
 describe('normalizePlateText', () => {
@@ -72,7 +80,11 @@ describe('findPlateCandidates', () => {
   });
 
   it('marks both signals when pattern and vehicle agree', () => {
-    const [plate] = findPlateCandidates(ocr(region('01A123BC', { x: 150, y: 220, width: 120, height: 30 })), [car()], image);
+    const [plate] = findPlateCandidates(
+      ocr(region('01A123BC', { x: 150, y: 220, width: 120, height: 30 })),
+      [car()],
+      image
+    );
     expect(plate.source).toBe('both');
   });
 });

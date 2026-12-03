@@ -139,7 +139,9 @@ describe('nearby-poi: success', () => {
     expect(query).toContain(')->.cctv;');
     expect(query).toContain(')->.ctx;');
     // Three sets, two separators: `place-context` is served from the same cached answer.
-    expect(query.replace(/\s+/g, ' ')).toContain('.poi out center; .poi out count; .cctv out center; .cctv out count; .ctx out center;');
+    expect(query.replace(/\s+/g, ' ')).toContain(
+      '.poi out center; .poi out count; .cctv out center; .cctv out count; .ctx out center;'
+    );
   });
 
   it('uses brand when name is missing and falls back to category "poi"', async () => {

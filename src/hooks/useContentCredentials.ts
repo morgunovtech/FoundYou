@@ -26,7 +26,7 @@ export function useContentCredentials(fileInfo: BasicFileInfo | null): ContentCr
   // The settled result is keyed by the file it belongs to, so a new file reads as "checking"
   // without a synchronous reset inside the effect.
   const [settled, setSettled] = useState<Settled | null>(null);
-  const file = fileInfo ? fileInfo.originalFile ?? fileInfo.file : null;
+  const file = fileInfo ? (fileInfo.originalFile ?? fileInfo.file) : null;
 
   useEffect(() => {
     if (!file) return;

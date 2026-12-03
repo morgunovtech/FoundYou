@@ -226,7 +226,7 @@ export function resolveShotDate(value: unknown, offsetValue?: unknown): Resolved
     if (!zone) {
       const zoneMatch = /(Z|[+-]\d{2}:?\d{2})$/i.exec(trimmed);
       if (zoneMatch) {
-        zone = zoneMatch[1].toUpperCase() === 'Z' ? '+00:00' : normalizeOffset(zoneMatch[1]) ?? null;
+        zone = zoneMatch[1].toUpperCase() === 'Z' ? '+00:00' : (normalizeOffset(zoneMatch[1]) ?? null);
       }
     }
   }
@@ -264,10 +264,7 @@ function pickFirst<T>(source: Record<string, unknown> | undefined, keys: string[
   return undefined;
 }
 
-function pickFirstFromSources<T>(
-  sources: Array<Record<string, unknown> | undefined>,
-  keys: string[]
-): T | undefined {
+function pickFirstFromSources<T>(sources: Array<Record<string, unknown> | undefined>, keys: string[]): T | undefined {
   for (const source of sources) {
     const value = pickFirst<T>(source, keys);
     if (value != null) {
@@ -298,41 +295,17 @@ function normalizeGps(
   const gpsRecord = gpsRecordRaw ?? {};
   const sources = [inlineGps, gpsRecord, exifRecord];
 
-  const latRef = pickFirstFromSources<string>(sources, [
-    'latRef',
-    'latitudeRef',
-    'LatitudeRef',
-    'GPSLatitudeRef'
-  ]);
-  const lonRef = pickFirstFromSources<string>(sources, [
-    'lonRef',
-    'longitudeRef',
-    'LongitudeRef',
-    'GPSLongitudeRef'
-  ]);
+  const latRef = pickFirstFromSources<string>(sources, ['latRef', 'latitudeRef', 'LatitudeRef', 'GPSLatitudeRef']);
+  const lonRef = pickFirstFromSources<string>(sources, ['lonRef', 'longitudeRef', 'LongitudeRef', 'GPSLongitudeRef']);
 
-  const rawLat = pickFirstFromSources(sources, [
-    'lat',
-    'latitude',
-    'Lat',
-    'Latitude',
-    'GPSLatitude'
-  ]);
-  const rawLon = pickFirstFromSources(sources, [
-    'lon',
-    'longitude',
-    'Lon',
-    'Longitude',
-    'GPSLongitude'
-  ]);
+  const rawLat = pickFirstFromSources(sources, ['lat', 'latitude', 'Lat', 'Latitude', 'GPSLatitude']);
+  const rawLon = pickFirstFromSources(sources, ['lon', 'longitude', 'Lon', 'Longitude', 'GPSLongitude']);
   const lat = toCoordinate(rawLat, latRef);
   const lon = toCoordinate(rawLon, lonRef);
   if (lat == null || lon == null) {
     return undefined;
   }
-  const altitude = toNumber(
-    pickFirstFromSources(sources, ['altitude', 'Altitude', 'gpsAltitude', 'GPSAltitude'])
-  );
+  const altitude = toNumber(pickFirstFromSources(sources, ['altitude', 'Altitude', 'gpsAltitude', 'GPSAltitude']));
   const accuracy =
     toNumber(
       pickFirstFromSources(sources, [
@@ -346,9 +319,8 @@ function normalizeGps(
       ])
     ) ?? undefined;
   const heading =
-    toNumber(
-      pickFirstFromSources(sources, ['heading', 'gpsImgDirection', 'GPSImgDirection', 'imgDirection'])
-    ) ?? undefined;
+    toNumber(pickFirstFromSources(sources, ['heading', 'gpsImgDirection', 'GPSImgDirection', 'imgDirection'])) ??
+    undefined;
   const speed = gpsSpeedKmh(
     toNumber(pickFirstFromSources(sources, ['speed', 'gpsSpeed', 'GPSSpeed'])),
     pickFirstFromSources<string>(sources, ['speedRef', 'gpsSpeedRef', 'GPSSpeedRef'])
@@ -394,7 +366,10 @@ export function gpsInstant(dateStamp: unknown, timeStamp: unknown): string | und
   if (Array.isArray(timeStamp)) {
     parts = timeStamp.map((part) => toNumber(part) ?? Number.NaN);
   } else if (typeof timeStamp === 'string') {
-    parts = timeStamp.trim().split(':').map((part) => Number(part));
+    parts = timeStamp
+      .trim()
+      .split(':')
+      .map((part) => Number(part));
   } else if (timeStamp instanceof Date && !Number.isNaN(timeStamp.getTime())) {
     parts = [timeStamp.getUTCHours(), timeStamp.getUTCMinutes(), timeStamp.getUTCSeconds()];
   }
@@ -432,9 +407,7 @@ function toNumber(value: unknown): number | undefined {
   }
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    const dmsMatch = trimmed.match(
-      /^(-?\d+)[^\d]+(\d+)[^\d]+(\d+(?:\.\d+)?)/
-    );
+    const dmsMatch = trimmed.match(/^(-?\d+)[^\d]+(\d+)[^\d]+(\d+(?:\.\d+)?)/);
     if (dmsMatch) {
       const [, deg, min, sec] = dmsMatch;
       const degrees = Number.parseFloat(deg);
@@ -464,11 +437,7 @@ function toNumber(value: unknown): number | undefined {
       return result;
     }
     const maybe = value as { degrees?: number; minutes?: number; seconds?: number };
-    if (
-      typeof maybe.degrees === 'number' &&
-      typeof maybe.minutes === 'number' &&
-      typeof maybe.seconds === 'number'
-    ) {
+    if (typeof maybe.degrees === 'number' && typeof maybe.minutes === 'number' && typeof maybe.seconds === 'number') {
       const sign = maybe.degrees < 0 ? -1 : 1;
       const absDeg = Math.abs(maybe.degrees);
       return sign * (absDeg + maybe.minutes / 60 + maybe.seconds / 3600);

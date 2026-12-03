@@ -43,7 +43,9 @@ function useScrollDirection(): 'up' | 'down' {
 }
 
 function useIsNarrow(): boolean {
-  const [narrow, setNarrow] = useState(() => (typeof window === 'undefined' ? false : window.innerWidth <= NARROW_MAX_PX));
+  const [narrow, setNarrow] = useState(() =>
+    typeof window === 'undefined' ? false : window.innerWidth <= NARROW_MAX_PX
+  );
   useEffect(() => {
     const query = window.matchMedia(`(max-width: ${NARROW_MAX_PX}px)`);
     const update = () => setNarrow(query.matches);

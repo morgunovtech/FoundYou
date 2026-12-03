@@ -11,7 +11,10 @@ const RULES: Array<[RegExp, MessageKey]> = [
   [/xiaomi|redmi|poco/i, 'geotagTipXiaomi'],
   [/huawei|honor/i, 'geotagTipHuawei'],
   [/oneplus|oppo|realme|vivo/i, 'geotagTipBbk'],
-  [/sony|canon|nikon|fujifilm|olympus|om digital|panasonic|leica|ricoh|pentax|hasselblad|dji|gopro|insta360/i, 'geotagTipCamera']
+  [
+    /sony|canon|nikon|fujifilm|olympus|om digital|panasonic|leica|ricoh|pentax|hasselblad|dji|gopro|insta360/i,
+    'geotagTipCamera'
+  ]
 ];
 
 export function geotagTipKey(make?: string | null, model?: string | null, platform?: string | null): MessageKey {

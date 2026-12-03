@@ -33,7 +33,16 @@ const APARTMENTS = new Set(['apartments', 'residential', 'dormitory']);
 const COMMERCIAL = new Set(['office', 'commercial', 'retail', 'supermarket', 'kiosk', 'shop']);
 const INDUSTRIAL = new Set(['industrial', 'warehouse', 'factory', 'manufacture']);
 const VENUE_CATEGORIES = new Set(['amenity', 'shop', 'tourism', 'leisure', 'historic', 'natural', 'office', 'craft']);
-const STATION_TYPES = new Set(['station', 'halt', 'stop', 'stop_position', 'platform', 'subway_entrance', 'tram_stop', 'bus_station']);
+const STATION_TYPES = new Set([
+  'station',
+  'halt',
+  'stop',
+  'stop_position',
+  'platform',
+  'subway_entrance',
+  'tram_stop',
+  'bus_station'
+]);
 
 /**
  * What Nominatim's `category` / `type` / `addresstype` say the point is. A home

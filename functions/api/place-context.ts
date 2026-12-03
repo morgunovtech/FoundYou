@@ -64,7 +64,8 @@ export const onRequest = defineHandler(async ({ url, context }) => {
       continue;
     }
     // A metro station is `railway=station` + `station=subway`; «вокзал» for the Tashkent metro was wrong.
-    if (tags.railway === 'station' && tags.station === 'subway') transport.push({ kind: 'station:subway', name, distance });
+    if (tags.railway === 'station' && tags.station === 'subway')
+      transport.push({ kind: 'station:subway', name, distance });
     else if (tags.railway) transport.push({ kind: `railway:${tags.railway}`, name, distance });
     else if (tags.aeroway) transport.push({ kind: 'aerodrome', name, distance });
     else if (tags.public_transport) transport.push({ kind: 'public_transport', name, distance });
@@ -99,7 +100,11 @@ function byDistance<T extends { distance: number }>(items: T[]): T[] {
  * already carries. OSM's `population` tag is an integer as a string, sometimes with spaces or
  * a stray suffix; anything that does not read as a plain count is left out rather than guessed.
  */
-function population(poi: OverpassElement[], lat: number, lon: number): { placeName?: string; placeKind?: string; population?: number } {
+function population(
+  poi: OverpassElement[],
+  lat: number,
+  lon: number
+): { placeName?: string; placeKind?: string; population?: number } {
   let best: { name: string; kind: string; population: number; distance: number } | null = null;
   for (const element of poi) {
     const tags = element.tags ?? {};

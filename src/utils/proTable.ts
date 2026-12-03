@@ -28,8 +28,6 @@ export interface ProGroup {
   rows: ProRow[];
 }
 
-
-
 /** A typed array or a plain object of byte-index keys (what exifr hands back for ICC tag data). */
 function isByteBlob(value: unknown): value is ArrayLike<number> {
   if (ArrayBuffer.isView(value)) return true;
@@ -43,8 +41,12 @@ function isByteBlob(value: unknown): value is ArrayLike<number> {
 
 /** «N байт: 88 59 5a …» — the ICC matrix columns used to print as two hundred rows of single bytes. */
 function formatByteBlob(value: ArrayLike<number> | ArrayBuffer): string {
-  const bytes = value instanceof ArrayBuffer ? new Uint8Array(value) : Array.from(value as ArrayLike<number>, (n) => Number(n));
-  const head = Array.from(bytes).slice(0, 12).map((n) => n.toString(16).padStart(2, '0')).join(' ');
+  const bytes =
+    value instanceof ArrayBuffer ? new Uint8Array(value) : Array.from(value as ArrayLike<number>, (n) => Number(n));
+  const head = Array.from(bytes)
+    .slice(0, 12)
+    .map((n) => n.toString(16).padStart(2, '0'))
+    .join(' ');
   return `${bytes.length} B: ${head}${bytes.length > 12 ? ' …' : ''}`;
 }
 
@@ -91,13 +93,7 @@ export function buildProGroups(
   // 1. Leak score + profile sections
   const profileRows: ProRow[] = [
     [t('leakIndexTitle'), `${profile.leakScore}/100 (${profile.leakLevel.label})`],
-    ...profile.sections.map(
-      (s) =>
-        [
-          s.title,
-          `${s.text}${s.subtext ? ` — ${s.subtext}` : ''}`
-        ] as ProRow
-    )
+    ...profile.sections.map((s) => [s.title, `${s.text}${s.subtext ? ` — ${s.subtext}` : ''}`] as ProRow)
   ];
   groups.push({ group: t('proGroupProfile'), rows: profileRows });
 
@@ -113,7 +109,8 @@ export function buildProGroups(
     ];
     if (fileInfo.wasConverted) {
       fileRows.push(['originalMimeType', fileInfo.originalMimeType ?? '']);
-      if (fileInfo.originalSizeBytes) fileRows.push(['originalSize', `${(fileInfo.originalSizeBytes / 1024).toFixed(1)} KB`]);
+      if (fileInfo.originalSizeBytes)
+        fileRows.push(['originalSize', `${(fileInfo.originalSizeBytes / 1024).toFixed(1)} KB`]);
     }
     groups.push({ group: t('proGroupFile'), rows: fileRows });
   }
@@ -256,7 +253,10 @@ export function buildProGroups(
     groups.push({ group: t('proGroupQr'), rows });
   }
   if (extras.pii && extras.pii.length > 0) {
-    const rows: ProRow[] = extras.pii.map((finding, i) => [`[${i}] ${finding.kind}`, `${finding.sample} (regions ${finding.regions.join(', ') || '—'})`]);
+    const rows: ProRow[] = extras.pii.map((finding, i) => [
+      `[${i}] ${finding.kind}`,
+      `${finding.sample} (regions ${finding.regions.join(', ') || '—'})`
+    ]);
     groups.push({ group: t('proGroupDocuments'), rows });
   }
 
@@ -272,10 +272,19 @@ export function buildProGroups(
     if (stance.instant) {
       rows.push(['instantUtc', stance.instant.utc.toISOString()]);
       rows.push(['instantSource', stance.instant.source]);
-      if (stance.instant.cameraOffsetMinutes != null) rows.push(['cameraOffset', `UTC${formatOffset(stance.instant.cameraOffsetMinutes)}`]);
+      if (stance.instant.cameraOffsetMinutes != null)
+        rows.push(['cameraOffset', `UTC${formatOffset(stance.instant.cameraOffsetMinutes)}`]);
     }
-    if (stance.sun) rows.push(['sun', `altitude=${stance.sun.altitude}° azimuth=${stance.sun.azimuth}° ${stance.sun.phase}${stance.sun.relative ? ` relative=${stance.sun.relative}` : ''}`]);
-    if (stance.elevation) rows.push(['terrain', `gps=${stance.elevation.gps}m terrain=${stance.elevation.terrain}m diff=${stance.elevation.difference}m (${stance.elevation.verdict})`]);
+    if (stance.sun)
+      rows.push([
+        'sun',
+        `altitude=${stance.sun.altitude}° azimuth=${stance.sun.azimuth}° ${stance.sun.phase}${stance.sun.relative ? ` relative=${stance.sun.relative}` : ''}`
+      ]);
+    if (stance.elevation)
+      rows.push([
+        'terrain',
+        `gps=${stance.elevation.gps}m terrain=${stance.elevation.terrain}m diff=${stance.elevation.difference}m (${stance.elevation.verdict})`
+      ]);
     groups.push({ group: t('proGroupShot'), rows });
   }
 
@@ -329,7 +338,6 @@ export function buildProGroups(
       }
     }
   }
-
 
   return groups;
 }

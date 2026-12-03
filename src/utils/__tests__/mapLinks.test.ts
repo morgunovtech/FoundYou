@@ -7,7 +7,9 @@ describe('googleMapsLink', () => {
   });
 
   it('keeps negative coordinates and integers verbatim', () => {
-    expect(googleMapsLink(-33.86882, 151.20929)).toBe('https://www.google.com/maps/search/?api=1&query=-33.86882,151.20929');
+    expect(googleMapsLink(-33.86882, 151.20929)).toBe(
+      'https://www.google.com/maps/search/?api=1&query=-33.86882,151.20929'
+    );
     expect(googleMapsLink(41, 69)).toBe('https://www.google.com/maps/search/?api=1&query=41,69');
   });
 

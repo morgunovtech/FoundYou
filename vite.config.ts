@@ -8,7 +8,13 @@ import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 // The real extension: Vite's future native config loader resolves imports as Node does.
 import { stampDsVersions } from './src/build/dsVersionStamp.ts';
-import { renderLlmsFull, renderLocalePage, renderNotFoundPage, renderSitemap, type BuildInfo } from './src/site/renderStatic.ts';
+import {
+  renderLlmsFull,
+  renderLocalePage,
+  renderNotFoundPage,
+  renderSitemap,
+  type BuildInfo
+} from './src/site/renderStatic.ts';
 import type { Language } from './src/i18n/messages.ts';
 import { readVersions } from './scripts/asset-versions.mjs';
 
@@ -20,9 +26,11 @@ function buildId(): string {
   const fromCi = process.env.CF_PAGES_COMMIT_SHA;
   if (fromCi) return fromCi.slice(0, 7);
   try {
-    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString()
-      .trim() || 'dev';
+    return (
+      execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+        .toString()
+        .trim() || 'dev'
+    );
   } catch {
     return 'dev';
   }
@@ -33,7 +41,11 @@ function buildDate(): string {
   const today = new Date().toISOString().slice(0, 10);
   if (process.env.CF_PAGES_COMMIT_SHA) return today;
   try {
-    return execSync('git log -1 --format=%cs', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || today;
+    return (
+      execSync('git log -1 --format=%cs', { stdio: ['ignore', 'pipe', 'ignore'] })
+        .toString()
+        .trim() || today
+    );
   } catch {
     return today;
   }

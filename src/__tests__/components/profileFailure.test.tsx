@@ -72,9 +72,17 @@ vi.mock('../../utils/heuristics/hashAnalyzer', () => ({
 }));
 
 vi.mock('../../hooks/useImageFile', () => ({
-  useImageFile: () => ({ fileInfo: FILE, error: null, warning: null, loading: false, processFile: () => Promise.resolve() })
+  useImageFile: () => ({
+    fileInfo: FILE,
+    error: null,
+    warning: null,
+    loading: false,
+    processFile: () => Promise.resolve()
+  })
 }));
-vi.mock('../../hooks/useExifMetadata', () => ({ useExifMetadata: () => ({ metadata: METADATA, loading: false, error: null }) }));
+vi.mock('../../hooks/useExifMetadata', () => ({
+  useExifMetadata: () => ({ metadata: METADATA, loading: false, error: null })
+}));
 vi.mock('../../hooks/useContentCredentials', () => {
   const state = { status: 'none', data: null };
   return { useContentCredentials: () => state };
@@ -89,7 +97,9 @@ vi.mock('../../hooks/useImageAnalysis', () => ({
     settledFile: FILE
   })
 }));
-vi.mock('../../hooks/useOCR', () => ({ useOCR: () => ({ loading: false, error: null, result: null, progress: null }) }));
+vi.mock('../../hooks/useOCR', () => ({
+  useOCR: () => ({ loading: false, error: null, result: null, progress: null })
+}));
 vi.mock('../../hooks/useQrCodes', () => ({ useQrCodes: () => ({ codes: EMPTY.codes, loading: false }) }));
 vi.mock('../../hooks/useContainerSignals', () => ({ useContainerSignals: () => null }));
 vi.mock('../../hooks/useFrameStats', () => ({ useFrameStats: () => null }));
@@ -97,7 +107,9 @@ vi.mock('../../hooks/useFrameStats', () => ({ useFrameStats: () => null }));
 // The rest of the page is not under test and needs a canvas, a map or the design-system chrome.
 vi.mock('../../components/SceneBlock', () => ({ SceneBlock: () => null }));
 vi.mock('../../components/CleanupDownloadBlock', () => ({ CleanupDownloadBlock: () => null }));
-vi.mock('../../components/story/FrameChecksCard', () => ({ FrameChecksCard: () => <div data-testid="frame-checks" /> }));
+vi.mock('../../components/story/FrameChecksCard', () => ({
+  FrameChecksCard: () => <div data-testid="frame-checks" />
+}));
 vi.mock('../../components/SiteContent', () => ({ SiteContent: () => null }));
 vi.mock('../../components/VerifyBlock', () => ({ VerifyBlock: () => null }));
 vi.mock('../../components/InfoBlock', () => ({ InfoBlock: () => null }));

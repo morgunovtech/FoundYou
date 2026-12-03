@@ -84,7 +84,9 @@ describe('buildProfile', () => {
     const build = buildProfile(input());
     expect(build.profile.undetermined).toEqual([]);
     expect(build.proData).not.toBeNull();
-    expect(kinds(build)).toEqual(expect.arrayContaining(['device', 'location', 'time', 'ai', 'editing', 'origin', 'serial', 'hash']));
+    expect(kinds(build)).toEqual(
+      expect.arrayContaining(['device', 'location', 'time', 'ai', 'editing', 'origin', 'serial', 'hash'])
+    );
   });
 
   it('a throw in the origin group leaves its sections out and keeps the facts read straight from the file', () => {

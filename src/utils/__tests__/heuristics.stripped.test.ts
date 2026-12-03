@@ -55,7 +55,9 @@ describe('detectStrippedMetadata: messenger re-saves', () => {
 describe('detectStrippedMetadata: not stripped', () => {
   it('EXIF present → never stripped, whatever the filename', () => {
     expect(detectStrippedMetadata(input('photo_2024-06-14_18-30-12.jpg', { hasExif: true }))).toEqual(NOT_STRIPPED);
-    expect(detectStrippedMetadata(input('vacation.jpg', { hasExif: true, width: 4032, height: 3024 }))).toEqual(NOT_STRIPPED);
+    expect(detectStrippedMetadata(input('vacation.jpg', { hasExif: true, width: 4032, height: 3024 }))).toEqual(
+      NOT_STRIPPED
+    );
   });
 
   it('a Software tag alone also counts as metadata', () => {
@@ -126,13 +128,16 @@ describe('detectStrippedMetadata: unknown origin', () => {
     expect(result.strippedBy).toBeNull();
   });
 
-  it.each(['PXL_20240614_183012123.jpg', 'DSC_1234.JPG', 'DJI_0001.JPG', '20240614_183012.jpg', 'Screenshot_2024-06-14-18-30-12.png'])(
-    '%s: a camera / vendor platform is never named as the stripper',
-    (filename) => {
-      const result = detectStrippedMetadata(input(filename, { width: 4032, height: 3024 }));
-      expect(result.strippedBy).toBeNull();
-    }
-  );
+  it.each([
+    'PXL_20240614_183012123.jpg',
+    'DSC_1234.JPG',
+    'DJI_0001.JPG',
+    '20240614_183012.jpg',
+    'Screenshot_2024-06-14-18-30-12.png'
+  ])('%s: a camera / vendor platform is never named as the stripper', (filename) => {
+    const result = detectStrippedMetadata(input(filename, { width: 4032, height: 3024 }));
+    expect(result.strippedBy).toBeNull();
+  });
 });
 
 describe('detectStrippedMetadata: languages', () => {

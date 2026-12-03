@@ -33,7 +33,9 @@ export const onRequest = defineHandler(async ({ url, context }) => {
     // one — but with nothing invented for it. The endpoint used to fill in «Unknown address» and
     // «Unknown», in English, and the page printed them verbatim in a Russian or Uzbek card. A
     // field Nominatim does not have is left out, and the page falls back to its own dictionary.
-    const boundingBox = (Array.isArray(result?.boundingbox) ? result.boundingbox : []).map((value: string) => Number(value));
+    const boundingBox = (Array.isArray(result?.boundingbox) ? result.boundingbox : []).map((value: string) =>
+      Number(value)
+    );
     const address = result?.address ?? {};
     const countryCode = typeof address.country_code === 'string' ? address.country_code.toUpperCase() : undefined;
     const data = {

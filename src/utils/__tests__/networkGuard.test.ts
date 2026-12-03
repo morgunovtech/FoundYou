@@ -10,13 +10,18 @@ describe('judgeRequest', () => {
     expect(judgeRequest(`${ORIGIN}/mediapipe/wasm/vision_wasm_internal.wasm`, ORIGIN)).toEqual({ allowed: true });
     expect(judgeRequest('blob:https://foundyou.morgunov.tech/1234', ORIGIN)).toEqual({ allowed: true });
     expect(judgeRequest('data:image/png;base64,AAAA', ORIGIN)).toEqual({ allowed: true });
-    expect(judgeRequest('https://tile.openstreetmap.org/15/1/2.png', ORIGIN, ['tile.openstreetmap.org'])).toEqual({ allowed: true });
+    expect(judgeRequest('https://tile.openstreetmap.org/15/1/2.png', ORIGIN, ['tile.openstreetmap.org'])).toEqual({
+      allowed: true
+    });
     expect(judgeRequest(new URL('/zxing/zxing_reader.wasm', ORIGIN), ORIGIN)).toEqual({ allowed: true });
     expect(judgeRequest({ url: `${ORIGIN}/ocr/worker.min.js` }, ORIGIN)).toEqual({ allowed: true });
   });
 
   it('refuses the tile host itself now that tiles come through /api/tiles', () => {
-    expect(judgeRequest('https://tile.openstreetmap.org/15/1/2.png', ORIGIN)).toEqual({ allowed: false, host: 'tile.openstreetmap.org' });
+    expect(judgeRequest('https://tile.openstreetmap.org/15/1/2.png', ORIGIN)).toEqual({
+      allowed: false,
+      host: 'tile.openstreetmap.org'
+    });
   });
 
   it('refuses everything else, including the vision library’s usage logger', () => {
@@ -25,9 +30,18 @@ describe('judgeRequest', () => {
      * 60 s with an API key baked into the WASM; measured: three requests a minute after the
      * sample photo was analysed. In production the CSP refuses it; here, this does.
      */
-    expect(judgeRequest('https://odml.pa.googleapis.com/v1/log', ORIGIN)).toEqual({ allowed: false, host: 'odml.pa.googleapis.com' });
-    expect(judgeRequest('https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/worker.min.js', ORIGIN)).toEqual({ allowed: false, host: 'cdn.jsdelivr.net' });
-    expect(judgeRequest('https://foundyou.morgunov.tech.evil.example/x', ORIGIN)).toEqual({ allowed: false, host: 'foundyou.morgunov.tech.evil.example' });
+    expect(judgeRequest('https://odml.pa.googleapis.com/v1/log', ORIGIN)).toEqual({
+      allowed: false,
+      host: 'odml.pa.googleapis.com'
+    });
+    expect(judgeRequest('https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/worker.min.js', ORIGIN)).toEqual({
+      allowed: false,
+      host: 'cdn.jsdelivr.net'
+    });
+    expect(judgeRequest('https://foundyou.morgunov.tech.evil.example/x', ORIGIN)).toEqual({
+      allowed: false,
+      host: 'foundyou.morgunov.tech.evil.example'
+    });
     expect(judgeRequest('//cdn.example.com/a.js', ORIGIN)).toEqual({ allowed: false, host: 'cdn.example.com' });
   });
 
@@ -57,7 +71,9 @@ describe('installNetworkGuard', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(installNetworkGuard(target)).toEqual({ fetch: true, xhr: true, beacon: true });
 
-    await expect(target.fetch('https://odml.pa.googleapis.com/v1/log', { method: 'POST' })).rejects.toThrow(/network-guard/);
+    await expect(target.fetch('https://odml.pa.googleapis.com/v1/log', { method: 'POST' })).rejects.toThrow(
+      /network-guard/
+    );
     expect(fetch).not.toHaveBeenCalled();
     await target.fetch('/api/holidays?country=UZ&date=2026-06-14');
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -75,6 +91,10 @@ describe('installNetworkGuard', () => {
   });
 
   it('installs nothing without an origin to compare against', () => {
-    expect(installNetworkGuard({ location: { origin: 'null' } } as unknown as typeof globalThis)).toEqual({ fetch: false, xhr: false, beacon: false });
+    expect(installNetworkGuard({ location: { origin: 'null' } } as unknown as typeof globalThis)).toEqual({
+      fetch: false,
+      xhr: false,
+      beacon: false
+    });
   });
 });

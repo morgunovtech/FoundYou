@@ -1,9 +1,25 @@
 import { useEffect, useMemo } from 'react';
 import type { StructuredMetadata } from '../types/metadata';
-import type { ElevationResult, HistoricalWeatherResult, HolidaysResult, LandmarkResult, PlaceContextResult, PoiResult, ReverseGeocodeResult } from '../types/api';
+import type {
+  ElevationResult,
+  HistoricalWeatherResult,
+  HolidaysResult,
+  LandmarkResult,
+  PlaceContextResult,
+  PoiResult,
+  ReverseGeocodeResult
+} from '../types/api';
 import { useAPIFetch } from './useAPIFetch';
 import { dedupeByNameAndDistance } from '../utils/insightsCompact';
-import { isElevation, isHistoricalWeather, isHolidays, isLandmarkList, isPlaceContext, isPoiList, isReverseGeocode } from '../utils/apiShapes';
+import {
+  isElevation,
+  isHistoricalWeather,
+  isHolidays,
+  isLandmarkList,
+  isPlaceContext,
+  isPoiList,
+  isReverseGeocode
+} from '../utils/apiShapes';
 
 /** Lifecycle of one server lookup, as exposed by `useAPIFetch`. */
 export interface RemoteStatus {
@@ -38,7 +54,12 @@ function roundCoord(value: number): number {
   return Math.round(value * 10_000) / 10_000;
 }
 
-function statusOf(fetch: { loading: boolean; error: string | null; retryable: boolean; retry: () => void }): RemoteStatus {
+function statusOf(fetch: {
+  loading: boolean;
+  error: string | null;
+  retryable: boolean;
+  retry: () => void;
+}): RemoteStatus {
   return { loading: fetch.loading, error: fetch.error, retryable: fetch.retryable, retry: fetch.retry };
 }
 
@@ -153,7 +174,10 @@ export function useGeoContext(metadata: StructuredMetadata | null): GeoContext {
     return candidates.length === 0 ? null : Math.min(...candidates);
   }, [gps?.accuracy, reverseData?.precisionMeters]);
 
-  const poiItems = useMemo(() => (poiFetch.data ? dedupeByNameAndDistance(poiFetch.data).slice(0, 8) : []), [poiFetch.data]);
+  const poiItems = useMemo(
+    () => (poiFetch.data ? dedupeByNameAndDistance(poiFetch.data).slice(0, 8) : []),
+    [poiFetch.data]
+  );
   const surveillanceItems = useMemo(
     () => (surveillanceFetch.data ? dedupeByNameAndDistance(surveillanceFetch.data).slice(0, 8) : []),
     [surveillanceFetch.data]

@@ -122,7 +122,16 @@ export interface CleanupChoices {
 }
 
 /** Sections whose points rest on metadata alone: every export path rewrites the container and drops them. */
-const METADATA_KINDS = new Set<ProfileSectionKind>(['device', 'location', 'time', 'editing', 'origin', 'serial', 'content', 'ai']);
+const METADATA_KINDS = new Set<ProfileSectionKind>([
+  'device',
+  'location',
+  'time',
+  'editing',
+  'origin',
+  'serial',
+  'content',
+  'ai'
+]);
 
 /**
  * What the index would be for the exported copy, from the settings alone: the metadata
@@ -151,53 +160,93 @@ export function predictLeakAfter(profile: DigitalProfile, choices: CleanupChoice
 const TEXTS: Record<string, Record<Lang, string>> = {
   aiTitle: { ru: 'AI-генерация', en: 'AI-generated', uz: 'AI-generatsiya' },
   aiCheckTitle: { ru: 'AI-генерация', en: 'AI check', uz: 'AI-generatsiya' },
-  aiNone: { ru: 'Признаков AI-генерации не обнаружено', en: 'No AI generation signs detected', uz: 'AI-generatsiya belgilari topilmadi' },
-  aiNoneSigned: { ru: 'Признаков AI нет, происхождение подписано', en: 'No AI signs; provenance is signed', uz: 'AI belgilari yo‘q, kelib chiqishi imzolangan' },
-  aiGeneratedSub: { ru: 'Фото создано нейросетью', en: 'Photo created by AI', uz: 'Surat neyrotarmoq tomonidan yaratilgan' },
+  aiNone: {
+    ru: 'Признаков AI-генерации не обнаружено',
+    en: 'No AI generation signs detected',
+    uz: 'AI-generatsiya belgilari topilmadi'
+  },
+  aiNoneSigned: {
+    ru: 'Признаков AI нет, происхождение подписано',
+    en: 'No AI signs; provenance is signed',
+    uz: 'AI belgilari yo‘q, kelib chiqishi imzolangan'
+  },
+  aiGeneratedSub: {
+    ru: 'Фото создано нейросетью',
+    en: 'Photo created by AI',
+    uz: 'Surat neyrotarmoq tomonidan yaratilgan'
+  },
   aiEditTitle: { ru: 'Генеративная правка', en: 'Generative edit', uz: 'Generativ tahrir' },
   aiEditSub: {
     ru: 'Снимок с камеры, но часть кадра дорисована или затёрта нейросетью — так файл помечают Clean Up на iPhone, Magic Editor на Pixel и Galaxy AI. Что именно изменили, метка не говорит',
     en: 'A camera photo, but part of the frame was repainted or erased by a model — Clean Up on the iPhone, Magic Editor on the Pixel and Galaxy AI mark the file this way. The marker does not say what exactly was changed',
-    uz: 'Kamera surati, lekin kadrning bir qismi neyrotarmoq tomonidan qayta chizilgan yoki o‘chirilgan — iPhone’dagi Clean Up, Pixel’dagi Magic Editor va Galaxy AI faylni shunday belgilaydi. Nima o‘zgartirilganini belgi aytmaydi',
+    uz: 'Kamera surati, lekin kadrning bir qismi neyrotarmoq tomonidan qayta chizilgan yoki o‘chirilgan — iPhone’dagi Clean Up, Pixel’dagi Magic Editor va Galaxy AI faylni shunday belgilaydi. Nima o‘zgartirilganini belgi aytmaydi'
   },
   aiCompositeTitle: { ru: 'Склейка кадров', en: 'Multi-shot composite', uz: 'Kadrlar birikmasi' },
   aiCompositeSub: {
     ru: 'Кадр собран из нескольких снимков, сделанных подряд, без генеративной нейросети (Best Take, Add Me и похожие режимы)',
     en: 'The frame is blended from several shots taken moments apart, with no generative model (Best Take, Add Me and similar modes)',
-    uz: 'Kadr ketma-ket olingan bir necha suratdan yig‘ilgan, generativ neyrotarmoqsiz (Best Take, Add Me va shunga o‘xshash rejimlar)',
+    uz: 'Kadr ketma-ket olingan bir necha suratdan yig‘ilgan, generativ neyrotarmoqsiz (Best Take, Add Me va shunga o‘xshash rejimlar)'
   },
-  credSignedBy: { ru: 'Content Credentials, подпись:', en: 'Content Credentials, signed by', uz: 'Content Credentials, imzo:' },
+  credSignedBy: {
+    ru: 'Content Credentials, подпись:',
+    en: 'Content Credentials, signed by',
+    uz: 'Content Credentials, imzo:'
+  },
   credValidSuffix: { ru: ' (проверена)', en: ' (verified)', uz: ' (tasdiqlangan)' },
   credInvalidSuffix: { ru: ' (не прошла проверку)', en: ' (failed validation)', uz: ' (tekshiruvdan o‘tmadi)' },
-  credChecking: { ru: 'Проверяем Content Credentials…', en: 'Checking Content Credentials…', uz: 'Content Credentials tekshirilmoqda…' },
+  credChecking: {
+    ru: 'Проверяем Content Credentials…',
+    en: 'Checking Content Credentials…',
+    uz: 'Content Credentials tekshirilmoqda…'
+  },
   credUnavailable: {
     ru: 'Content Credentials есть, но прочитать их не удалось; проверены XMP и метаданные ПО',
     en: 'Content Credentials present but unreadable; XMP and software metadata checked',
-    uz: 'Content Credentials bor, lekin o‘qilmadi; XMP va dastur metadatasi tekshirildi',
+    uz: 'Content Credentials bor, lekin o‘qilmadi; XMP va dastur metadatasi tekshirildi'
   },
   credNone: {
     ru: 'Content Credentials нет. Проверены только XMP-теги и метаданные ПО: без подписи AI-снимок неотличим от обычного',
     en: 'No Content Credentials. Only XMP tags and software metadata were checked: without a signature an AI image looks like any other',
-    uz: 'Content Credentials yo‘q. Faqat XMP teglari va dastur metadatasi tekshirildi: imzosiz AI-surat oddiy suratdan farq qilmaydi',
+    uz: 'Content Credentials yo‘q. Faqat XMP teglari va dastur metadatasi tekshirildi: imzosiz AI-surat oddiy suratdan farq qilmaydi'
   },
   platesTitle: { ru: 'Номера машин', en: 'Licence plates', uz: 'Avtomobil raqamlari' },
   platesText: { ru: 'Возможных номеров: {count}', en: 'Possible plates: {count}', uz: 'Ehtimoliy raqamlar: {count}' },
-  platesSub: { ru: 'Найдены по распознанному тексту, проверьте в предпросмотре', en: 'Found via recognised text; check the preview', uz: 'Aniqlangan matn bo‘yicha topildi; ko‘rib chiqing' },
+  platesSub: {
+    ru: 'Найдены по распознанному тексту, проверьте в предпросмотре',
+    en: 'Found via recognised text; check the preview',
+    uz: 'Aniqlangan matn bo‘yicha topildi; ko‘rib chiqing'
+  },
   qrTitle: { ru: 'QR-коды', en: 'QR codes', uz: 'QR-kodlar' },
   qrText: { ru: 'QR-кодов: {count}', en: 'QR codes: {count}', uz: 'QR-kodlar: {count}' },
-  qrSub: { ru: 'Любой телефон прочитает их за секунду, даже с экрана', en: 'Any phone reads them in a second, even off a screen', uz: 'Istalgan telefon ularni bir soniyada o‘qiydi, hatto ekrandan ham' },
+  qrSub: {
+    ru: 'Любой телефон прочитает их за секунду, даже с экрана',
+    en: 'Any phone reads them in a second, even off a screen',
+    uz: 'Istalgan telefon ularni bir soniyada o‘qiydi, hatto ekrandan ham'
+  },
   documentsTitle: { ru: 'Документы и контакты', en: 'Documents and contacts', uz: 'Hujjatlar va kontaktlar' },
-  documentsSub: { ru: 'Прочитано из текста на снимке', en: 'Read from the text in the picture', uz: 'Suratdagi matndan o‘qildi' },
+  documentsSub: {
+    ru: 'Прочитано из текста на снимке',
+    en: 'Read from the text in the picture',
+    uz: 'Suratdagi matndan o‘qildi'
+  },
   timeTitle: { ru: 'Когда сделан снимок', en: 'When the photo was taken', uz: 'Surat qachon olingan' },
   personOne: { ru: 'чел.', en: 'person', uz: 'kishi' },
   personMany: { ru: 'чел.', en: 'people', uz: 'kishi' },
-  peopleFaces: { ru: '{count} {noun}, лиц различимо: {faces}', en: '{count} {noun}, recognisable faces: {faces}', uz: '{count} {noun}, yuzlar aniq: {faces}' },
-  peopleNoFace: { ru: '{count} {noun}, лицо не найдено', en: '{count} {noun}, no face found', uz: '{count} {noun}, yuz topilmadi' },
+  peopleFaces: {
+    ru: '{count} {noun}, лиц различимо: {faces}',
+    en: '{count} {noun}, recognisable faces: {faces}',
+    uz: '{count} {noun}, yuzlar aniq: {faces}'
+  },
+  peopleNoFace: {
+    ru: '{count} {noun}, лицо не найдено',
+    en: '{count} {noun}, no face found',
+    uz: '{count} {noun}, yuz topilmadi'
+  },
   hashSub: {
     ru: 'Перцептуальный отпечаток картинки переживает сжатие и лёгкие правки: по нему находят копии; SHA-256 меняется от любого пересохранения',
     en: 'The perceptual fingerprint survives compression and light edits: copies are found by it; SHA-256 changes with any re-save',
-    uz: 'Rasmning pertseptual izi siqish va yengil tahrirlardan keyin ham saqlanadi: u orqali nusxalar topiladi; SHA-256 har qanday qayta saqlashda o‘zgaradi',
-  },
+    uz: 'Rasmning pertseptual izi siqish va yengil tahrirlardan keyin ham saqlanadi: u orqali nusxalar topiladi; SHA-256 har qanday qayta saqlashda o‘zgaradi'
+  }
 };
 
 /** Kind labels for the cards, read from the UI dictionaries so the strings live in one place. */
@@ -213,12 +262,18 @@ const PII_HEAVY = new Set<PiiKind>(['card', 'iban', 'mrz']);
 /* ── serial number extraction ───────────────────────────── */
 
 const SERIAL_KEYS = [
-  'SerialNumber', 'serialNumber',
-  'LensSerialNumber', 'lensSerialNumber',
-  'InternalSerialNumber', 'internalSerialNumber',
-  'BodySerialNumber', 'bodySerialNumber',
-  'CameraSerialNumber', 'cameraSerialNumber',
-  'ImageUniqueID', 'imageUniqueID',
+  'SerialNumber',
+  'serialNumber',
+  'LensSerialNumber',
+  'lensSerialNumber',
+  'InternalSerialNumber',
+  'internalSerialNumber',
+  'BodySerialNumber',
+  'bodySerialNumber',
+  'CameraSerialNumber',
+  'cameraSerialNumber',
+  'ImageUniqueID',
+  'imageUniqueID'
 ];
 
 function extractSerialNumbers(exif: Record<string, unknown>): string[] {
@@ -286,7 +341,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: device + (metadata?.cameraMake ? ` (${metadata.cameraMake})` : ''),
       subtext: t(fromExif ? 'profileDeviceFromExif' : 'profileDeviceIndirect'),
       leakPoints: fromExif ? 15 : 8,
-      severity: fromExif ? 'high' : 'medium',
+      severity: fromExif ? 'high' : 'medium'
     });
   }
 
@@ -295,10 +350,15 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
     sections.push({
       kind: 'location',
       title: t('profileLocationTitle'),
-      text: `${metadata.gps.lat.toFixed(5)}, ${metadata.gps.lon.toFixed(5)}` + (metadata.gps.altitude != null ? ` (${Math.round(metadata.gps.altitude)}m)` : ''),
-      subtext: metadata.gps.accuracy != null ? t('profileLocationAccuracy', { meters: Math.round(metadata.gps.accuracy) }) : null,
+      text:
+        `${metadata.gps.lat.toFixed(5)}, ${metadata.gps.lon.toFixed(5)}` +
+        (metadata.gps.altitude != null ? ` (${Math.round(metadata.gps.altitude)}m)` : ''),
+      subtext:
+        metadata.gps.accuracy != null
+          ? t('profileLocationAccuracy', { meters: Math.round(metadata.gps.accuracy) })
+          : null,
       leakPoints: 25,
-      severity: 'high',
+      severity: 'high'
     });
   }
 
@@ -307,8 +367,11 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
   // the index instead (`missing`), where a screenshot's three empty cards used to be.
   if (temporal.length > 0) {
     // Show ALL temporal insights, not just the first
-    const allFacts = temporal.map(t => t.fact).join('. ');
-    const allInferences = temporal.map(t => t.inference).filter(Boolean).join('. ');
+    const allFacts = temporal.map((t) => t.fact).join('. ');
+    const allInferences = temporal
+      .map((t) => t.inference)
+      .filter(Boolean)
+      .join('. ');
     const maxSeverity = temporal.reduce<Severity>((max, t) => {
       if (t.severity === 'high') return 'high';
       if (t.severity === 'medium' && max !== 'high') return 'medium';
@@ -320,7 +383,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: allFacts,
       subtext: allInferences || null,
       leakPoints: maxSeverity === 'high' ? 15 : 8,
-      severity: maxSeverity,
+      severity: maxSeverity
     });
   } else if (metadata?.dateFault) {
     sections.push({
@@ -329,7 +392,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: t('profileTimeNone'),
       subtext: t('profileTimeNoneSub'),
       leakPoints: 0,
-      severity: 'low',
+      severity: 'low'
     });
   } else if (undetermined.includes('time')) {
     // The card stays, so the date and the zone rows the page works out on its own keep their
@@ -340,13 +403,13 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: t('profileUndetermined'),
       subtext: null,
       leakPoints: 0,
-      severity: 'low',
+      severity: 'low'
     });
   }
 
   // ── People and faces ──
-  const personDetections = detections.filter(d => d.label === 'person' && d.score >= 0.5);
-  const faceDetections = detections.filter(d => d.label === 'face');
+  const personDetections = detections.filter((d) => d.label === 'person' && d.score >= 0.5);
+  const faceDetections = detections.filter((d) => d.label === 'face');
   const peopleCount = Math.max(personDetections.length, faceDetections.length);
   if (peopleCount > 0) {
     const faces = faceDetections.length;
@@ -361,7 +424,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text,
       subtext: t('profilePeopleSub'),
       leakPoints: 20,
-      severity: 'high',
+      severity: 'high'
     });
   }
 
@@ -374,21 +437,24 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: t('profileTextFragments', { count: ocrResult.regions.length }),
       subtext: null,
       leakPoints: 10,
-      severity: 'medium',
+      severity: 'medium'
     });
   }
 
   // ── Licence plates: OCR tokens that read like a plate or sit on a detected vehicle ──
   const plates = input.plates ?? [];
   if (plates.length > 0) {
-    const sample = plates.slice(0, 2).map((p) => p.text).join(', ');
+    const sample = plates
+      .slice(0, 2)
+      .map((p) => p.text)
+      .join(', ');
     sections.push({
       kind: 'plates',
       title: TEXTS.platesTitle[lang],
       text: `${TEXTS.platesText[lang].replace('{count}', String(plates.length))}: ${sample}`,
       subtext: TEXTS.platesSub[lang],
       leakPoints: 15,
-      severity: 'high',
+      severity: 'high'
     });
   }
 
@@ -403,7 +469,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: `${TEXTS.qrText[lang].replace('{count}', String(qrCodes.length))}: ${kinds.join(', ')}`,
       subtext: TEXTS.qrSub[lang],
       leakPoints: sensitive ? 20 : 10,
-      severity: sensitive ? 'high' : 'medium',
+      severity: sensitive ? 'high' : 'medium'
     });
   }
 
@@ -418,7 +484,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: kinds.join(', '),
       subtext: TEXTS.documentsSub[lang],
       leakPoints: heavy ? 25 : 10,
-      severity: heavy ? 'high' : 'medium',
+      severity: heavy ? 'high' : 'medium'
     });
   }
 
@@ -434,10 +500,10 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
     sections.push({
       kind: 'ai',
       title: TEXTS.aiTitle[lang],
-      text: cred.generativeAgents.length > 0 ? cred.generativeAgents.join(', ') : cred.generator ?? 'AI',
+      text: cred.generativeAgents.length > 0 ? cred.generativeAgents.join(', ') : (cred.generator ?? 'AI'),
       subtext: `${TEXTS.credSignedBy[lang]} ${signer}${cred.valid ? TEXTS.credValidSuffix[lang] : TEXTS.credInvalidSuffix[lang]}`,
       leakPoints: 0,
-      severity: 'medium',
+      severity: 'medium'
     });
   } else if (editing.aiScope === 'generated') {
     sections.push({
@@ -446,7 +512,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: editing.aiTool ?? 'AI',
       subtext: TEXTS.aiGeneratedSub[lang],
       leakPoints: 0,
-      severity: 'medium',
+      severity: 'medium'
     });
   } else if (editing.aiScope === 'edited') {
     // A photograph with a generative patch in it is not «created by AI»: the file says a model
@@ -457,7 +523,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: editing.aiTool ?? 'AI',
       subtext: TEXTS.aiEditSub[lang],
       leakPoints: 0,
-      severity: 'medium',
+      severity: 'medium'
     });
   } else if (editing.aiScope === 'composite') {
     sections.push({
@@ -466,7 +532,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: editing.aiTool ?? TEXTS.aiCompositeTitle[lang],
       subtext: TEXTS.aiCompositeSub[lang],
       leakPoints: 0,
-      severity: 'low',
+      severity: 'low'
     });
   } else if (cred) {
     sections.push({
@@ -475,7 +541,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: TEXTS.aiNoneSigned[lang],
       subtext: `${TEXTS.credSignedBy[lang]} ${signer}${cred.valid ? TEXTS.credValidSuffix[lang] : TEXTS.credInvalidSuffix[lang]}`,
       leakPoints: 0,
-      severity: 'low',
+      severity: 'low'
     });
   } else {
     sections.push({
@@ -489,7 +555,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
             ? TEXTS.credUnavailable[lang]
             : TEXTS.credNone[lang],
       leakPoints: 0,
-      severity: 'low',
+      severity: 'low'
     });
   }
 
@@ -503,7 +569,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: editing.software.join(', '),
       subtext: editing.hints[0] ?? null,
       leakPoints: 5,
-      severity: 'low',
+      severity: 'low'
     });
   } else {
     sections.push({
@@ -512,7 +578,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: t('profileEditingNone'),
       subtext: null,
       leakPoints: 0,
-      severity: 'low',
+      severity: 'low'
     });
   }
 
@@ -528,7 +594,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: described.headline,
       subtext: described.reasons.length > 0 ? described.reasons.join('; ') : null,
       leakPoints: passedThrough ? 5 : 0,
-      severity: passedThrough ? 'medium' : 'low',
+      severity: passedThrough ? 'medium' : 'low'
     });
   }
 
@@ -540,7 +606,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: resolution.contentHint,
       subtext: null,
       leakPoints: 0,
-      severity: 'low',
+      severity: 'low'
     });
   }
 
@@ -553,7 +619,7 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       text: serials.join('; '),
       subtext: null,
       leakPoints: 10,
-      severity: 'medium',
+      severity: 'medium'
     });
   }
 
@@ -562,15 +628,20 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
     sections.push({
       kind: 'hash',
       title: t('profileHashTitle'),
-      text: hash.phash ? `pHash ${hash.phash} · SHA-256 ${hash.sha256.substring(0, 16)}…` : `SHA-256: ${hash.sha256.substring(0, 16)}...`,
+      text: hash.phash
+        ? `pHash ${hash.phash} · SHA-256 ${hash.sha256.substring(0, 16)}…`
+        : `SHA-256: ${hash.sha256.substring(0, 16)}...`,
       subtext: TEXTS.hashSub[lang],
       // Every file has a hash, so it measured nothing: it used to add five points to every score.
       leakPoints: 0,
-      severity: 'low',
+      severity: 'low'
     });
   }
 
-  const leakScore = Math.min(100, sections.reduce((s, sec) => s + sec.leakPoints, 0));
+  const leakScore = Math.min(
+    100,
+    sections.reduce((s, sec) => s + sec.leakPoints, 0)
+  );
 
   const missing: MissingFact[] = [];
   // «В файле нет» is a statement about the file: not made for a part nobody managed to read.
@@ -584,6 +655,6 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
     leakLevel: getLeakLevel(leakScore, lang),
     serialNumbers: serials,
     missing,
-    undetermined,
+    undetermined
   };
 }

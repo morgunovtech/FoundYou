@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequest } from '../../../functions/api/reverse-geocode';
 import type { ApiResponse, ReverseGeocodeResult } from '../../../src/types/api';
-import { call, callJson, fetchCall, installCaches, jsonResponse, mockFetch, rejectAborted, urlOf, type FakeCaches } from './_harness';
+import {
+  call,
+  callJson,
+  fetchCall,
+  installCaches,
+  jsonResponse,
+  mockFetch,
+  rejectAborted,
+  urlOf,
+  type FakeCaches
+} from './_harness';
 import { cacheKey } from '../../../functions/api/_geo';
 
 const PATH = '/api/reverse-geocode';
@@ -104,7 +114,9 @@ describe('reverse-geocode: success', () => {
 
     // Upstream sees the 4-decimal cell, never the caller's exact point.
     const { url, init } = fetchCall(fetch);
-    expect(url).toBe('https://nominatim.openstreetmap.org/reverse?format=jsonv2&extratags=1&namedetails=1&lat=41.3112&lon=69.2797');
+    expect(url).toBe(
+      'https://nominatim.openstreetmap.org/reverse?format=jsonv2&extratags=1&namedetails=1&lat=41.3112&lon=69.2797'
+    );
     expect(new Headers(init?.headers).get('User-Agent')).toContain('FoundYou');
   });
 
@@ -129,7 +141,10 @@ describe('reverse-geocode: success', () => {
 
   it('survives an empty Nominatim object with only the coordinates, inventing nothing', async () => {
     mockFetch(async () => jsonResponse({}));
-    const { response, body, text } = await callJson<ApiResponse<ReverseGeocodeResult>>(onRequest, urlOf(PATH, TASHKENT));
+    const { response, body, text } = await callJson<ApiResponse<ReverseGeocodeResult>>(
+      onRequest,
+      urlOf(PATH, TASHKENT)
+    );
     expect(response.status).toBe(200);
     expect(body.data).toEqual({ lat: 41.3112, lon: 69.2797 });
     expect(text).not.toContain('Unknown');
@@ -186,7 +201,10 @@ describe('reverse-geocode: cache', () => {
     mockFetch(async () => jsonResponse(nominatim));
     const miss = await call(onRequest, urlOf(PATH, TASHKENT));
     expect(miss.headers.get('Cache-Control')).toBe('no-store');
-    expect(caches.store.get(TASHKENT_KEY)?.headers).toContainEqual(['cache-control', 'public, max-age=86400, s-maxage=86400']);
+    expect(caches.store.get(TASHKENT_KEY)?.headers).toContainEqual([
+      'cache-control',
+      'public, max-age=86400, s-maxage=86400'
+    ]);
 
     const hit = await call(onRequest, urlOf(PATH, TASHKENT));
     expect(hit.headers.get('X-Cache')).toBe('HIT');
@@ -215,7 +233,9 @@ describe('reverse-geocode: upstream failures', () => {
     [500, 502, 'upstream-500'],
     [429, 429, 'upstream-429']
   ])('upstream %d → %d %s (no-store, no leak, not cached)', async (upstreamStatus, clientStatus, code) => {
-    const fetch = mockFetch(async () => jsonResponse({ error: { code: upstreamStatus, message: 'SECRET Nominatim message' } }, upstreamStatus));
+    const fetch = mockFetch(async () =>
+      jsonResponse({ error: { code: upstreamStatus, message: 'SECRET Nominatim message' } }, upstreamStatus)
+    );
     const { response, body, text } = await callJson(onRequest, urlOf(PATH, TASHKENT));
     expect(response.status).toBe(clientStatus);
     expect(body).toEqual({ ok: false, error: code });
@@ -245,7 +265,9 @@ describe('reverse-geocode: upstream failures', () => {
   });
 
   it('non-JSON upstream body → 502 upstream-invalid', async () => {
-    mockFetch(async () => new Response('<html>SECRET</html>', { status: 200, headers: { 'Content-Type': 'text/html' } }));
+    mockFetch(
+      async () => new Response('<html>SECRET</html>', { status: 200, headers: { 'Content-Type': 'text/html' } })
+    );
     const { response, body, text } = await callJson(onRequest, urlOf(PATH, TASHKENT));
     expect(response.status).toBe(502);
     expect(body).toEqual({ ok: false, error: 'upstream-invalid' });
@@ -262,11 +284,23 @@ describe('reverse-geocode: place type', () => {
         type: 'hotel',
         addresstype: 'tourism',
         name: 'Lotus Hotel',
-        address: { road: 'Rakatboshi Street', house_number: '83-3', city: 'Tashkent', country: 'Uzbekistan', country_code: 'uz' }
+        address: {
+          road: 'Rakatboshi Street',
+          house_number: '83-3',
+          city: 'Tashkent',
+          country: 'Uzbekistan',
+          country_code: 'uz'
+        }
       })
     );
     const { body } = await callJson<ApiResponse<ReverseGeocodeResult>>(onRequest, urlOf(PATH, TASHKENT));
-    expect(body.data).toMatchObject({ category: 'tourism', type: 'hotel', addressType: 'tourism', name: 'Lotus Hotel', houseNumber: '83-3' });
+    expect(body.data).toMatchObject({
+      category: 'tourism',
+      type: 'hotel',
+      addressType: 'tourism',
+      name: 'Lotus Hotel',
+      houseNumber: '83-3'
+    });
 
     mockFetch(async () => jsonResponse({ display_name: 'Road', category: '', type: 42, address: {} }));
     const blank = await callJson<ApiResponse<ReverseGeocodeResult>>(onRequest, urlOf(PATH, { lat: '10', lon: '10' }));
@@ -320,8 +354,17 @@ describe('reverse-geocode: the finer answer', () => {
   });
 
   it('reads the mahalla and prefers it over the coarser levels', async () => {
-    mockFetch(async () => jsonResponse(nominatim({ address: { ...nominatim({}).address, neighbourhood: 'Мирзо Улугбек МФЙ', suburb: 'Мирзо-Улугбекский район' } })));
-    const { body } = await callJson<ApiResponse<ReverseGeocodeResult>>(onRequest, urlOf(PATH, { lat: '41.3112', lon: '69.2797' }));
+    mockFetch(async () =>
+      jsonResponse(
+        nominatim({
+          address: { ...nominatim({}).address, neighbourhood: 'Мирзо Улугбек МФЙ', suburb: 'Мирзо-Улугбекский район' }
+        })
+      )
+    );
+    const { body } = await callJson<ApiResponse<ReverseGeocodeResult>>(
+      onRequest,
+      urlOf(PATH, { lat: '41.3112', lon: '69.2797' })
+    );
     expect(body.data!.neighbourhood).toBe('Мирзо Улугбек МФЙ');
     // The district is still reported; the mahalla is an extra row, not a replacement.
     expect(body.data!.district).toBe('Мирзо-Улугбекский район');
@@ -333,37 +376,59 @@ describe('reverse-geocode: the finer answer', () => {
     const cells = ['41.3112', '41.3113', '41.3114'];
     for (const [index, key] of ['quarter', 'residential', 'city_block'].entries()) {
       mockFetch(async () => jsonResponse(nominatim({ address: { ...nominatim({}).address, [key]: 'Кварт. 5' } })));
-      const { body } = await callJson<ApiResponse<ReverseGeocodeResult>>(onRequest, urlOf(PATH, { lat: cells[index], lon: '69.2797' }));
+      const { body } = await callJson<ApiResponse<ReverseGeocodeResult>>(
+        onRequest,
+        urlOf(PATH, { lat: cells[index], lon: '69.2797' })
+      );
       expect(body.data!.neighbourhood).toBe('Кварт. 5');
     }
   });
 
   it('reads the storeys and ignores a value that is not one', async () => {
     mockFetch(async () => jsonResponse(nominatim({ extratags: { 'building:levels': '9' } })));
-    const ok = await callJson<ApiResponse<ReverseGeocodeResult>>(onRequest, urlOf(PATH, { lat: '41.3112', lon: '69.2797' }));
+    const ok = await callJson<ApiResponse<ReverseGeocodeResult>>(
+      onRequest,
+      urlOf(PATH, { lat: '41.3112', lon: '69.2797' })
+    );
     expect(ok.body.data!.buildingLevels).toBe(9);
 
     const cells = ['41.3115', '41.3116', '41.3117', '41.3118'];
     for (const [index, bad] of ['многоэтажный', '-2', '9000', ''].entries()) {
       mockFetch(async () => jsonResponse(nominatim({ extratags: { 'building:levels': bad } })));
-      const { body } = await callJson<ApiResponse<ReverseGeocodeResult>>(onRequest, urlOf(PATH, { lat: cells[index], lon: '69.2797' }));
+      const { body } = await callJson<ApiResponse<ReverseGeocodeResult>>(
+        onRequest,
+        urlOf(PATH, { lat: cells[index], lon: '69.2797' })
+      );
       expect(body.data!.buildingLevels).toBeUndefined();
     }
   });
 
   it('gives the local name only when OSM holds one and it differs', async () => {
-    mockFetch(async () => jsonResponse(nominatim({ namedetails: { name: 'Amir Temur Square', 'name:uz': 'Amir Temur xiyoboni' } })));
-    const differs = await callJson<ApiResponse<ReverseGeocodeResult>>(onRequest, urlOf(PATH, { lat: '41.3112', lon: '69.2797' }));
+    mockFetch(async () =>
+      jsonResponse(nominatim({ namedetails: { name: 'Amir Temur Square', 'name:uz': 'Amir Temur xiyoboni' } }))
+    );
+    const differs = await callJson<ApiResponse<ReverseGeocodeResult>>(
+      onRequest,
+      urlOf(PATH, { lat: '41.3112', lon: '69.2797' })
+    );
     expect(differs.body.data!.localName).toBe('Amir Temur xiyoboni');
 
-    mockFetch(async () => jsonResponse(nominatim({ namedetails: { name: 'Amir Temur xiyoboni', 'name:uz': 'Amir Temur xiyoboni' } })));
-    const same = await callJson<ApiResponse<ReverseGeocodeResult>>(onRequest, urlOf(PATH, { lat: '41.3119', lon: '69.2797' }));
+    mockFetch(async () =>
+      jsonResponse(nominatim({ namedetails: { name: 'Amir Temur xiyoboni', 'name:uz': 'Amir Temur xiyoboni' } }))
+    );
+    const same = await callJson<ApiResponse<ReverseGeocodeResult>>(
+      onRequest,
+      urlOf(PATH, { lat: '41.3119', lon: '69.2797' })
+    );
     expect(same.body.data!.localName).toBeUndefined();
   });
 
   it('carries Nominatim’s own idea of how specific the match is', async () => {
     mockFetch(async () => jsonResponse(nominatim({ place_rank: 16 })));
-    const { body } = await callJson<ApiResponse<ReverseGeocodeResult>>(onRequest, urlOf(PATH, { lat: '41.3112', lon: '69.2797' }));
+    const { body } = await callJson<ApiResponse<ReverseGeocodeResult>>(
+      onRequest,
+      urlOf(PATH, { lat: '41.3112', lon: '69.2797' })
+    );
     expect(body.data!.placeRank).toBe(16);
   });
 });

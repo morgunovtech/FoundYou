@@ -34,17 +34,17 @@
 
 Изображение, имя файла и остальные метаданные не отправляются.
 
-| Эндпоинт | Получает | Апстрим |
-|---|---|---|
-| `/api/reverse-geocode` | `lat`, `lon` | Nominatim |
-| `/api/historical-weather` | `lat`, `lon`, `timestamp`, `local` | Open-Meteo Archive |
-| `/api/elevation` | `lat`, `lon` | Open-Meteo Elevation (Copernicus GLO-90) |
-| `/api/nearby-poi` | `lat`, `lon` | Overpass (OSM) |
-| `/api/surveillance-candidates` | `lat`, `lon` | Overpass (OSM) |
-| `/api/place-context` | `lat`, `lon` | Overpass (OSM) |
-| `/api/landmarks` | `lat`, `lon`, `country` (необязательно) | геопоиск Википедии |
-| `/api/holidays` | `country`, `date` | Nager.Date; для стран, которых там нет, — встроенная таблица (сейчас только UZ) |
-| `/api/tiles/{z}/{x}/{y}.png` | координаты тайла | tile.openstreetmap.org |
+| Эндпоинт                       | Получает                                | Апстрим                                                                         |
+| ------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------- |
+| `/api/reverse-geocode`         | `lat`, `lon`                            | Nominatim                                                                       |
+| `/api/historical-weather`      | `lat`, `lon`, `timestamp`, `local`      | Open-Meteo Archive                                                              |
+| `/api/elevation`               | `lat`, `lon`                            | Open-Meteo Elevation (Copernicus GLO-90)                                        |
+| `/api/nearby-poi`              | `lat`, `lon`                            | Overpass (OSM)                                                                  |
+| `/api/surveillance-candidates` | `lat`, `lon`                            | Overpass (OSM)                                                                  |
+| `/api/place-context`           | `lat`, `lon`                            | Overpass (OSM)                                                                  |
+| `/api/landmarks`               | `lat`, `lon`, `country` (необязательно) | геопоиск Википедии                                                              |
+| `/api/holidays`                | `country`, `date`                       | Nager.Date; для стран, которых там нет, — встроенная таблица (сейчас только UZ) |
+| `/api/tiles/{z}/{x}/{y}.png`   | координаты тайла                        | tile.openstreetmap.org                                                          |
 
 **Functions — прокси только для этого сайта.** Каждый обработчик принимает только GET/HEAD, проверяет `Sec-Fetch-Site` (с откатом на `Origin`/`Referer`) и всем остальным отвечает 403, валидирует параметры, обращается к апстриму с общим User-Agent и таймаутом 8 с, не раскрывает текст ошибок апстрима, кэширует успешные ответы на edge по округлённым координатам и отдаёт `X-Robots-Tag: noindex`. IP пользователя апстримы не видят. Браузеру ответы приходят с `Cache-Control: no-store`, чтобы адрес, найденный по координатам, не оседал в дисковом кэше браузера.
 
@@ -145,4 +145,5 @@ Cloudflare Pages собирает и выкладывает `main` через и
 - Справка по частям, с замерами за каждым порогом (на английском): [страницы](docs/pages.md), [дизайн-система](docs/design.md), [Functions](docs/server.md), [разбор фото](docs/analysis.md), [разделы приложения](docs/ui.md), [инварианты приватности](docs/privacy.md), [тесты и отчёты](docs/testing.md).
 
 ---
+
 Сделал [Семён Моргунов](https://s.morgunov.tech) в паре с Claude Code.

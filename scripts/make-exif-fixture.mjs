@@ -99,7 +99,9 @@ const rat = (pairs) => {
   pairs.forEach(([n, d], i) => {
     // EXIF type 5 is an unsigned pair; a sign lives in its own *Ref tag (see GPSAltitudeRef).
     if (!(n >= 0) || !(d >= 0)) {
-      console.error(`RATIONAL values are unsigned: cannot write ${n}/${d}. Write the magnitude and a *Ref tag instead.`);
+      console.error(
+        `RATIONAL values are unsigned: cannot write ${n}/${d}. Write the magnitude and a *Ref tag instead.`
+      );
       process.exit(1);
     }
     b.writeUInt32LE(n, i * 8);
@@ -217,14 +219,18 @@ function appleMakerNote(seconds) {
 
 /** A Samsung SEF trailer: blocks, then the SEFH directory, its length and "SEFT". */
 function samsungTrailer(mcc, dateText) {
-  const utc = String(Date.parse(dateText.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T') + (offset ?? 'Z')));
+  const utc = String(
+    Date.parse(dateText.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T') + (offset ?? 'Z'))
+  );
   const video = { type: 0x0a30, name: 'MotionPhoto_Data', data: Buffer.alloc(samsungVideoSize, 0x42) };
   const small = [
     { type: 0x0a01, name: 'Image_UTC_Data', data: Buffer.from(utc, 'latin1') },
     { type: 0x0aa1, name: 'MCC_Data', data: Buffer.from(mcc, 'latin1') }
   ];
   const blocks = samsungVideoLast ? [...small, video] : [video, ...small];
-  const encoded = blocks.map((b) => Buffer.concat([long(b.type), long(b.name.length), Buffer.from(b.name, 'latin1'), b.data]));
+  const encoded = blocks.map((b) =>
+    Buffer.concat([long(b.type), long(b.name.length), Buffer.from(b.name, 'latin1'), b.data])
+  );
   const body = Buffer.concat(encoded);
   const entries = [];
   let position = 0;
@@ -250,10 +256,13 @@ if (offset) exifEntries.push({ tag: 0x9011, type: ASCII, count: offset.length + 
 if (focal35 != null) exifEntries.push({ tag: 0xa405, type: SHORT, count: 1, data: short(focal35) });
 if (lens) exifEntries.push({ tag: 0xa434, type: ASCII, count: lens.length + 1, data: ascii(lens) });
 if (exposure) {
-  const [n, d] = exposure.includes('/') ? exposure.split('/').map(Number) : [Math.round(Number(exposure) * 1_000_000), 1_000_000];
+  const [n, d] = exposure.includes('/')
+    ? exposure.split('/').map(Number)
+    : [Math.round(Number(exposure) * 1_000_000), 1_000_000];
   exifEntries.push({ tag: 0x829a, type: RATIONAL, count: 1, data: rat([[n, d]]) });
 }
-if (fnumber != null) exifEntries.push({ tag: 0x829d, type: RATIONAL, count: 1, data: rat([[Math.round(fnumber * 100), 100]]) });
+if (fnumber != null)
+  exifEntries.push({ tag: 0x829d, type: RATIONAL, count: 1, data: rat([[Math.round(fnumber * 100), 100]]) });
 if (iso != null) exifEntries.push({ tag: 0x8827, type: SHORT, count: 1, data: short(iso) });
 if (flash != null) exifEntries.push({ tag: 0x9209, type: SHORT, count: 1, data: short(flash) });
 if (digitized) exifEntries.push({ tag: 0x9004, type: ASCII, count: digitized.length + 1, data: ascii(digitized) });
@@ -332,7 +341,9 @@ const tiff = Buffer.concat([
 ]);
 const payload = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
 if (payload.length + 2 > 0xffff) {
-  console.error(`the EXIF segment would be ${payload.length + 2} bytes; a JPEG segment holds at most 65535 (use a smaller --thumbnail)`);
+  console.error(
+    `the EXIF segment would be ${payload.length + 2} bytes; a JPEG segment holds at most 65535 (use a smaller --thumbnail)`
+  );
   process.exit(1);
 }
 const marker = Buffer.alloc(4);
@@ -352,4 +363,6 @@ if (rest[0] === 0xff && rest[1] === 0xe1 && rest.subarray(4, 10).toString('latin
 // A Samsung trailer goes after the whole JPEG (past the EOI marker), as the phones write it.
 const trailer = samsungMcc ? samsungTrailer(samsungMcc, date) : Buffer.alloc(0);
 writeFileSync(output, Buffer.concat([jpeg.subarray(0, 2), marker, payload, rest, trailer]));
-console.log(`${output}: EXIF ${payload.length} bytes, GPS ${lat}, ${lon}${trailer.length ? `, Samsung trailer ${trailer.length} bytes` : ''}`);
+console.log(
+  `${output}: EXIF ${payload.length} bytes, GPS ${lat}, ${lon}${trailer.length ? `, Samsung trailer ${trailer.length} bytes` : ''}`
+);

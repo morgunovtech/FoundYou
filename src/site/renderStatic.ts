@@ -1,7 +1,16 @@
 import { formatMessage, type Language, type MessageKey } from '../i18n/messages.ts';
 import { LANGUAGES, localePath } from '../i18n/locale.ts';
 import { FAMILY_URL, LANGUAGE_NAMES, SERVICE_NAME, THEME_OPTIONS } from './chrome.ts';
-import { AUTHOR_URL, CHANGELOG_URL, REPO_URL, SITE_ORIGIN, heroCopy, siteSections, verifyCopy, type SiteSection } from './siteContent.ts';
+import {
+  AUTHOR_URL,
+  CHANGELOG_URL,
+  REPO_URL,
+  SITE_ORIGIN,
+  heroCopy,
+  siteSections,
+  verifyCopy,
+  type SiteSection
+} from './siteContent.ts';
 
 /**
  * The static side of the three language pages: the `<head>` a search engine reads (title,
@@ -183,24 +192,37 @@ function renderSection(section: SiteSection): string {
         .join('')}</dl>`
     );
   }
-  if (section.steps) parts.push(`<ol class="fy-site-steps">${section.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>`);
+  if (section.steps)
+    parts.push(
+      `<ol class="fy-site-steps">${section.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>`
+    );
   if (section.table) {
     const head = section.table.columns.map((column) => `<th scope="col">${escapeHtml(column)}</th>`).join('');
     const body = section.table.rows
-      .map((row) => `<tr><th scope="row">${escapeHtml(row[0])}</th><td>${escapeHtml(row[1])}</td><td>${escapeHtml(row[2])}</td></tr>`)
+      .map(
+        (row) =>
+          `<tr><th scope="row">${escapeHtml(row[0])}</th><td>${escapeHtml(row[1])}</td><td>${escapeHtml(row[2])}</td></tr>`
+      )
       .join('');
     parts.push(`<table class="fy-site-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`);
   }
-  if (section.list) parts.push(`<ul class="fy-site-list">${section.list.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`);
+  if (section.list)
+    parts.push(`<ul class="fy-site-list">${section.list.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`);
   if (section.questions) {
     parts.push(
       section.questions
-        .map((item) => `<div class="fy-site-qa"><h3 class="fy-site-q">${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p></div>`)
+        .map(
+          (item) =>
+            `<div class="fy-site-qa"><h3 class="fy-site-q">${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p></div>`
+        )
         .join('')
     );
   }
   if (section.paragraphs) parts.push(section.paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join(''));
-  if (section.link) parts.push(`<p><a href="${escapeHtml(section.link.href)}" rel="noopener noreferrer">${escapeHtml(section.link.label)}</a></p>`);
+  if (section.link)
+    parts.push(
+      `<p><a href="${escapeHtml(section.link.href)}" rel="noopener noreferrer">${escapeHtml(section.link.label)}</a></p>`
+    );
   return [
     `<section class="v4-section fy-site" id="${section.id}" aria-labelledby="${section.id}-title">`,
     `<h2 class="v4-h2" id="${section.id}-title">${escapeHtml(section.title)}</h2>`,
@@ -342,7 +364,9 @@ export function renderNotFoundPage(template: string, build: BuildInfo): string {
   let page = template;
   for (const [marker, render] of parts) {
     if (!page.includes(marker)) throw new Error(`locale-pages: 404.html has no ${marker} marker`);
-    const copies = LANGUAGES.map((lang) => render(lang, { idSuffix: `-${lang}`, attrs: ` lang="${lang}" data-fy-l="${lang}"` }));
+    const copies = LANGUAGES.map((lang) =>
+      render(lang, { idSuffix: `-${lang}`, attrs: ` lang="${lang}" data-fy-l="${lang}"` })
+    );
     page = page.replace(marker, copies.join('\n'));
   }
   return page;
@@ -392,7 +416,9 @@ export function renderLlmsFull(build: BuildInfo): string {
     '',
     '## Pages',
     '',
-    ...LANGUAGES.map((page) => `- ${pageUrl(page)} — ${page === 'ru' ? 'Russian (default)' : page === 'en' ? 'English' : 'Uzbek'}`),
+    ...LANGUAGES.map(
+      (page) => `- ${pageUrl(page)} — ${page === 'ru' ? 'Russian (default)' : page === 'en' ? 'English' : 'Uzbek'}`
+    ),
     '',
     `## ${hero.title}`,
     '',

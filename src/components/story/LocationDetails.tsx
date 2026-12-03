@@ -37,7 +37,11 @@ const CROWD_THRESHOLD = 100_000;
  * dropped: OSM has hundreds of `landuse` values and an unknown one still tells the reader
  * something, as long as it is marked as OSM's own word for it.
  */
-function kindLabel(prefix: string, kind: string, t: (key: MessageKey, params?: Record<string, string | number>) => string): string {
+function kindLabel(
+  prefix: string,
+  kind: string,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string
+): string {
   const key = `${prefix}${kind}` as MessageKey;
   const label = t(key);
   return label === key ? kind : label;
@@ -77,7 +81,18 @@ interface LocationDetailsProps {
  * weather and the holiday at that hour, the map and its links, the places and cameras nearby,
  * the device-specific tip on switching geotags off, and the disclosure of what was sent.
  */
-export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata, ocrResult, platform, remote, accuracyLabel, dayKind, hour, heading, fieldOfView }) => {
+export const LocationDetails: React.FC<LocationDetailsProps> = ({
+  geo,
+  metadata,
+  ocrResult,
+  platform,
+  remote,
+  accuracyLabel,
+  dayKind,
+  hour,
+  heading,
+  fieldOfView
+}) => {
   const t = useT();
   const { lang } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -132,7 +147,10 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
     [geo.coords, metadata?.gps?.altitude]
   );
   // The settlement the point sits in is not a «place nearby»: it is the address line above.
-  const poiItems = useMemo(() => withoutPlaceEchoes(geo.poi.items, geo.reverse.data), [geo.poi.items, geo.reverse.data]);
+  const poiItems = useMemo(
+    () => withoutPlaceEchoes(geo.poi.items, geo.reverse.data),
+    [geo.poi.items, geo.reverse.data]
+  );
 
   // Does the text in the picture agree with the place? Compared on the device over data already here.
   const sceneMatches = useMemo(
@@ -166,7 +184,9 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
   // Natural features and settlements can be a kilometre away; metres stop reading well past 1 km.
   const formatPoiDistance = (metres: number) =>
     metres >= 1000
-      ? t('insightPoiDistanceKm', { distance: new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(metres / 1000) })
+      ? t('insightPoiDistanceKm', {
+          distance: new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(metres / 1000)
+        })
       : t('insightPoiDistance', { distance: Math.round(metres) });
 
   const renderList = (
@@ -217,8 +237,8 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
                   {geo.reverse.status.loading
                     ? t('insightCompactLoading')
                     : geo.reverse.status.error
-                    ? t('insightCompactLocationUnavailable')
-                    : placeInfo.place || t('insightCompactLocationUnknown')}
+                      ? t('insightCompactLocationUnavailable')
+                      : placeInfo.place || t('insightCompactLocationUnknown')}
                 </span>
                 {accuracyLabel ? <span className="fy-muted">{accuracyLabel}</span> : null}
                 <RetryButton status={geo.reverse.status} />
@@ -233,7 +253,9 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
                   {geo.reverse.data?.name
                     ? t('placeTypeNamed', { type: t(placeType.key, placeType.params), name: geo.reverse.data.name })
                     : t(placeType.key, placeType.params)}
-                  {geo.reverse.data?.houseNumber ? `, ${t('placeTypeHouseNumber', { number: geo.reverse.data.houseNumber })}` : ''}
+                  {geo.reverse.data?.houseNumber
+                    ? `, ${t('placeTypeHouseNumber', { number: geo.reverse.data.houseNumber })}`
+                    : ''}
                 </span>
                 {!placeIsHere ? (
                   <span className="fy-muted">
@@ -284,7 +306,10 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
               <dd>
                 <span>
                   {placeCtx.sensitive
-                    .map((item) => `${kindLabel('sensitive_', item.kind, t)}${item.name ? ` «${item.name}»` : ''} — ${formatPoiDistance(item.distance)}`)
+                    .map(
+                      (item) =>
+                        `${kindLabel('sensitive_', item.kind, t)}${item.name ? ` «${item.name}»` : ''} — ${formatPoiDistance(item.distance)}`
+                    )
                     .join('; ')}
                 </span>
                 <span className="fy-muted">{t('sensitiveHint')}</span>
@@ -297,7 +322,10 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
               <dd>
                 <span>
                   {placeCtx.transport
-                    .map((item) => `${kindLabel('transport_', item.kind, t)}${item.name ? ` «${item.name}»` : ''} — ${formatPoiDistance(item.distance)}`)
+                    .map(
+                      (item) =>
+                        `${kindLabel('transport_', item.kind, t)}${item.name ? ` «${item.name}»` : ''} — ${formatPoiDistance(item.distance)}`
+                    )
                     .join('; ')}
                 </span>
                 <span className="fy-muted">{t('transportHint')}</span>
@@ -319,7 +347,12 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
             <>
               <dt>{t('insightCompactPopulation')}</dt>
               <dd>
-                <span>{t('populationValue', { name: placeCtx.placeName || t('emptyValue'), count: formatPopulation(placeCtx.population, lang) })}</span>
+                <span>
+                  {t('populationValue', {
+                    name: placeCtx.placeName || t('emptyValue'),
+                    count: formatPopulation(placeCtx.population, lang)
+                  })}
+                </span>
                 <span className="fy-muted">
                   {placeCtx.population >= CROWD_THRESHOLD ? t('populationCrowd') : t('populationSparse')}
                 </span>
@@ -341,7 +374,9 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
               <dt>{t('sceneMatchTitle')}</dt>
               <dd>
                 <span>
-                  {sceneMatches.map((match) => t(SCENE_MATCH_KEYS[match.kind], { token: match.token, name: match.name })).join('; ')}
+                  {sceneMatches
+                    .map((match) => t(SCENE_MATCH_KEYS[match.kind], { token: match.token, name: match.name }))
+                    .join('; ')}
                 </span>
               </dd>
             </>
@@ -360,10 +395,10 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
                   {geo.weather.status.loading
                     ? t('insightCompactLoading')
                     : geo.weather.status.error
-                    ? t('insightCompactWeatherUnavailable')
-                    : weatherLine
-                    ? capitalize(weatherLine)
-                    : t('insightCompactWeatherUnavailable')}
+                      ? t('insightCompactWeatherUnavailable')
+                      : weatherLine
+                        ? capitalize(weatherLine)
+                        : t('insightCompactWeatherUnavailable')}
                 </span>
                 <RetryButton status={geo.weather.status} />
               </dd>
@@ -382,8 +417,7 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
         {home ? (
           <div className="fy-home">
             <h4 className="v4-h3">
-              {t('homeTitle')}{' '}
-              <Claim kind="hypothesis" />
+              {t('homeTitle')} <Claim kind="hypothesis" />
             </h4>
             <p className="fy-setting-value">{t(HOME_KEYS[home.verdict])}</p>
             {home.for.length > 0 ? (
@@ -393,7 +427,8 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
             ) : null}
             {home.against.length > 0 ? (
               <p className="fy-hint">
-                {t('homeAgainst')}: {home.against.map((signal) => t(`homeSignal_${signal.id}` as MessageKey)).join('; ')}
+                {t('homeAgainst')}:{' '}
+                {home.against.map((signal) => t(`homeSignal_${signal.id}` as MessageKey)).join('; ')}
               </p>
             ) : null}
             <Explainer title={t('homeExplainTitle')}>
@@ -404,7 +439,13 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
         ) : null}
         <div>
           {remote ? (
-            <MapBlock lat={coords.lat} lon={coords.lon} accuracy={geo.accuracyMeters ?? undefined} heading={heading} fieldOfView={fieldOfView} />
+            <MapBlock
+              lat={coords.lat}
+              lon={coords.lon}
+              accuracy={geo.accuracyMeters ?? undefined}
+              heading={heading}
+              fieldOfView={fieldOfView}
+            />
           ) : null}
           <div className="fy-map-actions">
             <button type="button" className="v4-btn v4-btn--sm" onClick={handleCopyCoords}>
@@ -413,10 +454,20 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({ geo, metadata,
             <span className="sr-only" role="status">
               {copied ? t('coordinatesCopied') : ''}
             </span>
-            <a className="v4-btn v4-btn--sm" href={googleMapsLink(coords.lat, coords.lon)} target="_blank" rel="noreferrer">
+            <a
+              className="v4-btn v4-btn--sm"
+              href={googleMapsLink(coords.lat, coords.lon)}
+              target="_blank"
+              rel="noreferrer"
+            >
               {t('openMaps')}
             </a>
-            <a className="v4-btn v4-btn--sm" href={streetViewLink(coords.lat, coords.lon, metadata?.gps?.heading)} target="_blank" rel="noreferrer">
+            <a
+              className="v4-btn v4-btn--sm"
+              href={streetViewLink(coords.lat, coords.lon, metadata?.gps?.heading)}
+              target="_blank"
+              rel="noreferrer"
+            >
               {t('openStreetView')}
             </a>
             {/* The map is behind a gate that explains what OSM would learn; the Google links deserve the same one line. */}

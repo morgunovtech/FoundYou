@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { OCR_BASE } from '../assetPaths';
 import type { BasicFileInfo } from '../types/metadata';
-import { detectSkew, rotateInPlace, unrotateRect, SKEW_WORTH_FIXING_DEGREES, type DrawableSource } from '../utils/ocrDeskew';
+import {
+  detectSkew,
+  rotateInPlace,
+  unrotateRect,
+  SKEW_WORTH_FIXING_DEGREES,
+  type DrawableSource
+} from '../utils/ocrDeskew';
 
 export interface OCRRegion {
   text: string;
@@ -148,9 +154,7 @@ function getWorker(): Promise<TesseractWorker> {
     workerPromise = null;
     workerReady = false;
     workerCreateFailures += 1;
-    throw err instanceof OCRAssetError
-      ? err
-      : new OCRAssetError(err instanceof Error ? err.message : String(err));
+    throw err instanceof OCRAssetError ? err : new OCRAssetError(err instanceof Error ? err.message : String(err));
   });
 
   workerPromise = created;
@@ -168,11 +172,7 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
  * job was cancelled before it started (a job already running cannot be aborted
  * without terminating the worker, so its result is simply dropped by the caller).
  */
-function recognizeImage(
-  image: Blob,
-  sink: ProgressSink,
-  isCancelled: () => boolean
-): Promise<RecognizedPage | null> {
+function recognizeImage(image: Blob, sink: ProgressSink, isCancelled: () => boolean): Promise<RecognizedPage | null> {
   return enqueue(async () => {
     if (isCancelled()) return null;
     // The sink is installed when this job starts, not when it was queued: until the previous
@@ -532,12 +532,7 @@ export function extractRegions(
 }
 
 /** Legacy flat `data.words` (no line structure): the whole list is treated as one line and passes the same gates. */
-function extractFromWords(
-  words: WordInfo[],
-  scaleX: number,
-  scaleY: number,
-  canvas?: OCRCanvasSize
-): ExtractedRegions {
+function extractFromWords(words: WordInfo[], scaleX: number, scaleY: number, canvas?: OCRCanvasSize): ExtractedRegions {
   const kept = keepWords(words, scaleX, scaleY, canvas);
   if (kept.length === 0 || !hasAnchorWord(kept)) return { regions: [], cleanLines: [], confidences: [] };
   return {
@@ -628,43 +623,43 @@ async function runOCR(fileInfo: BasicFileInfo, session: OCRSession, set: OCRStat
        * escape to the outer handler and replace a truthful «текст не обнаружен» with an error.
        */
       try {
-      const measuring = performance.now();
-      const skew = detectSkew(pre.canvas);
-      if (session.cancelled) return;
-      if (Math.abs(skew.angle) >= SKEW_WORTH_FIXING_DEGREES) {
-        if (import.meta.env.DEV) {
-          console.info('[ocr] nothing found upright; trying a straightened pass', {
-            angle: skew.angle,
-            measuredInMs: Math.round(performance.now() - measuring)
-          });
-        }
-        report({ stage: 'recognize', value: 0.55 });
-        const straightened = rotateInPlace(pre.canvas, skew.angle);
-        const rotatedBlob = await new Promise<Blob | null>((resolve) => straightened.toBlob(resolve, 'image/png'));
+        const measuring = performance.now();
+        const skew = detectSkew(pre.canvas);
         if (session.cancelled) return;
-        if (rotatedBlob) {
-          const second = await recognizeImage(rotatedBlob, sink, () => session.cancelled);
+        if (Math.abs(skew.angle) >= SKEW_WORTH_FIXING_DEGREES) {
+          if (import.meta.env.DEV) {
+            console.info('[ocr] nothing found upright; trying a straightened pass', {
+              angle: skew.angle,
+              measuredInMs: Math.round(performance.now() - measuring)
+            });
+          }
+          report({ stage: 'recognize', value: 0.55 });
+          const straightened = rotateInPlace(pre.canvas, skew.angle);
+          const rotatedBlob = await new Promise<Blob | null>((resolve) => straightened.toBlob(resolve, 'image/png'));
           if (session.cancelled) return;
-          if (second) {
-            // Built in the rotated frame first, then every box is carried back so the blur in
-            // section 03 lands on the words as they actually sit in the photo.
-            const rotatedResult = buildResult(second, scaleX, scaleY, canvasSize);
-            if (rotatedResult.regions.length > 0) {
-              const original = { width: fileInfo.width, height: fileInfo.height };
-              result = {
-                ...rotatedResult,
-                regions: rotatedResult.regions.map((region) => ({
-                  ...region,
-                  ...unrotateRect(region, skew.angle, original)
-                }))
-              };
-              if (import.meta.env.DEV) {
-                console.info('[ocr] straightened pass found text', { words: result.regions.length });
+          if (rotatedBlob) {
+            const second = await recognizeImage(rotatedBlob, sink, () => session.cancelled);
+            if (session.cancelled) return;
+            if (second) {
+              // Built in the rotated frame first, then every box is carried back so the blur in
+              // section 03 lands on the words as they actually sit in the photo.
+              const rotatedResult = buildResult(second, scaleX, scaleY, canvasSize);
+              if (rotatedResult.regions.length > 0) {
+                const original = { width: fileInfo.width, height: fileInfo.height };
+                result = {
+                  ...rotatedResult,
+                  regions: rotatedResult.regions.map((region) => ({
+                    ...region,
+                    ...unrotateRect(region, skew.angle, original)
+                  }))
+                };
+                if (import.meta.env.DEV) {
+                  console.info('[ocr] straightened pass found text', { words: result.regions.length });
+                }
               }
             }
           }
         }
-      }
       } catch (err) {
         console.warn('ocr-deskew-pass', err);
       }

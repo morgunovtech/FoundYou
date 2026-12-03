@@ -81,7 +81,10 @@ function jpegHasC2pa(bytes: Uint8Array): boolean {
     const payloadStart = offset + 4;
     const payloadEnd = Math.min(bytes.length, offset + 2 + length);
     if (marker === 0xeb && bytes[payloadStart] === 0x4a && bytes[payloadStart + 1] === 0x50) {
-      if (indexOf(bytes, JUMB, payloadStart, payloadEnd) !== -1 && indexOf(bytes, C2PA, payloadStart, payloadEnd) !== -1) {
+      if (
+        indexOf(bytes, JUMB, payloadStart, payloadEnd) !== -1 &&
+        indexOf(bytes, C2PA, payloadStart, payloadEnd) !== -1
+      ) {
         return true;
       }
     }
@@ -143,7 +146,8 @@ export type ContainerKind = 'jpeg' | 'png' | 'webp' | 'bmff' | 'unknown';
 
 export function sniffContainer(bytes: Uint8Array): ContainerKind {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpeg';
-  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47)
+    return 'png';
   if (bytes.length >= 12 && equals(bytes, 0, ASCII('RIFF')) && equals(bytes, 8, ASCII('WEBP'))) return 'webp';
   if (bytes.length >= 12 && equals(bytes, 4, ASCII('ftyp'))) return 'bmff';
   return 'unknown';
@@ -276,7 +280,9 @@ export function summarizeManifestStore(store: ManifestStoreLike): ContentCredent
     }
   }
 
-  const failures = (store.validationResults?.activeManifest?.failure ?? store.validationStatus ?? []).map((s) => s.code);
+  const failures = (store.validationResults?.activeManifest?.failure ?? store.validationStatus ?? []).map(
+    (s) => s.code
+  );
 
   return {
     generator,
@@ -309,7 +315,11 @@ function getToolkit(): Promise<C2paInstance> {
           // A manifest may point at a copy of itself on a server; the library fetches it by
           // default, and a URL unique to one file is a beacon that says this photo was opened,
           // from this IP. Privacy invariant 1: nothing about the file leaves the device.
-          createC2pa({ wasmSrc: C2PA_WASM_URL, workerSrc: C2PA_WORKER_URL, fetchRemoteManifests: false }) as unknown as Promise<C2paInstance>
+          createC2pa({
+            wasmSrc: C2PA_WASM_URL,
+            workerSrc: C2PA_WORKER_URL,
+            fetchRemoteManifests: false
+          }) as unknown as Promise<C2paInstance>
       )
       .catch((err: unknown) => {
         instance = null;

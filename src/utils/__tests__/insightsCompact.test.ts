@@ -4,7 +4,10 @@ import {
   formatCoords,
   formatDistance,
   dedupeByNameAndDistance,
-  localizeCategoryKey, localizePlaceParts, withoutPlaceEchoes } from '../insightsCompact';
+  localizeCategoryKey,
+  localizePlaceParts,
+  withoutPlaceEchoes
+} from '../insightsCompact';
 
 describe('formatCoords', () => {
   it('formats coordinates', () => {
@@ -29,7 +32,10 @@ describe('formatDistance', () => {
 
 describe('localizePlaceParts', () => {
   it('joins country, city and district, localising the known names for ru', () => {
-    const { place } = localizePlaceParts({ country: 'Uzbekistan', city: 'Tashkent', district: 'Yunusobod', lat: 41.3112, lon: 69.2797 }, 'ru');
+    const { place } = localizePlaceParts(
+      { country: 'Uzbekistan', city: 'Tashkent', district: 'Yunusobod', lat: 41.3112, lon: 69.2797 },
+      'ru'
+    );
     expect(place).toBe('Узбекистан, Ташкент, Yunusobod');
   });
 
@@ -43,7 +49,9 @@ describe('localizePlaceParts', () => {
 
   it('uses whatever parts exist when the address is partial', () => {
     expect(localizePlaceParts({ city: 'Qishloq', lat: 1, lon: 2 }, 'en').place).toBe('Qishloq');
-    expect(localizePlaceParts({ country: 'Uzbekistan', state: 'Tashkent Region', lat: 1, lon: 2 }, 'en').place).toBe('Uzbekistan, Tashkent Region');
+    expect(localizePlaceParts({ country: 'Uzbekistan', state: 'Tashkent Region', lat: 1, lon: 2 }, 'en').place).toBe(
+      'Uzbekistan, Tashkent Region'
+    );
   });
 
   it('reports the precision as a distance when the endpoint measured one', () => {
@@ -157,12 +165,28 @@ describe('localizeCategoryKey', () => {
     expect(localizeCategoryKey('subway_entrance', t)).toBe('poiCategory_subway');
   });
 
-  it.each(['cafe', 'restaurant', 'bank', 'atm', 'mall', 'museum', 'parking', 'supermarket', 'pharmacy', 'convenience', 'clothes', 'bar', 'hotel', 'school', 'park', 'hospital', 'bus_stop', 'station'])(
-    'known category %s maps to poiCategory_%s',
-    (category) => {
-      expect(localizeCategoryKey(category, t)).toBe(`poiCategory_${category}`);
-    }
-  );
+  it.each([
+    'cafe',
+    'restaurant',
+    'bank',
+    'atm',
+    'mall',
+    'museum',
+    'parking',
+    'supermarket',
+    'pharmacy',
+    'convenience',
+    'clothes',
+    'bar',
+    'hotel',
+    'school',
+    'park',
+    'hospital',
+    'bus_stop',
+    'station'
+  ])('known category %s maps to poiCategory_%s', (category) => {
+    expect(localizeCategoryKey(category, t)).toBe(`poiCategory_${category}`);
+  });
 
   it('makes the fallback category readable: underscores and dashes become single spaces', () => {
     expect(localizeCategoryKey('fast-food__kiosk', t)).toBe('poiCategory_other[category=fast food kiosk]');
@@ -180,7 +204,11 @@ describe('withoutPlaceEchoes', () => {
 
   it('drops a «place nearby» that only repeats the address line above it', () => {
     const items = [poi('Tashmehleshoz'), poi('Чайхана «Пскент»', 320)];
-    const kept = withoutPlaceEchoes(items, { city: 'Tashmehleshoz', district: 'Piskent Tumani', country: 'O‘zbekiston' });
+    const kept = withoutPlaceEchoes(items, {
+      city: 'Tashmehleshoz',
+      district: 'Piskent Tumani',
+      country: 'O‘zbekiston'
+    });
     expect(kept.map((item) => item.name)).toEqual(['Чайхана «Пскент»']);
   });
 

@@ -25,7 +25,9 @@ describe('guessHome', () => {
       dayKind: 'weekend'
     });
     expect(guess.verdict).toBe('likely');
-    expect(ids(guess.for)).toEqual(expect.arrayContaining(['landuseResidential', 'residentialBuilding', 'eveningOrNight']));
+    expect(ids(guess.for)).toEqual(
+      expect.arrayContaining(['landuseResidential', 'residentialBuilding', 'eveningOrNight'])
+    );
     expect(guess.against).toEqual([]);
   });
 

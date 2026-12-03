@@ -11,7 +11,12 @@ import {
   type DetectionSummary
 } from '../types/detection';
 import type { BasicFileInfo } from '../types/metadata';
-import { selectPlausibleFaces, FACE_MODEL_MIN_CONFIDENCE, PERSON_CONTEXT_SCORE, type Rect } from '../utils/facePlausibility';
+import {
+  selectPlausibleFaces,
+  FACE_MODEL_MIN_CONFIDENCE,
+  PERSON_CONTEXT_SCORE,
+  type Rect
+} from '../utils/facePlausibility';
 import { rotateCanvas, unrotateBox, unrotatePoint, type Quarter } from '../utils/faceRotation';
 
 /* ── self-hosted MediaPipe assets (see scripts/prepare-assets.mjs) ── */
@@ -482,7 +487,19 @@ function collectPersons(objects: Detection[]): Rect[] {
 }
 
 /** COCO classes with a face of their own, which BlazeFace mistakes for a human one now and then. */
-const ANIMAL_LABELS = new Set(['dog', 'cat', 'horse', 'sheep', 'cow', 'bird', 'bear', 'zebra', 'giraffe', 'elephant', 'teddy bear']);
+const ANIMAL_LABELS = new Set([
+  'dog',
+  'cat',
+  'horse',
+  'sheep',
+  'cow',
+  'bird',
+  'bear',
+  'zebra',
+  'giraffe',
+  'elephant',
+  'teddy bear'
+]);
 
 /** The EfficientDet animal boxes solid enough to claim a face found inside them (see `selectPlausibleFaces`). */
 function collectAnimals(objects: Detection[]): Rect[] {

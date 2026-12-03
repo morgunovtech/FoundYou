@@ -8,7 +8,9 @@ function probeFile(): File {
   return new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], 'probe.jpg', { type: 'image/jpeg' });
 }
 
-export function canShareFiles(nav: Navigator | undefined = typeof navigator === 'undefined' ? undefined : navigator): boolean {
+export function canShareFiles(
+  nav: Navigator | undefined = typeof navigator === 'undefined' ? undefined : navigator
+): boolean {
   if (!nav || typeof nav.share !== 'function' || typeof nav.canShare !== 'function') return false;
   try {
     return nav.canShare({ files: [probeFile()] });

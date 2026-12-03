@@ -3,7 +3,15 @@ import { onRequest } from '../../../functions/api/surveillance-candidates';
 import { onRequest as nearbyPoi } from '../../../functions/api/nearby-poi';
 import type { ApiResponse, PoiResult } from '../../../src/types/api';
 import { call, callJson, fetchCall, installCaches, jsonResponse, mockFetch, rejectAborted, urlOf } from './_harness';
-import { COUNT_SEPARATOR, POI_ELEMENTS, SURVEILLANCE_ELEMENTS, TASHKENT, decodeQuery, distanceFromCell, overpassPayload } from './_overpassFixture';
+import {
+  COUNT_SEPARATOR,
+  POI_ELEMENTS,
+  SURVEILLANCE_ELEMENTS,
+  TASHKENT,
+  decodeQuery,
+  distanceFromCell,
+  overpassPayload
+} from './_overpassFixture';
 
 const PATH = '/api/surveillance-candidates';
 const POI_PATH = '/api/nearby-poi';
@@ -68,10 +76,26 @@ describe('surveillance-candidates: success', () => {
 
     // category = surveillance || man_made
     expect(data).toContainEqual({ name: '', category: 'public', distance: distanceFromCell(SURVEILLANCE_ELEMENTS[0]) });
-    expect(data).toContainEqual({ name: 'Kapitalbank ATM', category: 'outdoor', distance: distanceFromCell(SURVEILLANCE_ELEMENTS[1]) });
-    expect(data).toContainEqual({ name: 'NBU', category: 'surveillance', distance: distanceFromCell(SURVEILLANCE_ELEMENTS[2]) });
-    expect(data).toContainEqual({ name: 'Korzinka', category: 'indoor', distance: distanceFromCell(SURVEILLANCE_ELEMENTS[3]) });
-    expect(data).toContainEqual({ name: '', category: 'surveillance', distance: distanceFromCell(SURVEILLANCE_ELEMENTS[5]) });
+    expect(data).toContainEqual({
+      name: 'Kapitalbank ATM',
+      category: 'outdoor',
+      distance: distanceFromCell(SURVEILLANCE_ELEMENTS[1])
+    });
+    expect(data).toContainEqual({
+      name: 'NBU',
+      category: 'surveillance',
+      distance: distanceFromCell(SURVEILLANCE_ELEMENTS[2])
+    });
+    expect(data).toContainEqual({
+      name: 'Korzinka',
+      category: 'indoor',
+      distance: distanceFromCell(SURVEILLANCE_ELEMENTS[3])
+    });
+    expect(data).toContainEqual({
+      name: '',
+      category: 'surveillance',
+      distance: distanceFromCell(SURVEILLANCE_ELEMENTS[5])
+    });
 
     // Elements that only live in the .poi set never show up here.
     expect(data.map((item) => item.name)).not.toContain('Cafe Uno');
@@ -93,7 +117,14 @@ describe('surveillance-candidates: success', () => {
   });
 
   it('falls back to the category "surveillance" when no known tag is present', async () => {
-    mockFetch(async () => jsonResponse(overpassPayload([COUNT_SEPARATOR, { type: 'node', id: 1, lat: 41.3112, lon: 69.2797, tags: { name: 'Mystery' } }])));
+    mockFetch(async () =>
+      jsonResponse(
+        overpassPayload([
+          COUNT_SEPARATOR,
+          { type: 'node', id: 1, lat: 41.3112, lon: 69.2797, tags: { name: 'Mystery' } }
+        ])
+      )
+    );
     const { body } = await callJson<ApiResponse<PoiResult[]>>(onRequest, urlOf(PATH, TASHKENT));
     expect(body.data).toEqual([{ name: 'Mystery', category: 'surveillance', distance: 0 }]);
   });
@@ -174,7 +205,9 @@ describe('surveillance-candidates: upstream failures', () => {
   });
 
   it('Overpass runtime-error remark on HTTP 200 → 504', async () => {
-    mockFetch(async () => jsonResponse({ ...overpassPayload([]), remark: 'runtime error: Query run out of memory SECRET' }));
+    mockFetch(async () =>
+      jsonResponse({ ...overpassPayload([]), remark: 'runtime error: Query run out of memory SECRET' })
+    );
     const { response, body, text } = await callJson(onRequest, urlOf(PATH, TASHKENT));
     expect(response.status).toBe(504);
     expect(body).toEqual({ ok: false, error: 'upstream-timeout' });

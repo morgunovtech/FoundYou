@@ -49,10 +49,7 @@ async function sniffHeic(file: File): Promise<boolean> {
   }
 }
 
-async function makeThumbnail(
-  dataUrl: string,
-  maxSize = 720
-): Promise<{ url: string; width: number; height: number }> {
+async function makeThumbnail(dataUrl: string, maxSize = 720): Promise<{ url: string; width: number; height: number }> {
   const image = new Image();
   image.decoding = 'async';
   image.src = dataUrl;

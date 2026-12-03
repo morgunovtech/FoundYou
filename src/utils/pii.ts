@@ -61,7 +61,8 @@ const IBAN_RE = /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b
 // and a number never continues past a line break (the next line is the next line).
 // The domestic form allows a space *and* a bracket around the area code («8 (495) 123-45-67» is
 // how a Russian number is usually printed; one separator at a time missed it).
-const PHONE_RE = /(?:\+|(?<!\d)00(?=[1-9]))\d[\d \t().-]{7,17}\d|\b8[ \t]?[(-]?[ \t]?\d{3}[ \t]?[)-]?[ \t]?\d{3}[ \t-]?\d{2}[ \t-]?\d{2}\b/g;
+const PHONE_RE =
+  /(?:\+|(?<!\d)00(?=[1-9]))\d[\d \t().-]{7,17}\d|\b8[ \t]?[(-]?[ \t]?\d{3}[ \t]?[)-]?[ \t]?\d{3}[ \t-]?\d{2}[ \t-]?\d{2}\b/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const HANDLE_RE = /(?<![\w@])@[A-Za-z0-9_]{4,32}\b/g;
 // TD1 lines are 30, TD3 lines 44 characters; OCR adds or drops a couple.
@@ -85,7 +86,8 @@ function regionsWith(ocr: OCRResult, fragment: string): number[] {
   const needle = fragment.replace(/\s+/g, '');
   const hits: number[] = [];
   ocr.regions.forEach((region, index) => {
-    if (needle && region.text.replace(/\s+/g, '').includes(needle.slice(0, Math.min(needle.length, 6)))) hits.push(index);
+    if (needle && region.text.replace(/\s+/g, '').includes(needle.slice(0, Math.min(needle.length, 6))))
+      hits.push(index);
   });
   return hits;
 }
@@ -102,18 +104,108 @@ const CLOCK_RE = /(?<!\d)\d{1,2}:\d{2}(?!\d)/g;
 const NAME_LINE_RE = /^\p{Lu}\p{Ll}{1,19}(?:[ \t-]\p{Lu}\p{Ll}{1,19}){0,2}$/u;
 const CHROME_WORDS = new Set(
   [
-    'online', 'offline', 'typing', 'today', 'yesterday', 'message', 'messages', 'send', 'search', 'edit', 'reply', 'forward', 'delete', 'photo', 'video', 'file', 'voice', 'sticker', 'seen', 'read', 'delivered',
-    'в сети', 'не в сети', 'печатает', 'сегодня', 'вчера', 'сообщение', 'написать', 'ответить', 'переслать', 'удалить', 'фото', 'видео', 'файл', 'голосовое', 'стикер', 'прочитано', 'доставлено', 'чат', 'чаты', 'настройки', 'контакты', 'звонки', 'избранное',
-    'onlayn', 'bugun', 'kecha', 'xabar', 'yozish', 'javob', 'chat', 'chatlar', 'sozlamalar', 'kontaktlar',
-    'январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь',
-    'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
-    'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'
+    'online',
+    'offline',
+    'typing',
+    'today',
+    'yesterday',
+    'message',
+    'messages',
+    'send',
+    'search',
+    'edit',
+    'reply',
+    'forward',
+    'delete',
+    'photo',
+    'video',
+    'file',
+    'voice',
+    'sticker',
+    'seen',
+    'read',
+    'delivered',
+    'в сети',
+    'не в сети',
+    'печатает',
+    'сегодня',
+    'вчера',
+    'сообщение',
+    'написать',
+    'ответить',
+    'переслать',
+    'удалить',
+    'фото',
+    'видео',
+    'файл',
+    'голосовое',
+    'стикер',
+    'прочитано',
+    'доставлено',
+    'чат',
+    'чаты',
+    'настройки',
+    'контакты',
+    'звонки',
+    'избранное',
+    'onlayn',
+    'bugun',
+    'kecha',
+    'xabar',
+    'yozish',
+    'javob',
+    'chat',
+    'chatlar',
+    'sozlamalar',
+    'kontaktlar',
+    'январь',
+    'февраль',
+    'март',
+    'апрель',
+    'май',
+    'июнь',
+    'июль',
+    'август',
+    'сентябрь',
+    'октябрь',
+    'ноябрь',
+    'декабрь',
+    'january',
+    'february',
+    'march',
+    'april',
+    'may',
+    'june',
+    'july',
+    'august',
+    'september',
+    'october',
+    'november',
+    'december',
+    'понедельник',
+    'вторник',
+    'среда',
+    'четверг',
+    'пятница',
+    'суббота',
+    'воскресенье',
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+    'sunday'
   ].map((word) => word.toLowerCase())
 );
 const MIN_CLOCKS_FOR_CHAT = 2;
 const MAX_NAMES = 6;
 
-const maskName = (value: string) => value.split(/([ \t-])/).map((part, index) => (index % 2 === 1 ? part : `${part.slice(0, 2)}${'•'.repeat(Math.max(1, part.length - 2))}`)).join('');
+const maskName = (value: string) =>
+  value
+    .split(/([ \t-])/)
+    .map((part, index) => (index % 2 === 1 ? part : `${part.slice(0, 2)}${'•'.repeat(Math.max(1, part.length - 2))}`))
+    .join('');
 
 /** Names of the people in a conversation screenshot, one finding per distinct name. */
 export function findChatNames(ocr: OCRResult | null | undefined, screenLike: boolean): PiiFinding[] {
@@ -149,7 +241,8 @@ export function findPii(ocr: OCRResult | null | undefined, options: { screenLike
   // Bank cards: 13–19 digits with optional separators and a valid Luhn checksum.
   for (const match of text.match(CARD_RE) ?? []) {
     const digits = match.replace(/\D/g, '');
-    if (digits.length >= 13 && digits.length <= 19 && luhn(digits) && !/^(\d)\1+$/.test(digits)) add('card', maskDigits(digits), match);
+    if (digits.length >= 13 && digits.length <= 19 && luhn(digits) && !/^(\d)\1+$/.test(digits))
+      add('card', maskDigits(digits), match);
   }
   // IBAN.
   for (const match of text.match(IBAN_RE) ?? []) {
@@ -158,7 +251,7 @@ export function findPii(ocr: OCRResult | null | undefined, options: { screenLike
   // MRZ: two or three lines of capitals, digits and «<», with the passport or ID prefix.
   const lines = text.split(/\r?\n/).map((line) => line.replace(/\s+/g, '').toUpperCase());
   for (const line of lines) {
-    if (MRZ_LINE_RE.test(line) && (line.split('<').length - 1) >= 5 && /^(P|I|A|C|V)[A-Z<]/.test(line)) {
+    if (MRZ_LINE_RE.test(line) && line.split('<').length - 1 >= 5 && /^(P|I|A|C|V)[A-Z<]/.test(line)) {
       add('mrz', `${line.slice(0, 5)}•••`, line.slice(0, 8));
       break;
     }

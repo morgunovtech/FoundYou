@@ -195,8 +195,12 @@ const isTiffHeader = (bytes: Uint8Array, at: number) =>
 
 const isExifMarker = (bytes: Uint8Array, at: number) =>
   at + 6 <= bytes.length &&
-  bytes[at] === 0x45 && bytes[at + 1] === 0x78 && bytes[at + 2] === 0x69 && bytes[at + 3] === 0x66 && // "Exif"
-  bytes[at + 4] === 0x00 && bytes[at + 5] === 0x00;
+  bytes[at] === 0x45 &&
+  bytes[at + 1] === 0x78 &&
+  bytes[at + 2] === 0x69 &&
+  bytes[at + 3] === 0x66 && // "Exif"
+  bytes[at + 4] === 0x00 &&
+  bytes[at + 5] === 0x00;
 
 /** First TIFF header in [from, to), with or without a leading "Exif\0\0"; -1 when absent. */
 function findTiffHeader(bytes: Uint8Array, from: number, to: number): number {
@@ -285,7 +289,7 @@ async function extractExifFromHeic(file: File): Promise<Uint8Array | null> {
 const HEIC_MIME_PREFIXES = ['image/heic', 'image/heif'];
 
 function isHeicFile(file: File): boolean {
-  if (HEIC_MIME_PREFIXES.some(m => file.type.toLowerCase().startsWith(m))) return true;
+  if (HEIC_MIME_PREFIXES.some((m) => file.type.toLowerCase().startsWith(m))) return true;
   return /\.(heic|heif)$/i.test(file.name);
 }
 
@@ -310,7 +314,10 @@ async function isPngFile(file: File): Promise<boolean> {
  * main picture is shown with the `Orientation` tag applied. Both are compared (and shown) the
  * same way up: the thumbnail is turned by the main picture's tag before it is hashed.
  */
-export async function readEmbeddedThumbnail(file: File, orientation?: number | string | null): Promise<EmbeddedThumbnail | null> {
+export async function readEmbeddedThumbnail(
+  file: File,
+  orientation?: number | string | null
+): Promise<EmbeddedThumbnail | null> {
   let source: File | Uint8Array = file;
   if (isHeicFile(file)) {
     const exifTiff = await extractExifFromHeic(file);
@@ -332,7 +339,9 @@ export async function readEmbeddedThumbnail(file: File, orientation?: number | s
       const { width, height } = bitmap;
       return { url: URL.createObjectURL(rawBlob), width, height, bytes: bytes.length, phash: phashFromImage(bitmap) };
     }
-    const orientedBlob = await new Promise<Blob | null>((resolve) => oriented.toBlob((blob) => resolve(blob), 'image/jpeg', 0.9));
+    const orientedBlob = await new Promise<Blob | null>((resolve) =>
+      oriented.toBlob((blob) => resolve(blob), 'image/jpeg', 0.9)
+    );
     return {
       url: URL.createObjectURL(orientedBlob ?? rawBlob),
       width: oriented.width,
@@ -415,7 +424,7 @@ export async function extractMetadataFromOriginal(file: File): Promise<RawMetada
     // (will likely return empty, but no harm)
   }
 
-  const parsed = await safeExtract(() =>
+  const parsed = (await safeExtract(() =>
     exifr.parse(parseSource, {
       tiff: true,
       exif: true,
@@ -429,9 +438,9 @@ export async function extractMetadataFromOriginal(file: File): Promise<RawMetada
       // The raw MakerNote bytes: `appleMakerNote.ts` reads uptime / Live Photo / burst out of them.
       makerNote: true,
       translateKeys: true,
-      translateValues: false,
+      translateValues: false
     })
-  ) as Record<string, unknown> | undefined;
+  )) as Record<string, unknown> | undefined;
 
   const gpsRaw = await safeExtract(() => (exifr as any).gps(parseSource));
 
@@ -467,7 +476,7 @@ export async function extractMetadataFromOriginal(file: File): Promise<RawMetada
         icc: false,
         mergeOutput: false,
         translateKeys: true,
-        translateValues: true,
+        translateValues: true
       })
     )) as { ihdr?: Record<string, unknown> } | undefined;
     const text = await safeExtract(() => readPngTextChunks(file));
@@ -481,15 +490,54 @@ export async function extractMetadataFromOriginal(file: File): Promise<RawMetada
 
   // exifr returns all segments merged into one flat object when parsed together.
   // Split them back into logical groups for the rest of the pipeline.
-  const XMP_KEYS = new Set(['Rating', 'Label', 'Subject', 'Description', 'Title',
-    'Creator', 'Rights', 'CreatorTool', 'CreateDate', 'ModifyDate', 'MetadataDate',
-    'xmp', 'dc', 'photoshop', 'xmpMM', 'crs']);
-  const IPTC_KEYS = new Set(['ObjectName', 'Caption', 'Keywords', 'Byline', 'BylineTitle',
-    'Credit', 'Source', 'CopyrightNotice', 'City', 'Province', 'Country',
-    'CountryCode', 'Category', 'SupplementalCategories', 'Headline', 'SpecialInstructions']);
-  const ICC_KEYS = new Set(['ProfileDescription', 'ColorSpaceData', 'ProfileConnectionSpace',
-    'ProfileClass', 'RenderingIntent', 'MediaWhitePoint', 'MediaBlackPoint',
-    'RedColorant', 'GreenColorant', 'BlueColorant']);
+  const XMP_KEYS = new Set([
+    'Rating',
+    'Label',
+    'Subject',
+    'Description',
+    'Title',
+    'Creator',
+    'Rights',
+    'CreatorTool',
+    'CreateDate',
+    'ModifyDate',
+    'MetadataDate',
+    'xmp',
+    'dc',
+    'photoshop',
+    'xmpMM',
+    'crs'
+  ]);
+  const IPTC_KEYS = new Set([
+    'ObjectName',
+    'Caption',
+    'Keywords',
+    'Byline',
+    'BylineTitle',
+    'Credit',
+    'Source',
+    'CopyrightNotice',
+    'City',
+    'Province',
+    'Country',
+    'CountryCode',
+    'Category',
+    'SupplementalCategories',
+    'Headline',
+    'SpecialInstructions'
+  ]);
+  const ICC_KEYS = new Set([
+    'ProfileDescription',
+    'ColorSpaceData',
+    'ProfileConnectionSpace',
+    'ProfileClass',
+    'RenderingIntent',
+    'MediaWhitePoint',
+    'MediaBlackPoint',
+    'RedColorant',
+    'GreenColorant',
+    'BlueColorant'
+  ]);
 
   const exifData: Record<string, unknown> = {};
   const xmpData: Record<string, unknown> = {};
@@ -503,10 +551,15 @@ export async function extractMetadataFromOriginal(file: File): Promise<RawMetada
       if (key === 'Software') exifData[key] = value;
       continue;
     }
-    if (ICC_KEYS.has(key)) { iccData[key] = value; }
-    else if (IPTC_KEYS.has(key)) { iptcData[key] = value; }
-    else if (XMP_KEYS.has(key)) { xmpData[key] = value; }
-    else { exifData[key] = value; }
+    if (ICC_KEYS.has(key)) {
+      iccData[key] = value;
+    } else if (IPTC_KEYS.has(key)) {
+      iptcData[key] = value;
+    } else if (XMP_KEYS.has(key)) {
+      xmpData[key] = value;
+    } else {
+      exifData[key] = value;
+    }
   }
 
   return {
@@ -516,7 +569,7 @@ export async function extractMetadataFromOriginal(file: File): Promise<RawMetada
     iccData,
     pngData,
     gpsRaw: (gpsRaw ?? {}) as Record<string, unknown>,
-    rawDates,
+    rawDates
   };
 }
 
@@ -676,7 +729,7 @@ async function tryImgTagDecode(file: File): Promise<HTMLImageElement | null> {
         img.onload = () => resolve(true);
         img.onerror = () => resolve(false);
       }),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5000)),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5000))
     ]);
     if (!loaded || img.naturalWidth < 2 || img.naturalHeight < 2) {
       URL.revokeObjectURL(url);
@@ -700,7 +753,7 @@ export async function decodeHeicToJpegForPreview(sourceFile: File): Promise<Heic
       width: nativeBitmap.width,
       height: nativeBitmap.height,
       source: nativeBitmap,
-      cleanup: () => nativeBitmap.close(),
+      cleanup: () => nativeBitmap.close()
     };
   } else {
     // Strategy 2: <img> tag with system codec (macOS)
@@ -711,7 +764,9 @@ export async function decodeHeicToJpegForPreview(sourceFile: File): Promise<Heic
         width: nativeImg.naturalWidth,
         height: nativeImg.naturalHeight,
         source: nativeImg,
-        cleanup: () => { if (imgSrc.startsWith('blob:')) URL.revokeObjectURL(imgSrc); },
+        cleanup: () => {
+          if (imgSrc.startsWith('blob:')) URL.revokeObjectURL(imgSrc);
+        }
       };
     } else {
       // Strategy 3: libheif-js WASM decoder (supports all HEIC variants).
@@ -721,7 +776,7 @@ export async function decodeHeicToJpegForPreview(sourceFile: File): Promise<Heic
       // synchronously when handed `wasmBinary`, so the module is usable right away.
       const [glue, { default: wasmUrl }] = await Promise.all([
         import('libheif-js/libheif-wasm/libheif.js'),
-        import('libheif-js/libheif-wasm/libheif.wasm?url'),
+        import('libheif-js/libheif-wasm/libheif.wasm?url')
       ]);
       const wasmResponse = await fetch(wasmUrl);
       if (!wasmResponse.ok) throw new Error(`heic-convert: libheif.wasm ${wasmResponse.status}`);
@@ -781,13 +836,17 @@ export async function decodeHeicToJpegForPreview(sourceFile: File): Promise<Heic
   image.cleanup?.();
 
   const blob: Blob = await new Promise((resolve, reject) => {
-    canvas.toBlob((result) => {
-      if (!result) {
-        reject(new Error('jpeg-encode'));
-        return;
-      }
-      resolve(result);
-    }, 'image/jpeg', 0.92);
+    canvas.toBlob(
+      (result) => {
+        if (!result) {
+          reject(new Error('jpeg-encode'));
+          return;
+        }
+        resolve(result);
+      },
+      'image/jpeg',
+      0.92
+    );
   });
 
   const safeName = sourceFile.name.replace(/\.(heic|heif)$/i, '') || 'photo';

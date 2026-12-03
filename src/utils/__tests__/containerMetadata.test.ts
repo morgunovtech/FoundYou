@@ -56,7 +56,9 @@ describe('stripJpegMetadata', () => {
     const firstScan = [0x12, 0xff, 0x00, 0xff, 0xd0, 0x34];
     const progressive = jpeg(app0, dqt, sof, sos, firstScan, dht, sos, [0x56, 0xff, 0xd9], trailer);
     const out = new Uint8Array(stripJpegMetadata(progressive));
-    expect(Array.from(out)).toEqual(Array.from(new Uint8Array(jpeg(app0, dqt, sof, sos, firstScan, dht, sos, [0x56, 0xff, 0xd9]))));
+    expect(Array.from(out)).toEqual(
+      Array.from(new Uint8Array(jpeg(app0, dqt, sof, sos, firstScan, dht, sos, [0x56, 0xff, 0xd9])))
+    );
   });
 
   it('is idempotent and leaves a clean file byte-identical', () => {
@@ -170,7 +172,8 @@ describe('stripPngMetadata', () => {
   });
 
   it('returns the input untouched when a chunk length overruns the buffer', () => {
-    const input = new Uint8Array([...signature, 0, 0, 1, 0, ...Array.from('IHDR', (c) => c.charCodeAt(0)), 1, 2, 3, 4]).buffer;
+    const input = new Uint8Array([...signature, 0, 0, 1, 0, ...Array.from('IHDR', (c) => c.charCodeAt(0)), 1, 2, 3, 4])
+      .buffer;
     expect(stripPngMetadata(input)).toBe(input);
   });
 
@@ -196,7 +199,9 @@ describe('stripContainerMetadata', () => {
   const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
   it('returns the same Blob instance for image/webp and other types it does not rewrite', async () => {
-    const webp = new Blob([new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])], { type: 'image/webp' });
+    const webp = new Blob([new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])], {
+      type: 'image/webp'
+    });
     expect(await stripContainerMetadata(webp)).toBe(webp);
     const gif = new Blob([new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])], { type: 'image/gif' });
     expect(await stripContainerMetadata(gif)).toBe(gif);
@@ -218,7 +223,15 @@ describe('stripContainerMetadata', () => {
 
   it('rewrites a PNG blob without its metadata chunks', async () => {
     const blob = new Blob(
-      [new Uint8Array([...signature, ...chunk('IHDR', new Array(13).fill(0)), ...chunk('iCCP', [1, 2, 3]), ...chunk('IDAT', [1]), ...chunk('IEND', [])])],
+      [
+        new Uint8Array([
+          ...signature,
+          ...chunk('IHDR', new Array(13).fill(0)),
+          ...chunk('iCCP', [1, 2, 3]),
+          ...chunk('IDAT', [1]),
+          ...chunk('IEND', [])
+        ])
+      ],
       { type: 'image/png' }
     );
     const output = await stripContainerMetadata(blob);

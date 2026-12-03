@@ -5,11 +5,32 @@ import { hasCameraExif } from '../heuristics/strippedDetector';
 import type { CompressionVerdict } from '../jpegQuant';
 
 const NOT_STRIPPED = { stripped: false, strippedBy: null, confidence: 0, evidence: [] };
-const NOT_EDITED = { edited: false, editingLevel: 'none' as const, software: [], hints: [], aiScope: 'none' as const, aiTool: null, aiEvidence: null, aiDetails: null };
+const NOT_EDITED = {
+  edited: false,
+  editingLevel: 'none' as const,
+  software: [],
+  hints: [],
+  aiScope: 'none' as const,
+  aiTool: null,
+  aiEvidence: null,
+  aiDetails: null
+};
 
-const libjpeg80: CompressionVerdict = { code: 'standard-medium', quality: 80, exact: true, subsampling: '4:2:0', conflict: 'apple-standard' };
+const libjpeg80: CompressionVerdict = {
+  code: 'standard-medium',
+  quality: 80,
+  exact: true,
+  subsampling: '4:2:0',
+  conflict: 'apple-standard'
+};
 const apple92: CompressionVerdict = { code: 'custom', quality: 92, exact: false, subsampling: '4:2:0', conflict: null };
-const samsung95: CompressionVerdict = { code: 'standard-high', quality: 95, exact: true, subsampling: '4:2:0', conflict: null };
+const samsung95: CompressionVerdict = {
+  code: 'standard-high',
+  quality: 95,
+  exact: true,
+  subsampling: '4:2:0',
+  conflict: null
+};
 
 function input(overrides: Partial<OriginInput> & { name?: string } = {}): OriginInput {
   const { name = 'IMG_0001.JPG', ...rest } = overrides;
@@ -41,7 +62,9 @@ describe('judgeOrigin: the sample and the Telegram photo that used to contradict
   });
 
   it('a Telegram file from macOS: no camera block, the name and the 1280 cap → messenger, confident', () => {
-    const verdict = judgeOrigin(input({ name: 'photo_2022-03-08 13.33.59 2.jpeg', width: 853, height: 1280, hasCameraExif: false }));
+    const verdict = judgeOrigin(
+      input({ name: 'photo_2022-03-08 13.33.59 2.jpeg', width: 853, height: 1280, hasCameraExif: false })
+    );
     expect(verdict).toEqual({
       verdict: 'messenger',
       confidence: 'high',
@@ -61,12 +84,22 @@ describe('judgeOrigin: the sample and the Telegram photo that used to contradict
 describe('judgeOrigin: camera originals', () => {
   it('Apple EXIF + own tables + Live Photo → camera original, confident', () => {
     const verdict = judgeOrigin(input({ compression: apple92, livePhoto: true }));
-    expect(verdict).toEqual({ verdict: 'camera-original', confidence: 'high', platforms: [], reasons: ['camera-exif', 'own-tables', 'live-photo'] });
+    expect(verdict).toEqual({
+      verdict: 'camera-original',
+      confidence: 'high',
+      platforms: [],
+      reasons: ['camera-exif', 'own-tables', 'live-photo']
+    });
   });
 
   it('a Samsung original with libjpeg tables at 95 and nothing else → camera original, most likely', () => {
     const verdict = judgeOrigin(input({ compression: samsung95 }));
-    expect(verdict).toEqual({ verdict: 'camera-original', confidence: 'medium', platforms: [], reasons: ['camera-exif'] });
+    expect(verdict).toEqual({
+      verdict: 'camera-original',
+      confidence: 'medium',
+      platforms: [],
+      reasons: ['camera-exif']
+    });
   });
 
   it('two negative signs make the re-save confident', () => {
@@ -95,8 +128,12 @@ describe('judgeOrigin: the rest', () => {
   });
 
   it('a PNG had no EXIF to lose: unknown, unless a messenger name says otherwise', () => {
-    expect(judgeOrigin(input({ mimeType: 'image/png', name: 'chart.png', hasCameraExif: false })).verdict).toBe('unknown');
-    const named = judgeOrigin(input({ mimeType: 'image/webp', name: 'WhatsApp Image 2026-01-02 at 10.00.00.webp', hasCameraExif: false }));
+    expect(judgeOrigin(input({ mimeType: 'image/png', name: 'chart.png', hasCameraExif: false })).verdict).toBe(
+      'unknown'
+    );
+    const named = judgeOrigin(
+      input({ mimeType: 'image/webp', name: 'WhatsApp Image 2026-01-02 at 10.00.00.webp', hasCameraExif: false })
+    );
     expect(named.verdict).toBe('messenger');
     expect(named.platforms).toEqual(['WhatsApp']);
   });
@@ -104,7 +141,16 @@ describe('judgeOrigin: the rest', () => {
 
 describe('hasCameraExif', () => {
   it('the six-field resolution stub a re-encoder leaves is not a camera block', () => {
-    expect(hasCameraExif({ XResolution: 72, YResolution: 72, ResolutionUnit: 2, ColorSpace: 1, ExifImageWidth: 853, ExifImageHeight: 1280 })).toBe(false);
+    expect(
+      hasCameraExif({
+        XResolution: 72,
+        YResolution: 72,
+        ResolutionUnit: 2,
+        ColorSpace: 1,
+        ExifImageWidth: 853,
+        ExifImageHeight: 1280
+      })
+    ).toBe(false);
   });
 
   it('a maker, a model or a shot date is', () => {

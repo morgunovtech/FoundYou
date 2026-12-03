@@ -53,7 +53,8 @@ export function findPngAiMarkers(png: Record<string, unknown>): { tool: string; 
   for (const key of ['workflow', 'prompt']) {
     const json = stringChunk(png, key);
     if (json && /"class_type"\s*:/.test(json)) {
-      const model = json.match(/"ckpt_name"\s*:\s*"([^"]+)"/)?.[1] ?? json.match(/"unet_name"\s*:\s*"([^"]+)"/)?.[1] ?? null;
+      const model =
+        json.match(/"ckpt_name"\s*:\s*"([^"]+)"/)?.[1] ?? json.match(/"unet_name"\s*:\s*"([^"]+)"/)?.[1] ?? null;
       const prompt = json.match(/"text"\s*:\s*"([^"]{1,400})"/)?.[1] ?? null;
       return { tool: 'ComfyUI', details: { model, prompt: prompt ? excerpt(prompt) : null, chunk: key } };
     }
@@ -70,7 +71,10 @@ export function findPngAiMarkers(png: Record<string, unknown>): { tool: string; 
   const comment = stringChunk(png, 'Comment');
   if ((software && /novelai/i.test(software)) || (comment && /"uc"\s*:/.test(comment) && /"steps"\s*:/.test(comment))) {
     const description = stringChunk(png, 'Description');
-    return { tool: 'NovelAI', details: { model: null, prompt: description ? excerpt(description) : null, chunk: 'Comment' } };
+    return {
+      tool: 'NovelAI',
+      details: { model: null, prompt: description ? excerpt(description) : null, chunk: 'Comment' }
+    };
   }
   const text = Object.values(png)
     .filter((value): value is string => typeof value === 'string')
@@ -91,25 +95,104 @@ interface SoftwareProfile {
 }
 
 const SOFTWARE_PROFILES: Record<string, SoftwareProfile> = {
-  'Adobe Photoshop': { level: 'professional', hint: { ru: 'Профессиональный редактор изображений', en: 'Professional image editor', uz: 'Professional rasm muharriri' } },
+  'Adobe Photoshop': {
+    level: 'professional',
+    hint: {
+      ru: 'Профессиональный редактор изображений',
+      en: 'Professional image editor',
+      uz: 'Professional rasm muharriri'
+    }
+  },
   'Adobe Lightroom': {
     level: 'professional',
-    hint: { ru: 'Обработка RAW — вероятно, фотограф', en: 'RAW processing — likely a photographer', uz: 'RAW ishlov berish — fotograf' },
+    hint: {
+      ru: 'Обработка RAW — вероятно, фотограф',
+      en: 'RAW processing — likely a photographer',
+      uz: 'RAW ishlov berish — fotograf'
+    },
     // "Adobe Photoshop Lightroom Classic 13.0" is Lightroom, not Photoshop.
-    aliases: ['Adobe Photoshop Lightroom', 'Lightroom'],
+    aliases: ['Adobe Photoshop Lightroom', 'Lightroom']
   },
-  'Capture One': { level: 'professional', hint: { ru: 'Инструмент коммерческих фотографов', en: 'Commercial photography tool', uz: 'Professional fotograf vositasi' } },
-  'Affinity Photo': { level: 'professional', hint: { ru: 'Профессиональная обработка', en: 'Professional editing', uz: 'Professional tahrirlash' } },
-  'GIMP': { level: 'professional', hint: { ru: 'Открытый редактор — технически подкованный пользователь', en: 'Open-source editor — technically savvy user', uz: 'Ochiq kodli muharrir' } },
-  'DaVinci Resolve': { level: 'professional', hint: { ru: 'Кадр из видеоредактора — видеограф', en: 'Video editor frame — videographer', uz: 'Video muharriri kadri' } },
-  'Snapseed': { level: 'basic', hint: { ru: 'Мобильная обработка перед публикацией', en: 'Mobile editing before publishing', uz: 'Nashr oldidan mobil tahrirlash' } },
-  'VSCO': { level: 'basic', hint: { ru: 'Мобильные фильтры — типично для Instagram', en: 'Mobile filters — typical for Instagram', uz: 'Mobil filtrlar — Instagram uchun' } },
-  'PicsArt': { level: 'basic', hint: { ru: 'Мобильный фоторедактор с эффектами', en: 'Mobile photo editor with effects', uz: 'Effektli mobil foto muharriri' } },
-  'Photos': { level: 'basic', hint: { ru: 'Стандартное приложение Apple', en: 'Apple Photos app', uz: 'Apple Photos ilovasi' } },
-  'Google Photos': { level: 'basic', hint: { ru: 'Обработка в Google Photos — данные в облаке Google', en: 'Google Photos — data in Google cloud', uz: 'Google Photos — ma\'lumotlar bulutda' } },
-  'Samsung Gallery': { level: 'basic', hint: { ru: 'Стандартный редактор Samsung', en: 'Samsung default editor', uz: 'Samsung standart muharriri' } },
-  'Remini': { level: 'basic', hint: { ru: 'AI-апскейлер — оригинал низкого качества', en: 'AI upscaler — original was low quality', uz: 'AI upskeyler — asl sifat past' } },
-  'Topaz': { level: 'professional', hint: { ru: 'Профессиональный AI-апскейлинг', en: 'Professional AI upscaling', uz: 'Professional AI upskeyling' } },
+  'Capture One': {
+    level: 'professional',
+    hint: {
+      ru: 'Инструмент коммерческих фотографов',
+      en: 'Commercial photography tool',
+      uz: 'Professional fotograf vositasi'
+    }
+  },
+  'Affinity Photo': {
+    level: 'professional',
+    hint: { ru: 'Профессиональная обработка', en: 'Professional editing', uz: 'Professional tahrirlash' }
+  },
+  GIMP: {
+    level: 'professional',
+    hint: {
+      ru: 'Открытый редактор — технически подкованный пользователь',
+      en: 'Open-source editor — technically savvy user',
+      uz: 'Ochiq kodli muharrir'
+    }
+  },
+  'DaVinci Resolve': {
+    level: 'professional',
+    hint: {
+      ru: 'Кадр из видеоредактора — видеограф',
+      en: 'Video editor frame — videographer',
+      uz: 'Video muharriri kadri'
+    }
+  },
+  Snapseed: {
+    level: 'basic',
+    hint: {
+      ru: 'Мобильная обработка перед публикацией',
+      en: 'Mobile editing before publishing',
+      uz: 'Nashr oldidan mobil tahrirlash'
+    }
+  },
+  VSCO: {
+    level: 'basic',
+    hint: {
+      ru: 'Мобильные фильтры — типично для Instagram',
+      en: 'Mobile filters — typical for Instagram',
+      uz: 'Mobil filtrlar — Instagram uchun'
+    }
+  },
+  PicsArt: {
+    level: 'basic',
+    hint: {
+      ru: 'Мобильный фоторедактор с эффектами',
+      en: 'Mobile photo editor with effects',
+      uz: 'Effektli mobil foto muharriri'
+    }
+  },
+  Photos: {
+    level: 'basic',
+    hint: { ru: 'Стандартное приложение Apple', en: 'Apple Photos app', uz: 'Apple Photos ilovasi' }
+  },
+  'Google Photos': {
+    level: 'basic',
+    hint: {
+      ru: 'Обработка в Google Photos — данные в облаке Google',
+      en: 'Google Photos — data in Google cloud',
+      uz: "Google Photos — ma'lumotlar bulutda"
+    }
+  },
+  'Samsung Gallery': {
+    level: 'basic',
+    hint: { ru: 'Стандартный редактор Samsung', en: 'Samsung default editor', uz: 'Samsung standart muharriri' }
+  },
+  Remini: {
+    level: 'basic',
+    hint: {
+      ru: 'AI-апскейлер — оригинал низкого качества',
+      en: 'AI upscaler — original was low quality',
+      uz: 'AI upskeyler — asl sifat past'
+    }
+  },
+  Topaz: {
+    level: 'professional',
+    hint: { ru: 'Профессиональный AI-апскейлинг', en: 'Professional AI upscaling', uz: 'Professional AI upskeyling' }
+  }
 };
 
 // AI generation markers found in XMP/EXIF
@@ -125,7 +208,7 @@ const AI_MARKERS: Array<{ pattern: RegExp; tool: string }> = [
   { pattern: /ai_type/i, tool: 'AI (unknown)' },
   { pattern: /dream\s?studio/i, tool: 'DreamStudio' },
   { pattern: /leonardo\.ai/i, tool: 'Leonardo.AI' },
-  { pattern: /runway/i, tool: 'Runway' },
+  { pattern: /runway/i, tool: 'Runway' }
 ];
 
 /* ── word-boundary matching of product names ─────────────────── */
@@ -142,7 +225,10 @@ function wordPattern(name: string): RegExp {
   return new RegExp(`(^|[^a-z0-9])(${words})(?![a-z0-9])`, 'i');
 }
 
-interface Span { start: number; end: number }
+interface Span {
+  start: number;
+  end: number;
+}
 
 interface ProfileMatcher {
   name: string;
@@ -153,7 +239,7 @@ interface ProfileMatcher {
 const PROFILE_MATCHERS: ProfileMatcher[] = Object.entries(SOFTWARE_PROFILES).map(([name, profile]) => ({
   name,
   profile,
-  patterns: [name, ...(profile.aliases ?? [])].map(wordPattern),
+  patterns: [name, ...(profile.aliases ?? [])].map(wordPattern)
 }));
 
 /** Longest span in `text` matched by any of the patterns, or null. */
@@ -189,7 +275,7 @@ const FIRMWARE_PATTERNS: RegExp[] = [
   /release-keys|\b(?:user|userdebug)\s+\d/, // Android build fingerprint (Xiaomi & co)
   /^(?:HUAWEI|HONOR)\b/i, // "HUAWEI ELE-L29"
   /^[A-Z]{3}-[A-Z]{1,3}\d{2}[A-Z]?\s+\d+(?:\.\d+)+/, // Huawei EMUI "ELE-L29 10.0.0.168(C432E4R2P1)"
-  /^HD\d+(?:\.\d+){3,}/, // GoPro "HD7.01.01.90.00"
+  /^HD\d+(?:\.\d+){3,}/ // GoPro "HD7.01.01.90.00"
 ];
 
 export function isCameraFirmware(value: string): boolean {
@@ -197,7 +283,7 @@ export function isCameraFirmware(value: string): boolean {
   if (!text) return false;
   // An AI tool name is software even when it looks like a build ID ("AUTOMATIC1111").
   if (AI_MARKERS.some(({ pattern }) => pattern.test(text))) return false;
-  return FIRMWARE_PATTERNS.some(pattern => pattern.test(text));
+  return FIRMWARE_PATTERNS.some((pattern) => pattern.test(text));
 }
 
 /* ── software sources ────────────────────────────────────────── */
@@ -205,15 +291,20 @@ export function isCameraFirmware(value: string): boolean {
 /** Keys that hold a tool name. `dc:creator` (`Creator`) is the author and is deliberately absent. */
 const EXIF_SOFTWARE_KEYS = ['Software', 'software'];
 const XMP_TOOL_KEYS = [
-  'CreatorTool', 'creatorTool', 'xmp:CreatorTool',
-  'HistorySoftwareAgent', 'historySoftwareAgent',
-  'SoftwareAgent', 'softwareAgent', 'stEvt:softwareAgent',
+  'CreatorTool',
+  'creatorTool',
+  'xmp:CreatorTool',
+  'HistorySoftwareAgent',
+  'historySoftwareAgent',
+  'SoftwareAgent',
+  'softwareAgent',
+  'stEvt:softwareAgent'
 ];
 const HISTORY_AGENT_KEYS = ['softwareAgent', 'SoftwareAgent', 'stEvt:softwareAgent'];
 
 function pushText(out: string[], value: unknown): void {
   if (Array.isArray(value)) {
-    value.forEach(entry => pushText(out, entry));
+    value.forEach((entry) => pushText(out, entry));
     return;
   }
   if (typeof value !== 'string' && typeof value !== 'number') return;
@@ -242,7 +333,7 @@ function collectSoftwareSources(metadata: Record<string, unknown>, xmp: Record<s
 
   // Deduplicate case-insensitively, keep first spelling
   const seen = new Set<string>();
-  return out.filter(text => {
+  return out.filter((text) => {
     const key = text.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
@@ -278,7 +369,7 @@ const DIGITAL_SOURCE_SCOPES: Record<string, AiScope> = {
   compositesynthetic: 'edited',
   algorithmicallyenhanced: 'edited',
   compositecapture: 'composite',
-  composite: 'composite',
+  composite: 'composite'
 };
 
 interface CreditMarker {
@@ -301,7 +392,7 @@ const GENERATIVE_EDITORS: CreditMarker[] = [
   // name, not a tool, so the maker has to agree before it counts.
   { pattern: /^clean\s?up$/i, tool: 'Apple Photos Clean Up', appleOnly: true },
   { pattern: /edited\s+with\s+google\s+ai|magic\s?(editor|eraser)|zoom\s?enhance|\bgoogle\s+ai\b/i, tool: 'Google AI' },
-  { pattern: /\bgalaxy\s+ai\b|samsung\s+generative/i, tool: 'Galaxy AI' },
+  { pattern: /\bgalaxy\s+ai\b|samsung\s+generative/i, tool: 'Galaxy AI' }
 ];
 
 /**
@@ -310,7 +401,7 @@ const GENERATIVE_EDITORS: CreditMarker[] = [
  */
 const COMPOSITE_CREDITS: CreditMarker[] = [
   { pattern: /^best\s?take$/i, tool: 'Best Take' },
-  { pattern: /^add\s?me$/i, tool: 'Add Me' },
+  { pattern: /^add\s?me$/i, tool: 'Add Me' }
 ];
 
 /** The first marker whose pattern matches one whole credit line. */
@@ -355,7 +446,9 @@ function digitalSourceTypeOf(xmp: Record<string, unknown>, iptc: Record<string, 
     for (const key of ['Iptc4xmpExt', 'iptcExt', 'iptc']) {
       const nested = source[key];
       if (nested && typeof nested === 'object') {
-        const value = (nested as Record<string, unknown>).DigitalSourceType ?? (nested as Record<string, unknown>).digitalSourceType;
+        const value =
+          (nested as Record<string, unknown>).DigitalSourceType ??
+          (nested as Record<string, unknown>).digitalSourceType;
         if (typeof value === 'string') return value;
       }
     }
@@ -380,12 +473,12 @@ export function analyzeEditingHistory(
 
   // Known profiles. When one matched name sits inside another ("Photos" in "Google Photos",
   // "Adobe Photoshop" in "Adobe Photoshop Lightroom") only the more specific profile counts.
-  const matched = PROFILE_MATCHERS.flatMap(matcher => {
+  const matched = PROFILE_MATCHERS.flatMap((matcher) => {
     const span = findSpan(allText, matcher.patterns);
     return span ? [{ matcher, span }] : [];
   });
   for (const { matcher, span } of matched) {
-    if (matched.some(other => other.matcher !== matcher && encloses(other.span, span))) continue;
+    if (matched.some((other) => other.matcher !== matcher && encloses(other.span, span))) continue;
     foundSoftware.push(matcher.name);
     hints.push(matcher.profile.hint[lang]);
     if (matcher.profile.level === 'professional') maxLevel = 'professional';
@@ -394,7 +487,7 @@ export function analyzeEditingHistory(
 
   // Unknown software: reported verbatim — unless it is the camera's own firmware string.
   for (const sw of softwareSources) {
-    const known = PROFILE_MATCHERS.some(matcher => findSpan(sw, matcher.patterns) !== null);
+    const known = PROFILE_MATCHERS.some((matcher) => findSpan(sw, matcher.patterns) !== null);
     if (!known && sw.length > 1 && !isCameraFirmware(sw)) {
       foundSoftware.push(sw);
     }
@@ -461,6 +554,6 @@ export function analyzeEditingHistory(
     aiScope,
     aiTool,
     aiEvidence,
-    aiDetails,
+    aiDetails
   };
 }

@@ -156,7 +156,8 @@ describe('keepTextTiles', () => {
     const quarter = keepTextTiles(energy, width, height, 4, 0.25);
     expect(quarter[35 * width + 5]).toBe(200);
     let emptyKept = 0;
-    for (let y = 20; y < 30; y += 1) for (let x = 0; x < width; x += 1) if (quarter[y * width + x] !== 0) emptyKept += 1;
+    for (let y = 20; y < 30; y += 1)
+      for (let x = 0; x < width; x += 1) if (quarter[y * width + x] !== 0) emptyKept += 1;
     expect(emptyKept).toBe(0);
   });
 });

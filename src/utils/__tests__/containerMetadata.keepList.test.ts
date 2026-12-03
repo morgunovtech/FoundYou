@@ -32,7 +32,18 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 function chunk(type: string, data: number[]): number[] {
   const length = data.length;
-  return [(length >>> 24) & 0xff, (length >> 16) & 0xff, (length >> 8) & 0xff, length & 0xff, ...ascii(type), ...data, 0, 0, 0, 0];
+  return [
+    (length >>> 24) & 0xff,
+    (length >> 16) & 0xff,
+    (length >> 8) & 0xff,
+    length & 0xff,
+    ...ascii(type),
+    ...data,
+    0,
+    0,
+    0,
+    0
+  ];
 }
 
 function png(...chunks: number[][]): ArrayBuffer {
@@ -76,7 +87,7 @@ describe('stripJpegMetadata keeps APP0 and APP14 only when they are the decoder 
     const output = stripJpegMetadata(jpeg(jfif, dqt, vendorApp14, adobe, sof, sos, scan));
     expect(jpegMarkers(output)).toEqual([0xe0, 0xdb, 0xee, 0xc0, 0xda]);
     const bytes = new Uint8Array(output);
-    const app14 = bytes.indexOf(0xee, 2) ;
+    const app14 = bytes.indexOf(0xee, 2);
     expect(String.fromCharCode(...bytes.subarray(app14 + 3, app14 + 8))).toBe('Adobe');
   });
 });
@@ -94,7 +105,14 @@ describe('stripPngMetadata keeps only what a decoder needs', () => {
      * Photoshop PNG kept its whole manifest through the «metadata only» export while exifr,
      * which does not read caBX, reported 0 fields left.
      */
-    const input = png(ihdr, chunk('caBX', ascii('jumb...manifest')), chunk('prVW', [9, 9]), chunk('tEXt', ascii('parameters\0a prompt')), idat, iend);
+    const input = png(
+      ihdr,
+      chunk('caBX', ascii('jumb...manifest')),
+      chunk('prVW', [9, 9]),
+      chunk('tEXt', ascii('parameters\0a prompt')),
+      idat,
+      iend
+    );
     expect(pngChunkTypes(stripPngMetadata(input))).toEqual(['IHDR', 'IDAT', 'IEND']);
   });
 
@@ -111,7 +129,17 @@ describe('stripPngMetadata keeps only what a decoder needs', () => {
       idat,
       iend
     );
-    expect(pngChunkTypes(stripPngMetadata(input))).toEqual(['IHDR', 'gAMA', 'cHRM', 'sRGB', 'pHYs', 'tRNS', 'acTL', 'IDAT', 'IEND']);
+    expect(pngChunkTypes(stripPngMetadata(input))).toEqual([
+      'IHDR',
+      'gAMA',
+      'cHRM',
+      'sRGB',
+      'pHYs',
+      'tRNS',
+      'acTL',
+      'IDAT',
+      'IEND'
+    ]);
   });
 });
 
@@ -129,7 +157,9 @@ describe('stripContainerMetadata reads the format from the bytes', () => {
   });
 
   it('a file that is neither is returned untouched', async () => {
-    const webp = new Blob([new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])], { type: 'image/jpeg' });
+    const webp = new Blob([new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])], {
+      type: 'image/jpeg'
+    });
     expect(await stripContainerMetadata(webp)).toBe(webp);
     expect(sniffContainer(new Uint8Array([0x52, 0x49, 0x46, 0x46]))).toBeNull();
     expect(sniffContainer(new Uint8Array([0xff, 0xd8, 0xff]))).toBe('image/jpeg');

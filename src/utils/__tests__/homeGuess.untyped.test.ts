@@ -10,14 +10,35 @@ describe('guessHome and the untyped building', () => {
      * signal's copy reads «точка попадает в жилой дом». A corner shop drawn as a bare polygon in
      * a residential block, on a weekend evening, scored 9 → «likely» for being a home it is not.
      */
-    const guess = guessHome({ ...base, landuse: 'residential', placeCategory: 'building', placeType: 'yes', hour: 20, dayKind: 'weekend' });
+    const guess = guessHome({
+      ...base,
+      landuse: 'residential',
+      placeCategory: 'building',
+      placeType: 'yes',
+      hour: 20,
+      dayKind: 'weekend'
+    });
     expect(guess.for.map((s) => s.id)).not.toContain('residentialBuilding');
-    const typed = guessHome({ ...base, landuse: 'residential', placeCategory: 'building', placeType: 'house', hour: 20, dayKind: 'weekend' });
+    const typed = guessHome({
+      ...base,
+      landuse: 'residential',
+      placeCategory: 'building',
+      placeType: 'house',
+      hour: 20,
+      dayKind: 'weekend'
+    });
     expect(guess.score).toBeLessThan(typed.score);
   });
 
   it('still counts a typed residential building', () => {
-    const guess = guessHome({ ...base, landuse: 'residential', placeCategory: 'building', placeType: 'house', hour: 20, dayKind: 'weekend' });
+    const guess = guessHome({
+      ...base,
+      landuse: 'residential',
+      placeCategory: 'building',
+      placeType: 'house',
+      hour: 20,
+      dayKind: 'weekend'
+    });
     expect(guess.for.map((s) => s.id)).toContain('residentialBuilding');
   });
 });

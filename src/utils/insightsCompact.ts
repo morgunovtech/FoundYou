@@ -4,13 +4,12 @@ import type { ReverseGeocodeResult, PoiResult } from '../types/api';
 const RU_PLACE_MAP: Record<string, string> = {
   "o'zbekiston": 'Узбекистан',
   uzbekistan: 'Узбекистан',
-  "toshkent shahri": 'Ташкент',
+  'toshkent shahri': 'Ташкент',
   toshkent: 'Ташкент',
   tashkent: 'Ташкент',
   avtiasozlar: 'Авиасозлар',
   aviasozlar: 'Авиасозлар'
 };
-
 
 export function formatCoords(lat: number, lon: number): string {
   return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
@@ -177,8 +176,5 @@ function toLocalizedPlace(value: string, locale: string): string {
 }
 
 function toReadableCategory(value: string): string {
-  return value
-    .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return value.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
 }

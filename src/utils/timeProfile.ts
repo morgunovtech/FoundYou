@@ -145,7 +145,11 @@ export function buildTimeProfile(input: TimeProfileInput): TimeProfile | null {
     instant &&
     instant.cameraOffsetMinutes != null &&
     (instant.source === 'exif-offset' || instant.source === 'gps-time')
-      ? { offsetMinutes: instant.cameraOffsetMinutes, source: instant.source, ...(instant.cameraOffsetAssumed ? { assumed: true } : {}) }
+      ? {
+          offsetMinutes: instant.cameraOffsetMinutes,
+          source: instant.source,
+          ...(instant.cameraOffsetAssumed ? { assumed: true } : {})
+        }
       : null;
 
   let placeZone: TimeProfile['place'] = null;

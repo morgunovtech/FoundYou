@@ -19,9 +19,7 @@ export interface OverpassSets {
   context: OverpassElement[];
 }
 
-export type OverpassResult =
-  | { ok: true; sets: OverpassSets; cache: 'HIT' | 'MISS' }
-  | { ok: false; error: Response };
+export type OverpassResult = { ok: true; sets: OverpassSets; cache: 'HIT' | 'MISS' } | { ok: false; error: Response };
 
 /**
  * One query for all three endpoints, as three named sets; each `out count;` emits a single
@@ -193,7 +191,9 @@ function isContextCandidate(element: OverpassElement): boolean {
     tags.railway ||
     tags.aeroway ||
     tags.public_transport ||
-    /^(school|kindergarten|college|university|hospital|clinic|doctors|police|prison|place_of_worship)$/.test(tags.amenity ?? '')
+    /^(school|kindergarten|college|university|hospital|clinic|doctors|police|prison|place_of_worship)$/.test(
+      tags.amenity ?? ''
+    )
   );
 }
 

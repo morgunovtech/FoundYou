@@ -35,19 +35,45 @@ describe('buildFileHistory', () => {
     const events = buildFileHistory(
       input({
         metadata: metadata({ shotDateLocal: '2026-06-14T18:30:12' }, { ModifyDate: modified }),
-        editing: { edited: true, software: ['Snapseed'], editingLevel: 'basic', hints: [], aiScope: 'none', aiTool: null, aiEvidence: null, aiDetails: null }
+        editing: {
+          edited: true,
+          software: ['Snapseed'],
+          editingLevel: 'basic',
+          hints: [],
+          aiScope: 'none',
+          aiTool: null,
+          aiEvidence: null,
+          aiDetails: null
+        }
       })
     );
-    expect(events.find((e) => e.kind === 'modified')).toEqual({ kind: 'modified', at: '2026-06-20T12:00:00', agent: 'Snapseed' });
+    expect(events.find((e) => e.kind === 'modified')).toEqual({
+      kind: 'modified',
+      at: '2026-06-20T12:00:00',
+      agent: 'Snapseed'
+    });
   });
 
   it('ignores a ModifyDate equal to the shot, but still lists an editor', () => {
     const same = new Date(2026, 5, 14, 18, 30, 12);
-    expect(kinds(buildFileHistory(input({ metadata: metadata({ shotDateLocal: '2026-06-14T18:30:12' }, { ModifyDate: same }) })))).toEqual(['shot']);
+    expect(
+      kinds(
+        buildFileHistory(input({ metadata: metadata({ shotDateLocal: '2026-06-14T18:30:12' }, { ModifyDate: same }) }))
+      )
+    ).toEqual(['shot']);
     const edited = buildFileHistory(
       input({
         metadata: metadata({ shotDateLocal: '2026-06-14T18:30:12' }, { ModifyDate: same }),
-        editing: { edited: true, software: ['Adobe Lightroom'], editingLevel: 'professional', hints: [], aiScope: 'none', aiTool: null, aiEvidence: null, aiDetails: null }
+        editing: {
+          edited: true,
+          software: ['Adobe Lightroom'],
+          editingLevel: 'professional',
+          hints: [],
+          aiScope: 'none',
+          aiTool: null,
+          aiEvidence: null,
+          aiDetails: null
+        }
       })
     );
     expect(edited.find((e) => e.kind === 'modified')).toEqual({ kind: 'modified', at: null, agent: 'Adobe Lightroom' });
@@ -70,11 +96,15 @@ describe('buildFileHistory', () => {
       agent: 'Apple Photos Clean Up',
       scope: 'edited'
     });
-    expect(buildFileHistory(input({ editing: editing('generated') })).find((e) => e.kind === 'ai')?.scope).toBe('generated');
+    expect(buildFileHistory(input({ editing: editing('generated') })).find((e) => e.kind === 'ai')?.scope).toBe(
+      'generated'
+    );
   });
 
   it('sees a downscale when the EXIF pixel size is bigger than the picture', () => {
-    const events = buildFileHistory(input({ metadata: metadata({}, { ExifImageWidth: 4000, ExifImageHeight: 3000 }), width: 1600, height: 1200 }));
+    const events = buildFileHistory(
+      input({ metadata: metadata({}, { ExifImageWidth: 4000, ExifImageHeight: 3000 }), width: 1600, height: 1200 })
+    );
     expect(events.find((e) => e.kind === 'resized')).toEqual({
       kind: 'resized',
       at: null,
@@ -83,13 +113,19 @@ describe('buildFileHistory', () => {
       to: { width: 1600, height: 1200 }
     });
     // A rotated original (sides swapped) is not a resize.
-    expect(kinds(buildFileHistory(input({ metadata: metadata({}, { ExifImageWidth: 3000, ExifImageHeight: 4000 }) })))).not.toContain('resized');
+    expect(
+      kinds(buildFileHistory(input({ metadata: metadata({}, { ExifImageWidth: 3000, ExifImageHeight: 4000 }) })))
+    ).not.toContain('resized');
   });
 
   it('names the messenger or reports stripped metadata', () => {
-    const viaTelegram = buildFileHistory(input({ stripped: { stripped: true, strippedBy: 'Telegram', confidence: 0.9, evidence: ['sign'] } }));
+    const viaTelegram = buildFileHistory(
+      input({ stripped: { stripped: true, strippedBy: 'Telegram', confidence: 0.9, evidence: ['sign'] } })
+    );
     expect(viaTelegram.find((e) => e.kind === 'messenger')).toMatchObject({ agent: 'Telegram', evidence: 'sign' });
-    const unknown = buildFileHistory(input({ stripped: { stripped: true, strippedBy: null, confidence: 0.6, evidence: [] } }));
+    const unknown = buildFileHistory(
+      input({ stripped: { stripped: true, strippedBy: null, confidence: 0.6, evidence: [] } })
+    );
     expect(unknown.find((e) => e.kind === 'stripped')).toMatchObject({ evidence: null });
   });
 
@@ -122,13 +158,23 @@ describe('buildFileHistory', () => {
   it('compares the embedded thumbnail with the frame by aspect ratio and perceptual hash', () => {
     const thumb = { url: 'blob:x', width: 160, height: 120, bytes: 5000, phash: '0000000000000000' };
     const same = buildFileHistory(input({ metadata: metadata({ thumbnail: thumb }), phash: '0000000000000003' }));
-    expect(same.find((e) => e.kind === 'thumbnail')).toEqual({ kind: 'thumbnail', at: null, agent: null, same: true, distance: 2 });
-    const cropped = buildFileHistory(input({ metadata: metadata({ thumbnail: { ...thumb, width: 160, height: 160 } }), phash: 'ffffffffffffffff' }));
+    expect(same.find((e) => e.kind === 'thumbnail')).toEqual({
+      kind: 'thumbnail',
+      at: null,
+      agent: null,
+      same: true,
+      distance: 2
+    });
+    const cropped = buildFileHistory(
+      input({ metadata: metadata({ thumbnail: { ...thumb, width: 160, height: 160 } }), phash: 'ffffffffffffffff' })
+    );
     expect(cropped.find((e) => e.kind === 'thumbnail')).toMatchObject({ same: false, distance: 64 });
     // No hashes: matching proportions are "not compared", a different aspect ratio is still a crop.
     const ratioOnly = buildFileHistory(input({ metadata: metadata({ thumbnail: { ...thumb, phash: null } }) }));
     expect(ratioOnly.find((e) => e.kind === 'thumbnail')).toMatchObject({ same: null, distance: null });
-    const ratioCrop = buildFileHistory(input({ metadata: metadata({ thumbnail: { ...thumb, width: 160, height: 160, phash: null } }) }));
+    const ratioCrop = buildFileHistory(
+      input({ metadata: metadata({ thumbnail: { ...thumb, width: 160, height: 160, phash: null } }) })
+    );
     expect(ratioCrop.find((e) => e.kind === 'thumbnail')).toMatchObject({ same: false, distance: null });
   });
 });
