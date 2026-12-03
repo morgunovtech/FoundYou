@@ -141,7 +141,8 @@ The build needs internet access: `prepare:assets` downloads the MediaPipe models
 - [docs/adr/0001-heic-decoding-and-metadata-extraction.md](docs/adr/0001-heic-decoding-and-metadata-extraction.md): why HEIC is decoded and parsed in the browser (in Russian).
 - [docs/audit-2026-09-15.md](docs/audit-2026-09-15.md): security, performance, dependency, code quality and resilience audit with a work plan (in Russian).
 - [CHANGELOG.md](CHANGELOG.md): change history (in Russian).
-- [CLAUDE.md](CLAUDE.md): conventions for working in the code.
+- [CLAUDE.md](CLAUDE.md): the rules for working in the code.
+- Reference by area, with the measurement behind each threshold: [pages](docs/pages.md), [design system](docs/design.md), [Functions](docs/server.md), [analysis](docs/analysis.md), [the app's sections](docs/ui.md), [privacy invariants](docs/privacy.md), [tests and reports](docs/testing.md).
 
 ---
 Built by [Semyon Morgunov](https://s.morgunov.tech) with Claude Code as pair programmer.
