@@ -56,7 +56,10 @@ export function isLandmarkList(data: unknown): boolean {
     Array.isArray(data) &&
     data.every(
       (item) =>
-        isRecord(item) && typeof item.title === 'string' && isFiniteNumber(item.distance) && typeof item.lang === 'string'
+        isRecord(item) &&
+        typeof item.title === 'string' &&
+        isFiniteNumber(item.distance) &&
+        typeof item.lang === 'string'
     )
   );
 }

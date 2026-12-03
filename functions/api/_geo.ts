@@ -47,7 +47,7 @@ export function bearing(lat1: number, lon1: number, lat2: number, lon2: number):
   const dLon = toRad(lon2 - lon1);
   const y = Math.sin(dLon) * Math.cos(phi2);
   const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
-  return (((Math.atan2(y, x) * 180) / Math.PI) + 360) % 360;
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
 /* ── input validation ─────────────────────────────────────── */
@@ -106,7 +106,12 @@ function isPubliclyCacheable(header: string | null): boolean {
  * always `no-store` — see `forBrowser` — so a `ttlSeconds` on a response that is not produced
  * inside `withCache` has no effect.
  */
-export function json(payload: Record<string, unknown>, status = 200, extra?: HeadersInit, ttlSeconds?: number): Response {
+export function json(
+  payload: Record<string, unknown>,
+  status = 200,
+  extra?: HeadersInit,
+  ttlSeconds?: number
+): Response {
   const headers = new Headers();
   headers.set('Content-Type', 'application/json; charset=utf-8');
   headers.set('X-Content-Type-Options', 'nosniff');
@@ -187,7 +192,10 @@ function readBody(response: Response, signal: AbortSignal): Promise<string> {
       return;
     }
     signal.addEventListener('abort', onAbort, { once: true });
-    response.text().then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+    response
+      .text()
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', onAbort));
   });
 }
 
@@ -201,7 +209,11 @@ function readBody(response: Response, signal: AbortSignal): Promise<string> {
  * deadline at all: an upstream that sent its headers and then stalled held the request open
  * for as long as it liked.
  */
-export async function fetchUpstream(url: string, init: RequestInit = {}, timeoutMs = UPSTREAM_TIMEOUT_MS): Promise<UpstreamResult> {
+export async function fetchUpstream(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = UPSTREAM_TIMEOUT_MS
+): Promise<UpstreamResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -252,7 +264,12 @@ export function cacheKey(name: string, ...parts: Array<string | number>): string
  * on the HIT and the MISS path alike, so the browser never keeps `/api/…?lat=…&lon=…` on disk
  * (see `forBrowser`).
  */
-export async function withCache(context: CacheContext, key: string, ttlSeconds: number, produce: () => Promise<Response>): Promise<Response> {
+export async function withCache(
+  context: CacheContext,
+  key: string,
+  ttlSeconds: number,
+  produce: () => Promise<Response>
+): Promise<Response> {
   const cache = edgeCache();
   const cacheRequest = new Request(key, { method: 'GET' });
 

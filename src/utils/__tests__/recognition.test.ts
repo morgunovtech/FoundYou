@@ -10,12 +10,17 @@ describe('classifyQrPayload', () => {
     expect(wifi).toMatchObject({ kind: 'wifi', sensitive: true });
     expect(wifi.summary).toContain('Home_5G');
     expect(wifi.summary).not.toContain('hunter2secret');
-    expect(classifyQrPayload('BEGIN:VCARD\nVERSION:3.0\nFN:Semyon Morgunov\nTEL:+998901234567\nEND:VCARD')).toMatchObject({
+    expect(
+      classifyQrPayload('BEGIN:VCARD\nVERSION:3.0\nFN:Semyon Morgunov\nTEL:+998901234567\nEND:VCARD')
+    ).toMatchObject({
       kind: 'contact',
       sensitive: true,
       summary: 'Sem••••••'
     });
-    expect(classifyQrPayload('M1MORGUNOV/SEMYON      E1A2B3C TASISTHY 0601 123Y010A0001 100')).toMatchObject({ kind: 'boarding', sensitive: true });
+    expect(classifyQrPayload('M1MORGUNOV/SEMYON      E1A2B3C TASISTHY 0601 123Y010A0001 100')).toMatchObject({
+      kind: 'boarding',
+      sensitive: true
+    });
     expect(classifyQrPayload('00020101021126580014BR.GOV.BCB.PIX')).toMatchObject({ kind: 'payment', sensitive: true });
     expect(classifyQrPayload('tel:+998901234567')).toMatchObject({ kind: 'phone', summary: '+998••••••' });
     expect(classifyQrPayload('mailto:s@morgunov.tech')).toMatchObject({ kind: 'email' });
@@ -24,11 +29,19 @@ describe('classifyQrPayload', () => {
   it('survives empty and malformed payloads', () => {
     expect(classifyQrPayload('')).toMatchObject({ kind: 'text', sensitive: false });
     expect(classifyQrPayload('http://')).toMatchObject({ kind: 'url', sensitive: false });
-    expect(classifyQrPayload('WIFI:T:nopass;S:Cafe;;')).toMatchObject({ kind: 'wifi', summary: 'Cafe', sensitive: true });
+    expect(classifyQrPayload('WIFI:T:nopass;S:Cafe;;')).toMatchObject({
+      kind: 'wifi',
+      summary: 'Cafe',
+      sensitive: true
+    });
     expect(classifyQrPayload('WIFI:;;')).toMatchObject({ kind: 'wifi', summary: '?' });
   });
   it('treats a plain site as a link and a chat invite as an asset', () => {
-    expect(classifyQrPayload('https://foundyou.morgunov.tech/?ref=qr')).toEqual({ kind: 'url', summary: 'foundyou.morgunov.tech', sensitive: false });
+    expect(classifyQrPayload('https://foundyou.morgunov.tech/?ref=qr')).toEqual({
+      kind: 'url',
+      summary: 'foundyou.morgunov.tech',
+      sensitive: false
+    });
     expect(classifyQrPayload('https://t.me/+AbCdEf123')).toMatchObject({ kind: 'url', sensitive: true });
     expect(classifyQrPayload('just some words')).toMatchObject({ kind: 'text', sensitive: false });
   });
@@ -47,13 +60,19 @@ describe('findPii', () => {
     expect(ibanValid('GB82 WEST 1234 5698 7654 33')).toBe(false);
   });
   it('finds a card, masks it and points at its region', () => {
-    const findings = findPii(ocr('VISA 4111 1111 1111 1111 VALID THRU 09/27', ['VISA', '4111 1111 1111 1111', 'VALID THRU 09/27']));
+    const findings = findPii(
+      ocr('VISA 4111 1111 1111 1111 VALID THRU 09/27', ['VISA', '4111 1111 1111 1111', 'VALID THRU 09/27'])
+    );
     expect(findings).toContainEqual({ kind: 'card', sample: '•••• 1111', regions: [1] });
     // A random 16-digit string that fails Luhn is not a card.
     expect(findPii(ocr('order 1234 5678 9012 3456'))).toEqual([]);
   });
   it('finds phones, e-mails, handles, an MRZ and document words', () => {
-    const findings = findPii(ocr('Call +998 90 123 45 67 or write s@morgunov.tech, @found_you\nP<UZBMORGUNOV<<SEMYON<<<<<<<<<<<<<<<<<<<<<<<\nPASSPORT'));
+    const findings = findPii(
+      ocr(
+        'Call +998 90 123 45 67 or write s@morgunov.tech, @found_you\nP<UZBMORGUNOV<<SEMYON<<<<<<<<<<<<<<<<<<<<<<<\nPASSPORT'
+      )
+    );
     // A card brand is not a travel document.
     expect(findPii(ocr('VISA 4111 1111 1111 1111')).map((f) => f.kind)).toEqual(['card']);
     const kinds = findings.map((f) => f.kind);
@@ -86,7 +105,7 @@ describe('findPii', () => {
 describe('matchSceneText', () => {
   it('tokenises names without street-type words', () => {
     expect(tokensOf('улица Амира Темура, 12')).toEqual(['амира', 'темура']);
-    expect(tokensOf("Mustaqillik ko‘chasi")).toEqual(['mustaqillik']);
+    expect(tokensOf('Mustaqillik ko‘chasi')).toEqual(['mustaqillik']);
   });
   it('confirms the street, the place and a nearby POI from the picture text', () => {
     const matches = matchSceneText({
@@ -104,12 +123,22 @@ describe('matchSceneText', () => {
     ]);
   });
   it('does not read a time or a price as the house number', () => {
-    expect(matchSceneText({ text: 'Amir Temur 12:30', road: 'Amir Temur shoh ko‘chasi', houseNumber: '12' }).map((m) => m.kind)).toEqual(['road']);
-    expect(matchSceneText({ text: 'Amir Temur, 12-А', road: 'Amir Temur shoh ko‘chasi', houseNumber: '12А' }).map((m) => m.kind)).toEqual(['road', 'house']);
+    expect(
+      matchSceneText({ text: 'Amir Temur 12:30', road: 'Amir Temur shoh ko‘chasi', houseNumber: '12' }).map(
+        (m) => m.kind
+      )
+    ).toEqual(['road']);
+    expect(
+      matchSceneText({ text: 'Amir Temur, 12-А', road: 'Amir Temur shoh ko‘chasi', houseNumber: '12А' }).map(
+        (m) => m.kind
+      )
+    ).toEqual(['road', 'house']);
   });
   it('needs a matching street before a house number counts, and ignores stop words', () => {
     expect(matchSceneText({ text: 'дом 12', road: 'улица Пушкина', houseNumber: '12' })).toEqual([]);
-    expect(matchSceneText({ text: 'улица магазин кафе', road: 'улица Пушкина', poiNames: ['Кафе Пушкинъ'] })).toEqual([]);
+    expect(matchSceneText({ text: 'улица магазин кафе', road: 'улица Пушкина', poiNames: ['Кафе Пушкинъ'] })).toEqual(
+      []
+    );
     expect(matchSceneText({ text: '', road: 'улица Пушкина' })).toEqual([]);
   });
 });

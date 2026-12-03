@@ -9,7 +9,16 @@ const metadata = (groups: Partial<StructuredMetadata['groups']>): StructuredMeta
 
 describe('countMetadataFields', () => {
   it('counts the groups the post-export check re-parses', () => {
-    expect(countMetadataFields(metadata({ exif: { Make: 'Apple', Model: 'iPhone' }, xmp: { CreateDate: 'x' }, iptc: {}, icc: { ProfileVersion: 4 } }))).toBe(4);
+    expect(
+      countMetadataFields(
+        metadata({
+          exif: { Make: 'Apple', Model: 'iPhone' },
+          xmp: { CreateDate: 'x' },
+          iptc: {},
+          icc: { ProfileVersion: 4 }
+        })
+      )
+    ).toBe(4);
     expect(countMetadataFields(null)).toBe(0);
   });
 

@@ -80,7 +80,10 @@ export const onRequest = defineHandler(async ({ url, context }) => {
  * `local` (EXIF wall-clock, no zone) wins over `timestamp` (UTC instant).
  * Returns the error code to answer with 400 when the input is unusable.
  */
-function resolveTarget(local: string | null, timestamp: string | null): Target | 'invalid-timestamp' | 'invalid-parameters' {
+function resolveTarget(
+  local: string | null,
+  timestamp: string | null
+): Target | 'invalid-timestamp' | 'invalid-parameters' {
   if (local) {
     const match = LOCAL_RE.exec(local.trim());
     if (!match) return 'invalid-timestamp';

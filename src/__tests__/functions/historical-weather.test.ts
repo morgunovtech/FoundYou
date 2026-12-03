@@ -21,7 +21,14 @@ function openMeteo(date: string, timezone: string) {
     timezone,
     timezone_abbreviation: timezone === 'Asia/Tashkent' ? '+05' : 'GMT',
     elevation: 455,
-    hourly_units: { time: 'iso8601', temperature_2m: '°C', precipitation: 'mm', cloudcover: '%', wind_speed_10m: 'km/h', pressure_msl: 'hPa' },
+    hourly_units: {
+      time: 'iso8601',
+      temperature_2m: '°C',
+      precipitation: 'mm',
+      cloudcover: '%',
+      wind_speed_10m: 'km/h',
+      pressure_msl: 'hPa'
+    },
     hourly: {
       time,
       temperature_2m: time.map((_, h) => 20 + h),
@@ -56,7 +63,9 @@ afterEach(() => {
 describe('historical-weather: guards', () => {
   it('405 for POST', async () => {
     const fetch = archiveFetch();
-    const response = await call(onRequest, urlOf(PATH, { ...TASHKENT, local: '2024-06-14T18:30:12' }), { method: 'POST' });
+    const response = await call(onRequest, urlOf(PATH, { ...TASHKENT, local: '2024-06-14T18:30:12' }), {
+      method: 'POST'
+    });
     expect(response.status).toBe(405);
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -123,7 +132,14 @@ describe('historical-weather: target resolution', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(response.headers.get('X-Cache')).toBe('MISS');
     expect(body.ok).toBe(true);
-    expect(body.data).toMatchObject({ temperature: 38, cloudCover: 18, windSpeed: 19, pressure: 1018, weatherCode: 2, timezone: 'Asia/Tashkent' });
+    expect(body.data).toMatchObject({
+      temperature: 38,
+      cloudCover: 18,
+      windSpeed: 19,
+      pressure: 1018,
+      weatherCode: 2,
+      timezone: 'Asia/Tashkent'
+    });
     expect(body.data!.precipitation).toBeCloseTo(1.8, 6);
 
     const url = new URL(fetchCall(fetch).url);
@@ -133,12 +149,17 @@ describe('historical-weather: target resolution', () => {
     expect(url.searchParams.get('start_date')).toBe('2024-06-14');
     expect(url.searchParams.get('end_date')).toBe('2024-06-14');
     expect(url.searchParams.get('timezone')).toBe('auto');
-    expect(url.searchParams.get('hourly')).toBe('temperature_2m,precipitation,cloudcover,wind_speed_10m,pressure_msl,weather_code');
+    expect(url.searchParams.get('hourly')).toBe(
+      'temperature_2m,precipitation,cloudcover,wind_speed_10m,pressure_msl,weather_code'
+    );
   });
 
   it('local= without seconds is accepted', async () => {
     archiveFetch();
-    const { response, body } = await callJson<ApiResponse<HistoricalWeatherResult>>(onRequest, urlOf(PATH, { ...TASHKENT, local: '2024-06-14T07:05' }));
+    const { response, body } = await callJson<ApiResponse<HistoricalWeatherResult>>(
+      onRequest,
+      urlOf(PATH, { ...TASHKENT, local: '2024-06-14T07:05' })
+    );
     expect(response.status).toBe(200);
     expect(body.data!.temperature).toBe(27);
   });
@@ -187,7 +208,10 @@ describe('historical-weather: target resolution', () => {
 describe('historical-weather: payload handling', () => {
   it('404 no-hourly-data when the requested hour is absent', async () => {
     mockFetch(async () => jsonResponse({ ...openMeteo('2024-06-13', 'GMT'), timezone: 'GMT' }));
-    const { response, body } = await callJson(onRequest, urlOf(PATH, { ...TASHKENT, timestamp: '2024-06-14T10:00:00Z' }));
+    const { response, body } = await callJson(
+      onRequest,
+      urlOf(PATH, { ...TASHKENT, timestamp: '2024-06-14T10:00:00Z' })
+    );
     expect(response.status).toBe(404);
     expect(body).toEqual({ ok: false, error: 'no-hourly-data' });
     expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -195,7 +219,10 @@ describe('historical-weather: payload handling', () => {
 
   it('404 no-hourly-data when hourly is missing entirely', async () => {
     mockFetch(async () => jsonResponse({ latitude: 1, longitude: 2 }));
-    const { response, body } = await callJson(onRequest, urlOf(PATH, { ...TASHKENT, timestamp: '2024-06-14T10:00:00Z' }));
+    const { response, body } = await callJson(
+      onRequest,
+      urlOf(PATH, { ...TASHKENT, timestamp: '2024-06-14T10:00:00Z' })
+    );
     expect(response.status).toBe(404);
     expect(body).toEqual({ ok: false, error: 'no-hourly-data' });
   });
@@ -210,8 +237,19 @@ describe('historical-weather: payload handling', () => {
       delete (payload.hourly as Partial<typeof payload.hourly>).pressure_msl;
       return jsonResponse({ ...payload, timezone: 42 });
     });
-    const { body } = await callJson<ApiResponse<HistoricalWeatherResult>>(onRequest, urlOf(PATH, { ...TASHKENT, timestamp: '2024-06-14T10:00:00Z' }));
-    expect(body.data).toEqual({ temperature: null, precipitation: null, cloudCover: 55, windSpeed: 11, pressure: null, weatherCode: 2, timezone: undefined });
+    const { body } = await callJson<ApiResponse<HistoricalWeatherResult>>(
+      onRequest,
+      urlOf(PATH, { ...TASHKENT, timestamp: '2024-06-14T10:00:00Z' })
+    );
+    expect(body.data).toEqual({
+      temperature: null,
+      precipitation: null,
+      cloudCover: 55,
+      windSpeed: 11,
+      pressure: null,
+      weatherCode: 2,
+      timezone: undefined
+    });
   });
 });
 

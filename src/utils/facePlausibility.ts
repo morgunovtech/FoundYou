@@ -271,7 +271,8 @@ export function selectPlausibleFaces(
    */
   const animalOnly = candidates.map(
     (candidate) =>
-      animals.some((animal) => centreInside(candidate.box, animal)) && !persons.some((person) => centreInside(candidate.box, person))
+      animals.some((animal) => centreInside(candidate.box, animal)) &&
+      !persons.some((person) => centreInside(candidate.box, person))
   );
   const accepted = candidates.map((candidate, i) => !animalOnly[i] && isPlausibleFace(candidate, persons));
 

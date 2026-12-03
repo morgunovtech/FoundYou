@@ -33,7 +33,10 @@ export function useFrameStats(fileInfo: BasicFileInfo | null): FrameStats | null
         const scale = Math.min(1, WORKING_SIZE / Math.max(1, pictureWidth, pictureHeight));
         const resize =
           pictureWidth > 0 && scale < 1
-            ? { resizeWidth: Math.max(1, Math.round(pictureWidth * scale)), resizeHeight: Math.max(1, Math.round(pictureHeight * scale)) }
+            ? {
+                resizeWidth: Math.max(1, Math.round(pictureWidth * scale)),
+                resizeHeight: Math.max(1, Math.round(pictureHeight * scale))
+              }
             : {};
         const bitmap = await createImageBitmap(file, resize);
         try {

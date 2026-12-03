@@ -42,9 +42,15 @@ describe('buildCleanupSummary', () => {
   });
 
   it('mentions the pixelate fallback only when a blur is active and the filter is unsupported', () => {
-    expect(buildCleanupSummary({ ...base, blurActive: true, blurMode: 'filter' })).not.toContain('privacyDiffBlurPixelate');
-    expect(buildCleanupSummary({ ...base, blurActive: false, blurMode: 'pixelate' })).not.toContain('privacyDiffBlurPixelate');
-    expect(buildCleanupSummary({ ...base, blurActive: true, blurMode: 'pixelate' })).toContain('privacyDiffBlurPixelate');
+    expect(buildCleanupSummary({ ...base, blurActive: true, blurMode: 'filter' })).not.toContain(
+      'privacyDiffBlurPixelate'
+    );
+    expect(buildCleanupSummary({ ...base, blurActive: false, blurMode: 'pixelate' })).not.toContain(
+      'privacyDiffBlurPixelate'
+    );
+    expect(buildCleanupSummary({ ...base, blurActive: true, blurMode: 'pixelate' })).toContain(
+      'privacyDiffBlurPixelate'
+    );
   });
 
   it('adds the platform cap note with the megapixel figure', () => {
@@ -56,7 +62,13 @@ describe('buildCleanupSummary', () => {
   it('keeps the anti-search, watermark and quality lines', () => {
     const items = buildCleanupSummary({ ...base, antiSearchEnabled: true, antiSearchLevel: 3, watermarkEnabled: true });
     expect(items).toContain('privacyDiffAntiSearchOn[level=3,bits=10]');
-    const measured = buildCleanupSummary({ ...base, antiSearchEnabled: true, antiSearchLevel: 2, antiSearchTargetBits: 14, antiSearchDistance: 16 });
+    const measured = buildCleanupSummary({
+      ...base,
+      antiSearchEnabled: true,
+      antiSearchLevel: 2,
+      antiSearchTargetBits: 14,
+      antiSearchDistance: 16
+    });
     expect(measured).toContain('privacyDiffAntiSearchOn[level=2,bits=14]');
     expect(measured).toContain('privacyDiffAntiSearchMeasured[distance=16]');
     expect(items).toContain('privacyDiffWatermarkOn');
@@ -87,6 +99,8 @@ describe('buildCleanupSummary: the lines added on 2026-09-24', () => {
 
   it('the leak index line needs both numbers', () => {
     expect(buildCleanupSummary({ ...base, leakBefore: 73 })).not.toContain('privacyDiffLeakIndex[before=73,after=20]');
-    expect(buildCleanupSummary({ ...base, leakBefore: 73, leakAfter: 20 })).toContain('privacyDiffLeakIndex[before=73,after=20]');
+    expect(buildCleanupSummary({ ...base, leakBefore: 73, leakAfter: 20 })).toContain(
+      'privacyDiffLeakIndex[before=73,after=20]'
+    );
   });
 });

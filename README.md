@@ -34,17 +34,17 @@ A photo check before you post: what a picture gives away — the place, the time
 
 The image, the file name and the rest of the metadata are not sent.
 
-| Endpoint | Receives | Upstream |
-|---|---|---|
-| `/api/reverse-geocode` | `lat`, `lon` | Nominatim |
-| `/api/historical-weather` | `lat`, `lon`, `timestamp`, `local` | Open-Meteo Archive |
-| `/api/elevation` | `lat`, `lon` | Open-Meteo Elevation (Copernicus GLO-90) |
-| `/api/nearby-poi` | `lat`, `lon` | Overpass (OSM) |
-| `/api/surveillance-candidates` | `lat`, `lon` | Overpass (OSM) |
-| `/api/place-context` | `lat`, `lon` | Overpass (OSM) |
-| `/api/landmarks` | `lat`, `lon`, `country` (optional) | Wikipedia geosearch |
-| `/api/holidays` | `country`, `date` | Nager.Date; a built-in table for countries it does not cover (currently only UZ) |
-| `/api/tiles/{z}/{x}/{y}.png` | tile coordinates | tile.openstreetmap.org |
+| Endpoint                       | Receives                           | Upstream                                                                         |
+| ------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------- |
+| `/api/reverse-geocode`         | `lat`, `lon`                       | Nominatim                                                                        |
+| `/api/historical-weather`      | `lat`, `lon`, `timestamp`, `local` | Open-Meteo Archive                                                               |
+| `/api/elevation`               | `lat`, `lon`                       | Open-Meteo Elevation (Copernicus GLO-90)                                         |
+| `/api/nearby-poi`              | `lat`, `lon`                       | Overpass (OSM)                                                                   |
+| `/api/surveillance-candidates` | `lat`, `lon`                       | Overpass (OSM)                                                                   |
+| `/api/place-context`           | `lat`, `lon`                       | Overpass (OSM)                                                                   |
+| `/api/landmarks`               | `lat`, `lon`, `country` (optional) | Wikipedia geosearch                                                              |
+| `/api/holidays`                | `country`, `date`                  | Nager.Date; a built-in table for countries it does not cover (currently only UZ) |
+| `/api/tiles/{z}/{x}/{y}.png`   | tile coordinates                   | tile.openstreetmap.org                                                           |
 
 **The Functions are proxies for this site only.** Each handler accepts only GET/HEAD, checks `Sec-Fetch-Site` (falling back to `Origin`/`Referer`) and answers 403 to anyone else, validates parameters, calls the upstream with a shared User-Agent and an 8 s timeout, hides upstream error text, caches successful answers at the edge by rounded coordinates and sends `X-Robots-Tag: noindex`. The upstreams never see the user's IP. Answers reach the browser with `Cache-Control: no-store`, so an address found from coordinates does not settle in the browser's disk cache.
 
@@ -145,4 +145,5 @@ The build needs internet access: `prepare:assets` downloads the MediaPipe models
 - Reference by area, with the measurement behind each threshold: [pages](docs/pages.md), [design system](docs/design.md), [Functions](docs/server.md), [analysis](docs/analysis.md), [the app's sections](docs/ui.md), [privacy invariants](docs/privacy.md), [tests and reports](docs/testing.md).
 
 ---
+
 Built by [Semyon Morgunov](https://s.morgunov.tech) with Claude Code as pair programmer.

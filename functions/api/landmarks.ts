@@ -1,4 +1,16 @@
-import { DAY, HOUR, UPSTREAM_TIMEOUT_MS, cacheKey, coordKey, defineHandler, fetchUpstream, json, parseCoord, round4, withCache } from './_geo';
+import {
+  DAY,
+  HOUR,
+  UPSTREAM_TIMEOUT_MS,
+  cacheKey,
+  coordKey,
+  defineHandler,
+  fetchUpstream,
+  json,
+  parseCoord,
+  round4,
+  withCache
+} from './_geo';
 
 /**
  * Wikipedia articles about places near the point.
@@ -101,7 +113,12 @@ interface Landmark {
 }
 
 /** `null` when the edition could not be reached within `timeoutMs` or did not answer usefully. */
-async function askWikipedia(edition: string, lat4: string, lon4: string, timeoutMs: number): Promise<Landmark[] | null> {
+async function askWikipedia(
+  edition: string,
+  lat4: string,
+  lon4: string,
+  timeoutMs: number
+): Promise<Landmark[] | null> {
   const query =
     `https://${edition}.wikipedia.org/w/api.php?action=query&list=geosearch&format=json&origin=*` +
     `&gscoord=${lat4}%7C${lon4}&gsradius=${RADIUS_METERS}&gslimit=${MAX_RESULTS}`;

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { detectC2paPresence, parseGenerator, sniffContainer, summarizeManifestStore, type ManifestStoreLike } from '../contentCredentials';
+import {
+  detectC2paPresence,
+  parseGenerator,
+  sniffContainer,
+  summarizeManifestStore,
+  type ManifestStoreLike
+} from '../contentCredentials';
 
 const ascii = (s: string) => Array.from(s, (c) => c.charCodeAt(0));
 const be32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
@@ -11,7 +17,23 @@ function jpegSegment(marker: number, payload: number[]): number[] {
   return [0xff, marker, (length >> 8) & 255, length & 255, ...payload];
 }
 const app0 = jpegSegment(0xe0, [...ascii('JFIF'), 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]);
-const jumbfPayload = [...ascii('JP'), 0, 1, 0, 0, 0, 0, ...be32(40), ...ascii('jumb'), ...be32(32), ...ascii('jumd'), ...new Array(16).fill(0), 3, ...ascii('c2pa'), 0];
+const jumbfPayload = [
+  ...ascii('JP'),
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  ...be32(40),
+  ...ascii('jumb'),
+  ...be32(32),
+  ...ascii('jumd'),
+  ...new Array(16).fill(0),
+  3,
+  ...ascii('c2pa'),
+  0
+];
 const sos = [0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0x12, 0x34, 0xff, 0xd9];
 
 function pngChunk(type: string, data: number[]): number[] {
@@ -24,7 +46,12 @@ function riff(chunks: number[][]): Uint8Array {
   const body = chunks.flat();
   return bytes(ascii('RIFF'), le32(body.length + 4), ascii('WEBP'), body);
 }
-const riffChunk = (fourcc: string, data: number[]) => [...ascii(fourcc), ...le32(data.length), ...data, ...(data.length % 2 ? [0] : [])];
+const riffChunk = (fourcc: string, data: number[]) => [
+  ...ascii(fourcc),
+  ...le32(data.length),
+  ...data,
+  ...(data.length % 2 ? [0] : [])
+];
 
 function box(type: string, payload: number[]): number[] {
   return [...be32(8 + payload.length), ...ascii(type), ...payload];
@@ -46,9 +73,13 @@ describe('detectC2paPresence', () => {
   it('finds the JUMBF manifest in a JPEG APP11 segment and only there', () => {
     expect(detectC2paPresence(bytes([0xff, 0xd8], app0, jpegSegment(0xeb, jumbfPayload), sos))).toBe(true);
     // the same words inside a COM segment are just text
-    expect(detectC2paPresence(bytes([0xff, 0xd8], app0, jpegSegment(0xfe, [...ascii('jumb c2pa in a comment')]), sos))).toBe(false);
+    expect(
+      detectC2paPresence(bytes([0xff, 0xd8], app0, jpegSegment(0xfe, [...ascii('jumb c2pa in a comment')]), sos))
+    ).toBe(false);
     // an APP11 that is not JUMBF
-    expect(detectC2paPresence(bytes([0xff, 0xd8], app0, jpegSegment(0xeb, [...ascii('XX'), ...ascii('jumbc2pa')]), sos))).toBe(false);
+    expect(
+      detectC2paPresence(bytes([0xff, 0xd8], app0, jpegSegment(0xeb, [...ascii('XX'), ...ascii('jumbc2pa')]), sos))
+    ).toBe(false);
     expect(detectC2paPresence(bytes([0xff, 0xd8], app0, sos))).toBe(false);
   });
 
@@ -105,7 +136,10 @@ describe('parseGenerator', () => {
 });
 
 describe('summarizeManifestStore', () => {
-  const store = (manifest: Partial<ManifestStoreLike['activeManifest']>, extra: Partial<ManifestStoreLike> = {}): ManifestStoreLike => ({
+  const store = (
+    manifest: Partial<ManifestStoreLike['activeManifest']>,
+    extra: Partial<ManifestStoreLike> = {}
+  ): ManifestStoreLike => ({
     manifests: { 'urn:uuid:1': {} },
     activeManifest: manifest,
     validationStatus: [],
@@ -120,7 +154,17 @@ describe('summarizeManifestStore', () => {
         ingredients: [],
         assertions: {
           data: [
-            { label: 'c2pa.actions', data: { actions: [{ action: 'c2pa.created', digitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture' }] } },
+            {
+              label: 'c2pa.actions',
+              data: {
+                actions: [
+                  {
+                    action: 'c2pa.created',
+                    digitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture'
+                  }
+                ]
+              }
+            },
             { label: 'stds.schema-org.CreativeWork', data: { author: [{ '@type': 'Person', name: 'S. Morgunov' }] } }
           ]
         }
@@ -177,7 +221,12 @@ describe('summarizeManifestStore', () => {
               label: 'c2pa.actions',
               data: {
                 actions: [
-                  { action: 'c2pa.edited', digitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia', softwareAgent: 'Adobe_Photoshop/25.0' }
+                  {
+                    action: 'c2pa.edited',
+                    digitalSourceType:
+                      'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia',
+                    softwareAgent: 'Adobe_Photoshop/25.0'
+                  }
                 ]
               }
             }
@@ -188,7 +237,9 @@ describe('summarizeManifestStore', () => {
     expect(composite.generative).toBe('compositeWithTrainedAlgorithmicMedia');
     expect(composite.generativeAgents).toEqual(['Adobe Photoshop 25.0']);
 
-    const legacy = summarizeManifestStore(store({ assertions: { data: [{ label: 'com.adobe.generative-ai', data: { description: 'Adobe Firefly' } }] } }));
+    const legacy = summarizeManifestStore(
+      store({ assertions: { data: [{ label: 'com.adobe.generative-ai', data: { description: 'Adobe Firefly' } }] } })
+    );
     expect(legacy.generative).toBe('legacy');
     expect(legacy.generativeAgents).toEqual(['Adobe Firefly']);
   });
@@ -197,17 +248,24 @@ describe('summarizeManifestStore', () => {
     const failed = summarizeManifestStore(
       store(
         { ingredients: [{}, {}] },
-        { validationStatus: [{ code: 'signingCredential.untrusted' }], validationResults: { activeManifest: { failure: [{ code: 'assertion.dataHash.mismatch' }] } } }
+        {
+          validationStatus: [{ code: 'signingCredential.untrusted' }],
+          validationResults: { activeManifest: { failure: [{ code: 'assertion.dataHash.mismatch' }] } }
+        }
       )
     );
     expect(failed.valid).toBe(false);
     expect(failed.failures).toEqual(['assertion.dataHash.mismatch']);
     expect(failed.ingredients).toBe(2);
 
-    const legacyStatus = summarizeManifestStore(store({}, { validationStatus: [{ code: 'signingCredential.untrusted' }], validationResults: null }));
+    const legacyStatus = summarizeManifestStore(
+      store({}, { validationStatus: [{ code: 'signingCredential.untrusted' }], validationResults: null })
+    );
     expect(legacyStatus.failures).toEqual(['signingCredential.untrusted']);
 
-    const clean = summarizeManifestStore(store({}, { validationResults: { activeManifest: { failure: [] } }, validationStatus: [{ code: 'ignored' }] }));
+    const clean = summarizeManifestStore(
+      store({}, { validationResults: { activeManifest: { failure: [] } }, validationStatus: [{ code: 'ignored' }] })
+    );
     expect(clean.valid).toBe(true);
   });
 });

@@ -5,7 +5,9 @@ import type { OCRResult } from '../../hooks/useOCR';
 
 const ocr = (fullText: string): OCRResult => ({
   fullText,
-  regions: fullText.split('\n').map((text, index) => ({ text, x: 0, y: index * 20, width: 100, height: 18, confidence: 90 }))
+  regions: fullText
+    .split('\n')
+    .map((text, index) => ({ text, x: 0, y: index * 20, width: 100, height: 18, confidence: 90 }))
 });
 
 describe('findPii and figures that are not phone numbers', () => {

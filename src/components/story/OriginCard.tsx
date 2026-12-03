@@ -12,7 +12,13 @@ import type { Stance } from '../../utils/stance';
 import { checkLight } from '../../utils/lightCheck';
 import { checkTimestamps } from '../../utils/timestampConsistency';
 import { wallClockOf } from '../../utils/fileHistory';
-import { COMPRESSION_KEYS, LIGHT_KEYS, SCREENSHOT_LEVEL_KEYS, SCREENSHOT_REASON_KEYS, TIMESTAMP_ISSUE_KEYS } from './storyKeys';
+import {
+  COMPRESSION_KEYS,
+  LIGHT_KEYS,
+  SCREENSHOT_LEVEL_KEYS,
+  SCREENSHOT_REASON_KEYS,
+  TIMESTAMP_ISSUE_KEYS
+} from './storyKeys';
 import { useI18n, useT } from '../../i18n';
 import { describeOrigin } from '../../utils/originText';
 import { FactRow } from './FactRow';
@@ -78,7 +84,17 @@ const CredentialsDetails: React.FC<{ credentials: ContentCredentialsState }> = (
  * exposure against the sun, the timestamps against each other, the Live / Motion Photo as a
  * sign of an untouched original, serial numbers and Content Credentials.
  */
-export const OriginCard: React.FC<OriginCardProps> = ({ sectionsByKind, device, fileInfo, metadata, proData, credentials, stance, timeProfile, undetermined = false }) => {
+export const OriginCard: React.FC<OriginCardProps> = ({
+  sectionsByKind,
+  device,
+  fileInfo,
+  metadata,
+  proData,
+  credentials,
+  stance,
+  timeProfile,
+  undetermined = false
+}) => {
   const t = useT();
   const { lang } = useI18n();
 
@@ -89,7 +105,9 @@ export const OriginCard: React.FC<OriginCardProps> = ({ sectionsByKind, device, 
   const originText = origin ? describeOrigin(origin, t) : null;
   // The verdict says the picture was written again after the shutter (a messenger, an editor, a
   // re-save): «не редактировался» would contradict it two rows up.
-  const writtenAgain = origin ? origin.verdict === 'resaved' || origin.verdict === 'messenger' || origin.verdict === 'stripped' : false;
+  const writtenAgain = origin
+    ? origin.verdict === 'resaved' || origin.verdict === 'messenger' || origin.verdict === 'stripped'
+    : false;
 
   const parts = Array.from(ORIGIN_KINDS)
     .map((kind) => sectionsByKind.get(kind))
@@ -144,15 +162,18 @@ export const OriginCard: React.FC<OriginCardProps> = ({ sectionsByKind, device, 
   const originalSign = undetermined
     ? null
     : metadata?.apple?.livePhoto
-    ? t(writtenAgain ? 'originalLivePhotoKept' : 'originalLivePhoto')
-    : metadata?.samsung?.motionPhotoBytes != null
-      ? t(writtenAgain ? 'originalMotionPhotoKept' : 'originalMotionPhoto')
-      : null;
+      ? t(writtenAgain ? 'originalLivePhotoKept' : 'originalLivePhoto')
+      : metadata?.samsung?.motionPhotoBytes != null
+        ? t(writtenAgain ? 'originalMotionPhotoKept' : 'originalMotionPhoto')
+        : null;
   // Without a device the card still answers its own question: the device is unknown, and the
   // origin row under it says why (the camera block is gone). «Оригинальный файл» as the
   // headline of a device card answered a different question, and on a Telegram photo it was wrong.
   const headline = device
-    ? [[device.make, device.model].filter(Boolean).join(' '), device.os ? `${device.os.name} ${device.os.version}` : null]
+    ? [
+        [device.make, device.model].filter(Boolean).join(' '),
+        device.os ? `${device.os.name} ${device.os.version}` : null
+      ]
         .filter(Boolean)
         .join(', ')
     : t('deviceUnknownHeadline');
@@ -170,12 +191,12 @@ export const OriginCard: React.FC<OriginCardProps> = ({ sectionsByKind, device, 
       (event.kind === 'ai' && event.scope === 'edited') ||
       (event.kind === 'thumbnail' && event.same === false)
   );
-  const createdText = shot?.at ? formatCompactDate(shot.at, lang) ?? shot.at : t('historyDateUnknown');
+  const createdText = shot?.at ? (formatCompactDate(shot.at, lang) ?? shot.at) : t('historyDateUnknown');
   const editedText = modified?.at
-    ? formatCompactDate(modified.at, lang) ?? modified.at
+    ? (formatCompactDate(modified.at, lang) ?? modified.at)
     : modified || signs.length > 0 || writtenAgain
-    ? t('historyDateUnknown')
-    : t('historyNotEdited');
+      ? t('historyDateUnknown')
+      : t('historyNotEdited');
   const editedNote = modified?.agent ? t('historyModifiedWith', { software: modified.agent }) : null;
   // A clock a minute or more off the GPS stamp was set by hand or edited; seconds are noise.
   const driftSeconds = timeProfile?.driftSeconds ?? null;
@@ -220,7 +241,9 @@ export const OriginCard: React.FC<OriginCardProps> = ({ sectionsByKind, device, 
                 <dt>{t('originRowTitle')}</dt>
                 <dd>
                   <span>{originText.headline}</span>
-                  {originText.reasons.length > 0 ? <span className="fy-muted">{originText.reasons.join('; ')}</span> : null}
+                  {originText.reasons.length > 0 ? (
+                    <span className="fy-muted">{originText.reasons.join('; ')}</span>
+                  ) : null}
                 </dd>
               </>
             ) : null}
@@ -235,12 +258,14 @@ export const OriginCard: React.FC<OriginCardProps> = ({ sectionsByKind, device, 
               {editedNote ? <span className="fy-muted">{editedNote}</span> : null}
               {signs.map((event, index) => (
                 <span key={`${event.kind}-${index}`} className="fy-history-sign">
-                  {event.kind === 'thumbnail' && metadata?.thumbnail ? <img src={metadata.thumbnail.url} alt="" width={96} /> : null}
+                  {event.kind === 'thumbnail' && metadata?.thumbnail ? (
+                    <img src={metadata.thumbnail.url} alt="" width={96} />
+                  ) : null}
                   <span className="fy-muted">{signText(event)}</span>
                 </span>
               ))}
             </dd>
-        </dl>
+          </dl>
         )}
         <h4 className="v4-h3">{t('authenticityTitle')}</h4>
         <dl className="fy-spec fy-spec--tight">
@@ -258,9 +283,13 @@ export const OriginCard: React.FC<OriginCardProps> = ({ sectionsByKind, device, 
             <>
               <dt>{t('screenshotTitle')}</dt>
               <dd>
-                <span>{t(SCREENSHOT_LEVEL_KEYS[screenshot.level], { percent: Math.round(screenshot.probability * 100) })}</span>
+                <span>
+                  {t(SCREENSHOT_LEVEL_KEYS[screenshot.level], { percent: Math.round(screenshot.probability * 100) })}
+                </span>
                 {screenshot.reasons.length > 0 ? (
-                  <span className="fy-muted">{screenshot.reasons.map((reason) => t(SCREENSHOT_REASON_KEYS[reason])).join(', ')}</span>
+                  <span className="fy-muted">
+                    {screenshot.reasons.map((reason) => t(SCREENSHOT_REASON_KEYS[reason])).join(', ')}
+                  </span>
                 ) : null}
               </dd>
             </>
@@ -271,11 +300,20 @@ export const OriginCard: React.FC<OriginCardProps> = ({ sectionsByKind, device, 
               <dd>
                 <span>
                   {t(COMPRESSION_KEYS[compression.code], { quality: compression.quality })}
-                  {compression.subsampling !== 'unknown' ? `; ${t('compressionSubsampling', { subsampling: compression.subsampling })}` : ''}
+                  {compression.subsampling !== 'unknown'
+                    ? `; ${t('compressionSubsampling', { subsampling: compression.subsampling })}`
+                    : ''}
                 </span>
-                {compression.conflict === 'apple-standard' ? <span className="fy-muted">{t('compressionConflictApple')}</span> : null}
+                {compression.conflict === 'apple-standard' ? (
+                  <span className="fy-muted">{t('compressionConflictApple')}</span>
+                ) : null}
                 {compression.conflict === 'android-low' ? (
-                  <span className="fy-muted">{t('compressionConflictAndroid', { make: device?.make ?? metadata?.cameraMake ?? '', quality: compression.quality })}</span>
+                  <span className="fy-muted">
+                    {t('compressionConflictAndroid', {
+                      make: device?.make ?? metadata?.cameraMake ?? '',
+                      quality: compression.quality
+                    })}
+                  </span>
                 ) : null}
               </dd>
             </>

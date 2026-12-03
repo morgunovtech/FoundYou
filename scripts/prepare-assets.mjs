@@ -286,11 +286,15 @@ async function prepareMediaPipe(summary) {
   );
   const shipsNoSimd = nosimdPresent.every(Boolean);
   if (!shipsNoSimd && nosimdPresent.some(Boolean)) {
-    const missing = MEDIAPIPE_WASM_NOSIMD_FILES.filter((_, i) => !nosimdPresent[i]).map((f) => rel(path.join(wasmSrcDir, f)));
+    const missing = MEDIAPIPE_WASM_NOSIMD_FILES.filter((_, i) => !nosimdPresent[i]).map((f) =>
+      rel(path.join(wasmSrcDir, f))
+    );
     throw new Error(`Missing source ${missing.join(', ')} — run \`npm install\` first`);
   }
   if (!shipsNoSimd) {
-    console.log(`[prepare-assets] @mediapipe/tasks-vision ${versions.mediapipe} ships no no-SIMD runtime; SIMD build only`);
+    console.log(
+      `[prepare-assets] @mediapipe/tasks-vision ${versions.mediapipe} ships no no-SIMD runtime; SIMD build only`
+    );
   }
   const wasmFiles = shipsNoSimd ? [...MEDIAPIPE_WASM_FILES, ...MEDIAPIPE_WASM_NOSIMD_FILES] : MEDIAPIPE_WASM_FILES;
   for (const f of wasmFiles) {
@@ -306,7 +310,11 @@ async function prepareMediaPipe(summary) {
 async function prepareC2pa(summary) {
   const dist = path.join(NODE_MODULES, 'c2pa', 'dist');
   await copyIfNeeded(path.join(dist, 'c2pa.worker.min.js'), path.join(C2PA_DIR, 'c2pa.worker.min.js'), summary);
-  await copyIfNeeded(path.join(dist, 'assets', 'wasm', 'toolkit_bg.wasm'), path.join(C2PA_DIR, 'toolkit_bg.wasm'), summary);
+  await copyIfNeeded(
+    path.join(dist, 'assets', 'wasm', 'toolkit_bg.wasm'),
+    path.join(C2PA_DIR, 'toolkit_bg.wasm'),
+    summary
+  );
 }
 
 /* ── zxing-wasm reader: the barcode formats jsQR cannot read ── */
@@ -372,7 +380,11 @@ function printSummary(summary) {
   }
   console.log(`  ${'all'.padEnd(width)}  ${formatBytes(total).padStart(10)}  (${summary.length} files)`);
   const counts = summary.reduce((acc, s) => ({ ...acc, [s.action]: (acc[s.action] ?? 0) + 1 }), {});
-  console.log(`\n[prepare-assets] done: ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(', ')}\n`);
+  console.log(
+    `\n[prepare-assets] done: ${Object.entries(counts)
+      .map(([k, v]) => `${v} ${k}`)
+      .join(', ')}\n`
+  );
 }
 
 async function main() {
@@ -382,7 +394,12 @@ async function main() {
   }
   await removeStaleOutputs();
   const summary = [];
-  await Promise.all([prepareTesseract(summary), prepareMediaPipe(summary), prepareC2pa(summary), prepareZxing(summary)]);
+  await Promise.all([
+    prepareTesseract(summary),
+    prepareMediaPipe(summary),
+    prepareC2pa(summary),
+    prepareZxing(summary)
+  ]);
   printSummary(summary);
 }
 

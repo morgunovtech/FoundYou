@@ -179,7 +179,13 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
             label, so the picker opens once). A label with role="button" was flagged by every
             accessibility audit: the role is not allowed there, and its name did not match its text. */}
         <label className="fy-drop-label" htmlFor={uploadInputId}>
-          <button type="button" className="v4-btn v4-btn-primary" onClick={openPicker} disabled={loading} aria-live="polite">
+          <button
+            type="button"
+            className="v4-btn v4-btn-primary"
+            onClick={openPicker}
+            disabled={loading}
+            aria-live="polite"
+          >
             {loading ? t('uploading') : t('uploadButton')}
           </button>
           <p className="fy-drop-hint">{t('orDrop')}</p>

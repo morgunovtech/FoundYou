@@ -35,7 +35,8 @@ describe('shareFile', () => {
   });
 
   it('maps the browser errors to outcomes the UI can act on', async () => {
-    const failing = (name: string) => nav({ share: vi.fn().mockRejectedValue(Object.assign(new Error(name), { name })), canShare: () => true });
+    const failing = (name: string) =>
+      nav({ share: vi.fn().mockRejectedValue(Object.assign(new Error(name), { name })), canShare: () => true });
     expect(await shareFile(file, undefined, failing('AbortError'))).toBe('cancelled');
     expect(await shareFile(file, undefined, failing('NotAllowedError'))).toBe('needs-gesture');
     expect(await shareFile(file, undefined, failing('InvalidStateError'))).toBe('needs-gesture');

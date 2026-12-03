@@ -19,8 +19,19 @@ export interface FakeElement {
 }
 
 export const POI_ELEMENTS: FakeElement[] = [
-  { type: 'node', id: 1, lat: 41.3113, lon: 69.2798, tags: { amenity: 'cafe', name: 'Cafe Uno', cuisine: 'coffee_shop' } },
-  { type: 'way', id: 2, center: { lat: 41.312, lon: 69.28 }, tags: { shop: 'supermarket', name: 'Korzinka', building: 'retail' } },
+  {
+    type: 'node',
+    id: 1,
+    lat: 41.3113,
+    lon: 69.2798,
+    tags: { amenity: 'cafe', name: 'Cafe Uno', cuisine: 'coffee_shop' }
+  },
+  {
+    type: 'way',
+    id: 2,
+    center: { lat: 41.312, lon: 69.28 },
+    tags: { shop: 'supermarket', name: 'Korzinka', building: 'retail' }
+  },
   { type: 'node', id: 3, lat: 41.3105, lon: 69.279, tags: { tourism: 'museum' } }, // nameless
   { type: 'relation', id: 4, tags: { amenity: 'parking', name: 'Underground parking' } }, // no position → skipped
   { type: 'node', id: 5, lat: 41.313, lon: 69.281, tags: { shop: 'clothes', brand: 'Zara' } }, // farthest → cut by top-5
@@ -37,33 +48,75 @@ export const COUNT_SEPARATOR: FakeElement = {
 };
 
 export const SURVEILLANCE_ELEMENTS: FakeElement[] = [
-  { type: 'node', id: 10, lat: 41.3113, lon: 69.2796, tags: { man_made: 'surveillance', surveillance: 'public', 'surveillance:type': 'camera' } },
-  { type: 'node', id: 11, lat: 41.3115, lon: 69.2801, tags: { surveillance: 'outdoor', name: 'Kapitalbank ATM', operator: 'Kapitalbank' } },
+  {
+    type: 'node',
+    id: 10,
+    lat: 41.3113,
+    lon: 69.2796,
+    tags: { man_made: 'surveillance', surveillance: 'public', 'surveillance:type': 'camera' }
+  },
+  {
+    type: 'node',
+    id: 11,
+    lat: 41.3115,
+    lon: 69.2801,
+    tags: { surveillance: 'outdoor', name: 'Kapitalbank ATM', operator: 'Kapitalbank' }
+  },
   { type: 'way', id: 12, center: { lat: 41.3118, lon: 69.2793 }, tags: { man_made: 'surveillance', brand: 'NBU' } },
-  { type: 'node', id: 13, lat: 41.312, lon: 69.28, tags: { man_made: 'surveillance', surveillance: 'indoor', name: 'Korzinka' } },
+  {
+    type: 'node',
+    id: 13,
+    lat: 41.312,
+    lon: 69.28,
+    tags: { man_made: 'surveillance', surveillance: 'indoor', name: 'Korzinka' }
+  },
   { type: 'way', id: 14, tags: { man_made: 'surveillance' } }, // no center → skipped
   { type: 'node', id: 15, lat: 41.3109, lon: 69.2795, tags: { man_made: 'surveillance' } }
 ];
 
 /** `.ctx`: what kind of place this is rather than what is nearby. */
 export const CONTEXT_ELEMENTS: FakeElement[] = [
-  { type: 'way', id: 20, center: { lat: 41.3112, lon: 69.2797 }, tags: { landuse: 'residential', name: 'Мирабадский массив' } },
-  { type: 'way', id: 21, center: { lat: 41.3160, lon: 69.2797 }, tags: { landuse: 'industrial' } }, // farther → loses
+  {
+    type: 'way',
+    id: 20,
+    center: { lat: 41.3112, lon: 69.2797 },
+    tags: { landuse: 'residential', name: 'Мирабадский массив' }
+  },
+  { type: 'way', id: 21, center: { lat: 41.316, lon: 69.2797 }, tags: { landuse: 'industrial' } }, // farther → loses
   { type: 'node', id: 22, lat: 41.3114, lon: 69.2799, tags: { amenity: 'kindergarten', name: 'ДОУ №12' } },
-  { type: 'way', id: 23, center: { lat: 41.3120, lon: 69.2805 }, tags: { amenity: 'hospital', name: 'Городская больница' } },
-  { type: 'node', id: 24, lat: 41.3300, lon: 69.2797, tags: { amenity: 'school', name: 'Школа №1' } }, // ~2 km → too far
-  { type: 'way', id: 25, center: { lat: 41.3150, lon: 69.2797 }, tags: { railway: 'station', name: 'Ташкент-Пассажирский' } },
-  { type: 'node', id: 26, lat: 41.3113, lon: 69.2800, tags: { public_transport: 'station', name: 'Амир Темур хиёбони' } },
+  {
+    type: 'way',
+    id: 23,
+    center: { lat: 41.312, lon: 69.2805 },
+    tags: { amenity: 'hospital', name: 'Городская больница' }
+  },
+  { type: 'node', id: 24, lat: 41.33, lon: 69.2797, tags: { amenity: 'school', name: 'Школа №1' } }, // ~2 km → too far
+  {
+    type: 'way',
+    id: 25,
+    center: { lat: 41.315, lon: 69.2797 },
+    tags: { railway: 'station', name: 'Ташкент-Пассажирский' }
+  },
+  { type: 'node', id: 26, lat: 41.3113, lon: 69.28, tags: { public_transport: 'station', name: 'Амир Темур хиёбони' } },
   { type: 'relation', id: 27, tags: { military: 'base', name: 'В/ч' } } // no centre → distance 0, still reported
 ];
 
 export function overpassPayload(
-  elements: FakeElement[] = [...POI_ELEMENTS, COUNT_SEPARATOR, ...SURVEILLANCE_ELEMENTS, COUNT_SEPARATOR, ...CONTEXT_ELEMENTS]
+  elements: FakeElement[] = [
+    ...POI_ELEMENTS,
+    COUNT_SEPARATOR,
+    ...SURVEILLANCE_ELEMENTS,
+    COUNT_SEPARATOR,
+    ...CONTEXT_ELEMENTS
+  ]
 ) {
   return {
     version: 0.6,
     generator: 'Overpass API 0.7.62.4 2390de5a',
-    osm3s: { timestamp_osm_base: '2026-09-15T10:00:00Z', copyright: 'The data included in this document is from www.openstreetmap.org.' },
+    osm3s: {
+      timestamp_osm_base: '2026-09-15T10:00:00Z',
+      copyright: 'The data included in this document is from www.openstreetmap.org.'
+    },
     elements
   };
 }

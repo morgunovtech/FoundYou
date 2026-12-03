@@ -66,7 +66,11 @@ export const TIME_OF_DAY_KEYS: Record<TimeOfDay, MessageKey> = {
   lateEvening: 'todLateEvening'
 };
 
-export const DAY_KIND_KEYS: Record<DayKind, MessageKey> = { weekend: 'dayWeekend', weekday: 'dayWeekday', holiday: 'dayHoliday' };
+export const DAY_KIND_KEYS: Record<DayKind, MessageKey> = {
+  weekend: 'dayWeekend',
+  weekday: 'dayWeekday',
+  holiday: 'dayHoliday'
+};
 
 export const AGE_KEYS: Record<AgeKind, MessageKey> = {
   future: 'ageFuture',

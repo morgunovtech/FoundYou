@@ -43,12 +43,16 @@ export const StanceFact: React.FC<StanceFactProps> = ({ stance, geo, metadata, r
     stance.orientation === 'landscape'
       ? t('stanceHeldLandscape')
       : stance.orientation === 'square'
-      ? t('stanceHeldSquare')
-      : stance.orientation === 'portrait'
-      ? t('stanceHeldPortrait')
-      : t('stanceHeldUnknown');
+        ? t('stanceHeldSquare')
+        : stance.orientation === 'portrait'
+          ? t('stanceHeldPortrait')
+          : t('stanceHeldUnknown');
   const camera =
-    stance.cameraSide === 'front' ? t('stanceCameraFront') : stance.cameraSide === 'rear' ? t('stanceCameraRear') : t('stanceCameraUnknown');
+    stance.cameraSide === 'front'
+      ? t('stanceCameraFront')
+      : stance.cameraSide === 'rear'
+        ? t('stanceCameraRear')
+        : t('stanceCameraUnknown');
   const sunText = (() => {
     if (!stance.sun || !stance.instant) return t('stanceSunUnknown');
     const source = t(TIME_SOURCE_KEYS[stance.instant.source]);
@@ -60,10 +64,10 @@ export const StanceFact: React.FC<StanceFactProps> = ({ stance, geo, metadata, r
     stance.speedKmh == null || stance.movement == null
       ? t('stanceSpeedUnknown')
       : stance.movement === 'still'
-      ? t('stanceStill')
-      : stance.movement === 'walking'
-      ? t('stanceWalking', { speed: stance.speedKmh })
-      : t('stanceVehicle', { speed: stance.speedKmh });
+        ? t('stanceStill')
+        : stance.movement === 'walking'
+          ? t('stanceWalking', { speed: stance.speedKmh })
+          : t('stanceVehicle', { speed: stance.speedKmh });
   const terrainText = (() => {
     if (stance.elevation) {
       return t(TERRAIN_KEYS[stance.elevation.verdict], {
@@ -110,7 +114,10 @@ export const StanceFact: React.FC<StanceFactProps> = ({ stance, geo, metadata, r
               <dd>
                 <span>
                   {framed
-                    .map((item) => `${item.name || localizeCategoryKey(item.category, t)} — ${formatInFrameDistance(item.distance)}`)
+                    .map(
+                      (item) =>
+                        `${item.name || localizeCategoryKey(item.category, t)} — ${formatInFrameDistance(item.distance)}`
+                    )
                     .join('; ')}
                 </span>
                 <span className="fy-muted">{t('stanceInFrameHint')}</span>

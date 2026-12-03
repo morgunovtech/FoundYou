@@ -69,7 +69,8 @@ export function classifyQrPayload(raw: string): QrPayload {
   }
   if (/^tel:/i.test(text)) return { kind: 'phone', summary: mask(text.slice(4), 4), sensitive: true };
   if (/^mailto:/i.test(text)) return { kind: 'email', summary: mask(text.slice(7), 2), sensitive: true };
-  if (/^sms(to)?:/i.test(text)) return { kind: 'sms', summary: mask(text.replace(/^sms(to)?:/i, ''), 4), sensitive: true };
+  if (/^sms(to)?:/i.test(text))
+    return { kind: 'sms', summary: mask(text.replace(/^sms(to)?:/i, ''), 4), sensitive: true };
   if (/^geo:/i.test(text)) return { kind: 'geo', summary: mask(text.slice(4), 6), sensitive: true };
   if (/^https?:\/\//i.test(text)) {
     let host: string;
@@ -98,7 +99,9 @@ interface DetectedCode {
 }
 
 interface BarcodeDetectorLike {
-  detect(source: ImageBitmapSource): Promise<Array<{ rawValue: string; boundingBox: { x: number; y: number; width: number; height: number } }>>;
+  detect(
+    source: ImageBitmapSource
+  ): Promise<Array<{ rawValue: string; boundingBox: { x: number; y: number; width: number; height: number } }>>;
 }
 
 declare global {
@@ -118,8 +121,18 @@ async function decodeWithJsQr(imageData: ImageData): Promise<DetectedCode[]> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const found = jsQR(data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
     if (!found) break;
-    const xs = [found.location.topLeftCorner.x, found.location.topRightCorner.x, found.location.bottomLeftCorner.x, found.location.bottomRightCorner.x];
-    const ys = [found.location.topLeftCorner.y, found.location.topRightCorner.y, found.location.bottomLeftCorner.y, found.location.bottomRightCorner.y];
+    const xs = [
+      found.location.topLeftCorner.x,
+      found.location.topRightCorner.x,
+      found.location.bottomLeftCorner.x,
+      found.location.bottomRightCorner.x
+    ];
+    const ys = [
+      found.location.topLeftCorner.y,
+      found.location.topRightCorner.y,
+      found.location.bottomLeftCorner.y,
+      found.location.bottomRightCorner.y
+    ];
     const x = Math.max(0, Math.min(...xs));
     const y = Math.max(0, Math.min(...ys));
     const width = Math.min(imageData.width, Math.max(...xs)) - x;
@@ -155,7 +168,13 @@ export async function findQrCodes(source: CanvasImageSource, width: number, heig
       const results = await detector.detect(canvas);
       detected = results
         .filter((r) => r.rawValue)
-        .map((r) => ({ raw: r.rawValue, x: r.boundingBox.x, y: r.boundingBox.y, width: r.boundingBox.width, height: r.boundingBox.height }));
+        .map((r) => ({
+          raw: r.rawValue,
+          x: r.boundingBox.x,
+          y: r.boundingBox.y,
+          width: r.boundingBox.width,
+          height: r.boundingBox.height
+        }));
     }
   } catch {
     detected = [];

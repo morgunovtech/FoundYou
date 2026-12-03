@@ -20,7 +20,11 @@ export function timeHeadline(tp: TimeProfile, locale: string, t: Translate): str
   // Three groups rather than one comma list of seven items: the moment (date, weekday, clock),
   // how long ago, and what kind of day and hour it was.
   const line = [
-    [format({ day: 'numeric', month: 'long', year: 'numeric' }), format({ weekday: 'long' }), tp.wallClock.slice(11, 19)].join(', '),
+    [
+      format({ day: 'numeric', month: 'long', year: 'numeric' }),
+      format({ weekday: 'long' }),
+      tp.wallClock.slice(11, 19)
+    ].join(', '),
     t(AGE_KEYS[tp.age.kind], { count: tp.age.value }),
     [dayKind, t(TIME_OF_DAY_KEYS[tp.timeOfDay])].join(', ')
   ].join(' · ');

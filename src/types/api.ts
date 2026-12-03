@@ -118,4 +118,3 @@ export interface PoiResult {
    */
   bearing?: number;
 }
-

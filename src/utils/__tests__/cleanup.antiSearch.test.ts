@@ -27,7 +27,8 @@ describe('smoothField', () => {
     expect(max).toBeLessThanOrEqual(1);
     // Neighbouring cells differ by little: a field of broad patches, not noise.
     let jump = 0;
-    for (let y = 0; y < 48; y++) for (let x = 1; x < 64; x++) jump = Math.max(jump, Math.abs(a[y * 64 + x] - a[y * 64 + x - 1]));
+    for (let y = 0; y < 48; y++)
+      for (let x = 1; x < 64; x++) jump = Math.max(jump, Math.abs(a[y * 64 + x] - a[y * 64 + x - 1]));
     expect(jump).toBeLessThan(0.15);
     expect(Array.from(smoothField(64, 48, 8))).not.toEqual(Array.from(a));
   });
@@ -90,6 +91,9 @@ describe('sampleField', () => {
     expect(max).toBeLessThanOrEqual(1);
     const cx = 7;
     const cy = 30;
-    expect(sampleField(grid, (cx + 0.5) / FIELD_GRID, (cy + 0.5) / FIELD_GRID)).toBeCloseTo(grid[cy * FIELD_GRID + cx], 6);
+    expect(sampleField(grid, (cx + 0.5) / FIELD_GRID, (cy + 0.5) / FIELD_GRID)).toBeCloseTo(
+      grid[cy * FIELD_GRID + cx],
+      6
+    );
   });
 });

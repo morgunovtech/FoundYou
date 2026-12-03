@@ -66,7 +66,10 @@ function pixelateFactor(strength: number): number {
 const BLEED_SIGMAS = 3;
 
 /** Width and height of what is being blurred; every source this file is handed is a canvas or a bitmap. */
-function sourceSize(source: CanvasImageSource, fallback: { width: number; height: number }): { width: number; height: number } {
+function sourceSize(
+  source: CanvasImageSource,
+  fallback: { width: number; height: number }
+): { width: number; height: number } {
   const candidate = source as { width?: unknown; height?: unknown };
   const width = typeof candidate.width === 'number' ? candidate.width : fallback.width;
   const height = typeof candidate.height === 'number' ? candidate.height : fallback.height;
@@ -357,7 +360,6 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-
 export function generateAntiSearchParams({ level }: { level: number }): AntiSearchParams {
   const safeLevel = Math.max(1, Math.min(level, 3));
   const seed = Math.floor(Math.random() * 1_000_000) + Date.now();
@@ -473,7 +475,11 @@ export interface MeasuredAntiSearch {
  * input, strengthening the smooth field and the crop until the distance reaches the target or
  * the visual budget is spent. The best attempt is returned either way.
  */
-export function applyAntiSearchMeasured(base: HTMLCanvasElement, params: AntiSearchParams, targetBits: number): MeasuredAntiSearch {
+export function applyAntiSearchMeasured(
+  base: HTMLCanvasElement,
+  params: AntiSearchParams,
+  targetBits: number
+): MeasuredAntiSearch {
   const reference = phashFromImage(base);
   let current = params;
   let best: MeasuredAntiSearch | null = null;
@@ -501,7 +507,11 @@ export const ANTI_SEARCH_MAX_CROP = 0.06;
  * Another attempt is worth making only when the distance could be measured, is still short of
  * the target and the field has room to grow.
  */
-export function shouldStrengthenAntiSearch(distance: number | null, targetBits: number, params: AntiSearchParams): boolean {
+export function shouldStrengthenAntiSearch(
+  distance: number | null,
+  targetBits: number,
+  params: AntiSearchParams
+): boolean {
   return distance != null && distance < targetBits && params.fieldAmplitude < ANTI_SEARCH_MAX_AMPLITUDE;
 }
 
@@ -532,10 +542,7 @@ function cropCanvas(
   return output;
 }
 
-export function applyAntiSearch(
-  base: HTMLCanvasElement,
-  params: AntiSearchParams
-): HTMLCanvasElement {
+export function applyAntiSearch(base: HTMLCanvasElement, params: AntiSearchParams): HTMLCanvasElement {
   const percentX = Math.round(base.width * (params.cropPercent ?? 0));
   const percentY = Math.round(base.height * (params.cropPercent ?? 0));
   const cropped = cropCanvas(base, {
@@ -672,10 +679,7 @@ export function applyPrnuCleanup(canvas: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
-export function applyWatermark(
-  canvas: HTMLCanvasElement,
-  text: string
-): HTMLCanvasElement {
+export function applyWatermark(canvas: HTMLCanvasElement, text: string): HTMLCanvasElement {
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('canvas');
@@ -753,7 +757,7 @@ export function blurPlates(
       x: plate.x * scale - padX,
       y: plate.y * scale - padY,
       width: plate.width * scale + padX * 2,
-      height: plate.height * scale + padY * 2,
+      height: plate.height * scale + padY * 2
     };
     blurRegion(ctx, source, rect, strength);
   }
@@ -775,10 +779,7 @@ export function applyMirror(canvas: HTMLCanvasElement): HTMLCanvasElement {
 
 /* ── downscale to max dimension ─────────────────────────── */
 
-export function applyDownscale(
-  canvas: HTMLCanvasElement,
-  maxDimension: number
-): HTMLCanvasElement {
+export function applyDownscale(canvas: HTMLCanvasElement, maxDimension: number): HTMLCanvasElement {
   const longest = Math.max(canvas.width, canvas.height);
   if (longest <= maxDimension) return canvas;
   const scale = maxDimension / longest;

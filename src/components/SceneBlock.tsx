@@ -82,8 +82,7 @@ export const SceneBlock: React.FC<SceneBlockProps> = ({
           <div className="fy-setting">
             <p className="fy-setting-value">
               {t(RECOGNISABILITY_KEYS[faces[0].level], { pixels: Math.round(faces[0].iedPx) })}
-              {/* The pixel count is measured; the band it falls in is a reading of a standard. */}
-              {' '}
+              {/* The pixel count is measured; the band it falls in is a reading of a standard. */}{' '}
               <Claim kind="fact" />
             </p>
             {faces[0].distanceMeters != null ? (
@@ -99,16 +98,13 @@ export const SceneBlock: React.FC<SceneBlockProps> = ({
           <div className="fy-setting">
             <p className="fy-setting-value">
               {t(SETTING_KEYS[setting.setting])}
-              <span className="fy-muted">
-                {' '}
-                {t(setting.indoors ? 'settingIndoors' : 'settingOutdoors')}
-              </span>
-              {/* The objects are detected; «похоже на жильё» is what they add up to. */}
-              {' '}
-              <Claim kind="inference" />
+              <span className="fy-muted"> {t(setting.indoors ? 'settingIndoors' : 'settingOutdoors')}</span>
+              {/* The objects are detected; «похоже на жильё» is what they add up to. */} <Claim kind="inference" />
             </p>
             <p className="fy-hint">
-              {t('settingEvidence', { objects: setting.evidence.map((label) => localizeLabel(label, lang)).join(', ') })}
+              {t('settingEvidence', {
+                objects: setting.evidence.map((label) => localizeLabel(label, lang)).join(', ')
+              })}
             </p>
             <Explainer title={t('settingExplainTitle')}>
               <p>{t('settingExplainBody')}</p>

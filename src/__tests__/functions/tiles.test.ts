@@ -74,7 +74,9 @@ describe('GET /api/tiles/{z}/{x}/{y}.png', () => {
     const missing = await tile('15/1/1.png');
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ ok: false, error: 'tile-not-found' });
-    mockFetch(async () => new Response('<html>not a tile</html>', { status: 200, headers: { 'Content-Type': 'text/html' } }));
+    mockFetch(
+      async () => new Response('<html>not a tile</html>', { status: 200, headers: { 'Content-Type': 'text/html' } })
+    );
     const wrong = await tile('15/2/2.png');
     expect(wrong.status).toBe(502);
     expect(await wrong.json()).toEqual({ ok: false, error: 'upstream-invalid' });
@@ -83,11 +85,17 @@ describe('GET /api/tiles/{z}/{x}/{y}.png', () => {
 
   it('answers HEAD with the headers only and refuses other origins', async () => {
     mockFetch(async () => pngResponse());
-    const head = await call(onRequest, urlOf('/api/tiles/15/1/1.png'), { method: 'HEAD', params: { path: ['15', '1', '1.png'] } });
+    const head = await call(onRequest, urlOf('/api/tiles/15/1/1.png'), {
+      method: 'HEAD',
+      params: { path: ['15', '1', '1.png'] }
+    });
     expect(head.status).toBe(200);
     expect(head.headers.get('Content-Type')).toBe('image/png');
     expect(await head.text()).toBe('');
-    const foreign = await call(onRequest, urlOf('/api/tiles/15/1/1.png'), { headers: { 'Sec-Fetch-Site': 'cross-site' }, params: { path: ['15', '1', '1.png'] } });
+    const foreign = await call(onRequest, urlOf('/api/tiles/15/1/1.png'), {
+      headers: { 'Sec-Fetch-Site': 'cross-site' },
+      params: { path: ['15', '1', '1.png'] }
+    });
     expect(foreign.status).toBe(403);
   });
 });

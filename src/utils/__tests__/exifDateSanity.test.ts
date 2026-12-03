@@ -54,7 +54,9 @@ describe('findShotDateFault', () => {
       findShotDateFault({ DateTimeOriginal: '2026:09:17 18:30:12', CreateDate: '2031:02:30 25:61:61' })
     ).toBeNull();
     // ModifyDate is a later save, not the capture time: a broken one is not this card's business.
-    expect(findShotDateFault({ DateTimeOriginal: '2026:09:17 18:30:12', ModifyDate: '2026:13:45 99:99:99' })).toBeNull();
+    expect(
+      findShotDateFault({ DateTimeOriginal: '2026:09:17 18:30:12', ModifyDate: '2026:13:45 99:99:99' })
+    ).toBeNull();
   });
 
   it('falls through empty tags to the first one that carries a value', () => {

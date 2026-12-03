@@ -287,11 +287,22 @@ const App: React.FC = () => {
   const inlineErrorLabels = useMemo(() => ({ inlineTitle: t('errorInlineTitle'), retry: t('errorRetry') }), [t]);
   const { metadata } = useExifMetadata(fileInfo);
   const credentials = useContentCredentials(fileInfo);
-  const { loading: analysisLoading, error: analysisError, detectionStatus, detections, modelUnavailable, settledFile } =
-    useImageAnalysis(fileInfo);
+  const {
+    loading: analysisLoading,
+    error: analysisError,
+    detectionStatus,
+    detections,
+    modelUnavailable,
+    settledFile
+  } = useImageAnalysis(fileInfo);
   // OCR starts only once detection has settled for this very file (success or failure):
   // both compete for the GPU/CPU and the network, and the profile needs detection first.
-  const { loading: ocrLoading, error: ocrError, result: ocrResult, progress: ocrProgress } = useOCR(fileInfo, {
+  const {
+    loading: ocrLoading,
+    error: ocrError,
+    result: ocrResult,
+    progress: ocrProgress
+  } = useOCR(fileInfo, {
     enabled: settledFile === fileInfo
   });
 
@@ -316,7 +327,14 @@ const App: React.FC = () => {
   // Names in a chat are only looked for on a screen capture; the flag comes from the file alone,
   // not from the profile, because the profile depends on these findings in turn.
   const screenLike = useMemo(
-    () => (fileInfo ? isScreenLikeFile(fileInfo.originalName ?? fileInfo.file.name, fileInfo.originalMimeType ?? fileInfo.mimeType, lang) : false),
+    () =>
+      fileInfo
+        ? isScreenLikeFile(
+            fileInfo.originalName ?? fileInfo.file.name,
+            fileInfo.originalMimeType ?? fileInfo.mimeType,
+            lang
+          )
+        : false,
     [fileInfo, lang]
   );
   const piiFindings = useMemo(() => findPii(ocrResult, { screenLike }), [ocrResult, screenLike]);
@@ -327,7 +345,8 @@ const App: React.FC = () => {
     return ocrResult.regions.filter((_, index) => indexes.has(index));
   }, [ocrResult, piiFindings]);
   const plateCandidates = useMemo(
-    () => (fileInfo ? findPlateCandidates(ocrResult, detections, { width: fileInfo.width, height: fileInfo.height }) : []),
+    () =>
+      fileInfo ? findPlateCandidates(ocrResult, detections, { width: fileInfo.width, height: fileInfo.height }) : [],
     [fileInfo, ocrResult, detections]
   );
 
@@ -337,7 +356,11 @@ const App: React.FC = () => {
    * still being analysed. An entry with `profile: null` is an analysis that ran and failed —
    * not the same as no entry, which is one still running.
    */
-  const [profileEntry, setProfileEntry] = useState<{ file: BasicFileInfo; profile: DigitalProfile | null; proData: ProData | null } | null>(null);
+  const [profileEntry, setProfileEntry] = useState<{
+    file: BasicFileInfo;
+    profile: DigitalProfile | null;
+    proData: ProData | null;
+  } | null>(null);
   const currentProfile = profileEntry && profileEntry.file === fileInfo ? profileEntry : null;
   const digitalProfile = currentProfile?.profile ?? null;
   const proData = currentProfile?.proData ?? null;
@@ -407,8 +430,26 @@ const App: React.FC = () => {
       }
       setProfileEntry({ file: fileInfo, profile: built?.profile ?? null, proData: built?.proData ?? null });
     });
-    return () => { cancelled = true; };
-  }, [fileInfo, metadata, detections, ocrResult, plateCandidates, qrCodes, piiFindings, credentials.data, credentials.status, analysisLoading, ocrLoading, lang, fileHash, jpeg, frame]);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    fileInfo,
+    metadata,
+    detections,
+    ocrResult,
+    plateCandidates,
+    qrCodes,
+    piiFindings,
+    credentials.data,
+    credentials.status,
+    analysisLoading,
+    ocrLoading,
+    lang,
+    fileHash,
+    jpeg,
+    frame
+  ]);
 
   type NoticeState = { type: 'success' | 'error' | 'info'; message: string };
 
@@ -445,7 +486,7 @@ const App: React.FC = () => {
   const [platformCapped, setPlatformCapped] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
   /** The quality the source JPEG was written with, from its tables; null for other containers or before they are read. */
-  const sourceQuality = useMemo(() => (jpeg ? jpeg.ijgQuality ?? jpeg.estimatedQuality : null), [jpeg]);
+  const sourceQuality = useMemo(() => (jpeg ? (jpeg.ijgQuality ?? jpeg.estimatedQuality) : null), [jpeg]);
   /*
    * Defaults that depend on what the file is, once per file, when the tables have been read: a
    * JPEG written below 90 % is re-encoded at its own quality rather than blown up to 90 %.
@@ -460,7 +501,10 @@ const App: React.FC = () => {
   }, [fileInfo, jpeg, sourceQuality]);
   /** The index the copy would have with the current settings: the same arithmetic as the index itself. */
   const leakAfter = useMemo(
-    () => (digitalProfile ? predictLeakAfter(digitalProfile, { blurFaces, blurText, blurPlates, blurQr, blurDocuments }) : null),
+    () =>
+      digitalProfile
+        ? predictLeakAfter(digitalProfile, { blurFaces, blurText, blurPlates, blurQr, blurDocuments })
+        : null,
     [digitalProfile, blurFaces, blurText, blurPlates, blurQr, blurDocuments]
   );
   const reduceColor = antiSearchEnabled && antiSearchLevel === 3;
@@ -489,7 +533,22 @@ const App: React.FC = () => {
       !watermarkEnabled &&
       qualityMode === 'original' &&
       outputFormat === 'original',
-    [fileInfo, prnuCleanup, blurFaces, blurText, blurPlates, blurQr, blurDocuments, manualMasks.length, antiSearchEnabled, mirrorEnabled, downscaleMax, watermarkEnabled, qualityMode, outputFormat]
+    [
+      fileInfo,
+      prnuCleanup,
+      blurFaces,
+      blurText,
+      blurPlates,
+      blurQr,
+      blurDocuments,
+      manualMasks.length,
+      antiSearchEnabled,
+      mirrorEnabled,
+      downscaleMax,
+      watermarkEnabled,
+      qualityMode,
+      outputFormat
+    ]
   );
 
   const metadataFieldCount = useMemo(() => countMetadataFields(metadata), [metadata]);
@@ -569,7 +628,9 @@ const App: React.FC = () => {
   // long page, and the message lives in the drop zone at the top — bring it into view.
   useEffect(() => {
     if (!fileError) return;
-    document.getElementById('upload-zone')?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
+    document
+      .getElementById('upload-zone')
+      ?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
   }, [fileError, reducedMotion]);
 
   const handleFile = useCallback(
@@ -694,7 +755,11 @@ const App: React.FC = () => {
         } else {
           // Preview: measured against the perceptual hash of the frame, the field and crop grow
           // until the level's target is met; the result is kept for the export.
-          const measured = applyAntiSearchMeasured(workingCanvas, antiSearchParams, antiSearchTargetBits(antiSearchLevel));
+          const measured = applyAntiSearchMeasured(
+            workingCanvas,
+            antiSearchParams,
+            antiSearchTargetBits(antiSearchLevel)
+          );
           workingCanvas = measured.canvas;
           measuredAntiSearchRef.current = { seed: antiSearchParams.noiseSeed, params: measured.params };
           setAntiSearchDistance(measured.distance);
@@ -775,10 +840,14 @@ const App: React.FC = () => {
       platformCapped = result.platformCapped;
       const quality = exportMime === 'image/png' ? undefined : qualityForMode(qualityMode, sourceQuality);
       const encodedBlob: Blob = await new Promise((resolve, reject) => {
-        canvas.toBlob((encoded) => {
-          if (encoded) resolve(encoded);
-          else reject(new Error('export-failed'));
-        }, exportMime, quality);
+        canvas.toBlob(
+          (encoded) => {
+            if (encoded) resolve(encoded);
+            else reject(new Error('export-failed'));
+          },
+          exportMime,
+          quality
+        );
       });
       // The browser's encoder adds container metadata of its own (Chrome: an sRGB ICC
       // profile in APP2 / iCCP). Harmless, but "0 fields left" must be literally true.
@@ -873,7 +942,10 @@ const App: React.FC = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const shareToken = useMemo<ShareToken>(() => ({}), [createProcessedCanvas, outputFormat, qualityMode, renameFile]);
   const shareReady = shareEntry && shareEntry.token === shareToken ? shareEntry.file : null;
-  const setShareReady = useCallback((file: File | null) => setShareEntry(file ? { file, token: shareToken } : null), [shareToken]);
+  const setShareReady = useCallback(
+    (file: File | null) => setShareEntry(file ? { file, token: shareToken } : null),
+    [shareToken]
+  );
 
   const handleShare = useCallback(async () => {
     if (!fileInfo) {
@@ -988,54 +1060,58 @@ const App: React.FC = () => {
           }
           const { canvas, scale, exportScale } = result;
           // Encode with the export mime so the size estimate tracks the real output.
-          canvas.toBlob((blob) => {
-            if (cancelled) return;
-            if (!blob) {
-              fail(new Error('preview-encode'));
-              return;
-            }
-            const ratio = exportScale / scale;
-            const finalWidth = Math.max(1, Math.round(canvas.width * ratio));
-            const finalHeight = Math.max(1, Math.round(canvas.height * ratio));
-            replacePreviewUrl(URL.createObjectURL(blob));
-            if (losslessExport) {
-              // «Только метаданные» keeps the original bytes: the export is the source's own size
-              // whatever the platform cap says, and its byte count is the stripped container's,
-              // not the re-encode's. The summary used to promise a downscale that never happened.
-              setPreviewDimensions({ width: fileInfo.width, height: fileInfo.height });
-              setPlatformCapped(false);
+          canvas.toBlob(
+            (blob) => {
+              if (cancelled) return;
+              if (!blob) {
+                fail(new Error('preview-encode'));
+                return;
+              }
+              const ratio = exportScale / scale;
+              const finalWidth = Math.max(1, Math.round(canvas.width * ratio));
+              const finalHeight = Math.max(1, Math.round(canvas.height * ratio));
+              replacePreviewUrl(URL.createObjectURL(blob));
+              if (losslessExport) {
+                // «Только метаданные» keeps the original bytes: the export is the source's own size
+                // whatever the platform cap says, and its byte count is the stripped container's,
+                // not the re-encode's. The summary used to promise a downscale that never happened.
+                setPreviewDimensions({ width: fileInfo.width, height: fileInfo.height });
+                setPlatformCapped(false);
+                setPreviewLoading(false);
+                losslessSize(fileInfo)
+                  .then((size) => {
+                    if (!cancelled) setEstimatedSize(size);
+                  })
+                  .catch((err: unknown) => {
+                    console.warn('lossless-size', err);
+                    if (!cancelled) setEstimatedSize(fileInfo.sizeBytes);
+                  });
+                return;
+              }
+              setPreviewDimensions({ width: finalWidth, height: finalHeight });
+              setPlatformCapped(result.platformCapped);
               setPreviewLoading(false);
-              losslessSize(fileInfo)
+              if (ratio <= 1.001) {
+                // The preview is the export: its own size is the answer, nothing to extrapolate.
+                setEstimatedSize(blob.size);
+                return;
+              }
+              const areaFallback = Math.round(blob.size * ratio * ratio);
+              // Put the rough figure up at once. The four sample windows take a moment to encode,
+              // and until they answered the row kept showing the number from the previous quality.
+              setEstimatedSize(areaFallback);
+              sampledExportSize(finalWidth, finalHeight, exportScale, mime, quality)
                 .then((size) => {
-                  if (!cancelled) setEstimatedSize(size);
+                  if (!cancelled) setEstimatedSize(size ?? areaFallback);
                 })
                 .catch((err: unknown) => {
-                  console.warn('lossless-size', err);
-                  if (!cancelled) setEstimatedSize(fileInfo.sizeBytes);
+                  console.warn('size-estimate', err);
+                  if (!cancelled) setEstimatedSize(areaFallback);
                 });
-              return;
-            }
-            setPreviewDimensions({ width: finalWidth, height: finalHeight });
-            setPlatformCapped(result.platformCapped);
-            setPreviewLoading(false);
-            if (ratio <= 1.001) {
-              // The preview is the export: its own size is the answer, nothing to extrapolate.
-              setEstimatedSize(blob.size);
-              return;
-            }
-            const areaFallback = Math.round(blob.size * ratio * ratio);
-            // Put the rough figure up at once. The four sample windows take a moment to encode,
-            // and until they answered the row kept showing the number from the previous quality.
-            setEstimatedSize(areaFallback);
-            sampledExportSize(finalWidth, finalHeight, exportScale, mime, quality)
-              .then((size) => {
-                if (!cancelled) setEstimatedSize(size ?? areaFallback);
-              })
-              .catch((err: unknown) => {
-                console.warn('size-estimate', err);
-                if (!cancelled) setEstimatedSize(areaFallback);
-              });
-          }, mime, quality);
+            },
+            mime,
+            quality
+          );
         })
         .catch(fail);
     }, 300);
@@ -1044,7 +1120,17 @@ const App: React.FC = () => {
       cancelled = true;
       clearTimeout(debounceTimer);
     };
-  }, [fileInfo, createProcessedCanvas, qualityMode, sourceQuality, outputFormat, losslessExport, replacePreviewUrl, sampledExportSize, t]);
+  }, [
+    fileInfo,
+    createProcessedCanvas,
+    qualityMode,
+    sourceQuality,
+    outputFormat,
+    losslessExport,
+    replacePreviewUrl,
+    sampledExportSize,
+    t
+  ]);
 
   const handleManualMaskAdd = useCallback((mask: Omit<ManualMask, 'id'>) => {
     setManualMasks((current) => {
@@ -1066,7 +1152,7 @@ const App: React.FC = () => {
       detections,
       imageWidth: fileInfo.width,
       imageHeight: fileInfo.height,
-      lang,
+      lang
     });
   }, [analysisLoading, analysisError, fileInfo, detections, lang, t]);
 
@@ -1198,7 +1284,10 @@ const App: React.FC = () => {
             </ErrorBoundary>
           ) : null}
           {notice ? (
-            <p className={`fy-status ${notice.type === 'success' ? 'fy-notice--positive' : notice.type === 'error' ? 'fy-notice--negative' : ''}`} role="status">
+            <p
+              className={`fy-status ${notice.type === 'success' ? 'fy-notice--positive' : notice.type === 'error' ? 'fy-notice--negative' : ''}`}
+              role="status"
+            >
               {notice.message}
             </p>
           ) : null}

@@ -53,7 +53,9 @@ describe('analyzeDateTime (camera wall-clock)', () => {
   });
 
   it('reports age in years for old photos', () => {
-    expect(facts('2015-03-10T10:00:00')).toEqual(expect.arrayContaining([expect.stringMatching(/^Photo taken ~\d+ years ago$/)]));
+    expect(facts('2015-03-10T10:00:00')).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^Photo taken ~\d+ years ago$/)])
+    );
   });
 
   it('returns nothing for missing or unparsable input', () => {

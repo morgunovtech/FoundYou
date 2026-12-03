@@ -92,8 +92,8 @@ export function findWrittenPlace(groups: MetadataGroups | undefined): WrittenPla
     }
   }
 
-  const parts = [found.sublocation, found.city, found.province, found.country].filter(
-    (part): part is string => Boolean(part)
+  const parts = [found.sublocation, found.city, found.province, found.country].filter((part): part is string =>
+    Boolean(part)
   );
   if (parts.length === 0) return null;
 

@@ -32,13 +32,14 @@ function box(type: string, ...payload: Uint8Array[]): Uint8Array {
 }
 
 /** FullBox: Box + version(1) flags(3). */
-const fullBox = (type: string, version: number, ...payload: Uint8Array[]) => box(type, u8(version, 0, 0, 0), ...payload);
+const fullBox = (type: string, version: number, ...payload: Uint8Array[]) =>
+  box(type, u8(version, 0, 0, 0), ...payload);
 
 const EXIF_MARKER = ascii('Exif\0\0');
 const TIFF_LE = ascii('II*\0');
 const TIFF_BE = ascii('MM\0*');
 
-const must = <T,>(value: T | null): T => {
+const must = <T>(value: T | null): T => {
   if (value === null) throw new Error('expected a value');
   return value;
 };
@@ -84,8 +85,14 @@ function buildTiff(byteOrder: 'II' | 'MM', tags: Array<[number, string]>): Uint8
   return out;
 }
 
-const SAMSUNG_TIFF = buildTiff('II', [[TAG_MAKE, 'samsung'], [TAG_MODEL, 'SM-G998B']]);
-const APPLE_TIFF = buildTiff('MM', [[TAG_MAKE, 'Apple'], [TAG_MODEL, 'iPhone 15 Pro']]);
+const SAMSUNG_TIFF = buildTiff('II', [
+  [TAG_MAKE, 'samsung'],
+  [TAG_MODEL, 'SM-G998B']
+]);
+const APPLE_TIFF = buildTiff('MM', [
+  [TAG_MAKE, 'Apple'],
+  [TAG_MODEL, 'iPhone 15 Pro']
+]);
 
 /** libheif / heif-enc: exif_tiff_header_offset = 0, bare TIFF. */
 const libheifItem = (tiff: Uint8Array) => concat(u32(0), tiff);
@@ -138,7 +145,9 @@ function buildHeif(layout: HeifLayout): Uint8Array<ArrayBuffer> {
   } = layout;
   const image = ascii('hevc-bitstream-placeholder-bytes');
   const chunkLength = Math.ceil(exifItem.length / extents);
-  const chunks = Array.from({ length: extents }, (_, i) => exifItem.subarray(i * chunkLength, Math.min(exifItem.length, (i + 1) * chunkLength)));
+  const chunks = Array.from({ length: extents }, (_, i) =>
+    exifItem.subarray(i * chunkLength, Math.min(exifItem.length, (i + 1) * chunkLength))
+  );
   const ilocId = (id: number) => (ilocVersion === 2 ? u32(id) : u16(id));
   const infeId = (id: number) => (infeVersion === 3 ? u32(id) : u16(id));
   const useBase = baseOffsetSize > 0;
@@ -152,7 +161,11 @@ function buildHeif(layout: HeifLayout): Uint8Array<ArrayBuffer> {
       sized(base, baseOffsetSize),
       u16(list.length),
       ...list.map((extent) =>
-        concat(ilocVersion >= 1 ? sized(0, indexSize) : NONE, sized(extent.offset, offsetSize), sized(extent.length, lengthSize))
+        concat(
+          ilocVersion >= 1 ? sized(0, indexSize) : NONE,
+          sized(extent.offset, offsetSize),
+          sized(extent.length, lengthSize)
+        )
       )
     );
 
@@ -161,7 +174,13 @@ function buildHeif(layout: HeifLayout): Uint8Array<ArrayBuffer> {
     const hdlr = fullBox('hdlr', 0, u32(0), ascii('pict'), u32(0), u32(0), u32(0), u8(0));
     const pitm = fullBox('pitm', 0, u16(1));
     const infe = (id: number, type: string) => fullBox('infe', infeVersion, infeId(id), u16(0), ascii(type), u8(0));
-    const iinf = fullBox('iinf', iinfVersion, iinfVersion === 0 ? u16(2) : u32(2), infe(1, 'hvc1'), infe(2, exifItemType));
+    const iinf = fullBox(
+      'iinf',
+      iinfVersion,
+      iinfVersion === 0 ? u16(2) : u32(2),
+      infe(1, 'hvc1'),
+      infe(2, exifItemType)
+    );
 
     // Item 1 (image) always sits at the start of mdat. Item 2 (Exif) follows it, or lives in idat.
     const imageBase = useBase ? mdatPayload : 0;
@@ -206,25 +225,45 @@ describe('extractExifTiffFromHeif: ISO-BMFF box walk', () => {
     const tiff = extractExifTiffFromHeif(buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF) }));
     expect(header(tiff)).toEqual(Array.from(TIFF_LE));
     expect(tiff).toEqual(SAMSUNG_TIFF);
-    await expect(exifr.parse(must(tiff), { tiff: true })).resolves.toMatchObject({ Make: 'samsung', Model: 'SM-G998B' });
+    await expect(exifr.parse(must(tiff), { tiff: true })).resolves.toMatchObject({
+      Make: 'samsung',
+      Model: 'SM-G998B'
+    });
   });
 
   it('(b) Apple layout — exif_tiff_header_offset 6 behind an "Exif\\0\\0" marker, big-endian TIFF', async () => {
     const tiff = extractExifTiffFromHeif(buildHeif({ exifItem: appleItem(APPLE_TIFF) }));
     expect(header(tiff)).toEqual(Array.from(TIFF_BE));
     expect(tiff).toEqual(APPLE_TIFF);
-    await expect(exifr.parse(must(tiff), { tiff: true })).resolves.toMatchObject({ Make: 'Apple', Model: 'iPhone 15 Pro' });
+    await expect(exifr.parse(must(tiff), { tiff: true })).resolves.toMatchObject({
+      Make: 'Apple',
+      Model: 'iPhone 15 Pro'
+    });
   });
 
   it('iloc v1 + construction_method 1: the item lives inside idat', () => {
-    const tiff = extractExifTiffFromHeif(buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF), ilocVersion: 1, constructionMethod: 1 }));
+    const tiff = extractExifTiffFromHeif(
+      buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF), ilocVersion: 1, constructionMethod: 1 })
+    );
     expect(tiff).toEqual(SAMSUNG_TIFF);
   });
 
   it('iloc v1 with extent_index and base_offset fields present', () => {
-    const inIdat = buildHeif({ exifItem: appleItem(APPLE_TIFF), ilocVersion: 1, constructionMethod: 1, indexSize: 4, baseOffsetSize: 4 });
+    const inIdat = buildHeif({
+      exifItem: appleItem(APPLE_TIFF),
+      ilocVersion: 1,
+      constructionMethod: 1,
+      indexSize: 4,
+      baseOffsetSize: 4
+    });
     expect(extractExifTiffFromHeif(inIdat)).toEqual(APPLE_TIFF);
-    const inMdat = buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF), ilocVersion: 1, constructionMethod: 0, indexSize: 4, baseOffsetSize: 4 });
+    const inMdat = buildHeif({
+      exifItem: libheifItem(SAMSUNG_TIFF),
+      ilocVersion: 1,
+      constructionMethod: 0,
+      indexSize: 4,
+      baseOffsetSize: 4
+    });
     expect(extractExifTiffFromHeif(inMdat)).toEqual(SAMSUNG_TIFF);
   });
 
@@ -243,32 +282,48 @@ describe('extractExifTiffFromHeif: ISO-BMFF box walk', () => {
 
   it('an item split over several extents is reassembled in order', () => {
     expect(extractExifTiffFromHeif(buildHeif({ exifItem: appleItem(APPLE_TIFF), extents: 3 }))).toEqual(APPLE_TIFF);
-    expect(extractExifTiffFromHeif(buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF), ilocVersion: 1, constructionMethod: 1, extents: 4 }))).toEqual(SAMSUNG_TIFF);
+    expect(
+      extractExifTiffFromHeif(
+        buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF), ilocVersion: 1, constructionMethod: 1, extents: 4 })
+      )
+    ).toEqual(SAMSUNG_TIFF);
   });
 
   it('a writer that adds "Exif\\0\\0" but still declares offset 0 is tolerated', () => {
-    expect(extractExifTiffFromHeif(buildHeif({ exifItem: concat(u32(0), EXIF_MARKER, SAMSUNG_TIFF) }))).toEqual(SAMSUNG_TIFF);
+    expect(extractExifTiffFromHeif(buildHeif({ exifItem: concat(u32(0), EXIF_MARKER, SAMSUNG_TIFF) }))).toEqual(
+      SAMSUNG_TIFF
+    );
   });
 
   it('a nonsense exif_tiff_header_offset falls back to searching the item for the TIFF header', () => {
     expect(extractExifTiffFromHeif(buildHeif({ exifItem: concat(u32(0xffffff), APPLE_TIFF) }))).toEqual(APPLE_TIFF);
-    expect(extractExifTiffFromHeif(buildHeif({ exifItem: concat(u32(2), u8(0, 0), SAMSUNG_TIFF) }))).toEqual(SAMSUNG_TIFF);
+    expect(extractExifTiffFromHeif(buildHeif({ exifItem: concat(u32(2), u8(0, 0), SAMSUNG_TIFF) }))).toEqual(
+      SAMSUNG_TIFF
+    );
   });
 
   it('no 64 KB cap: a large Exif block is returned whole', () => {
-    const big = buildTiff('II', [[TAG_MAKE, 'samsung'], [TAG_DESCRIPTION, 'x'.repeat(200_000)]]);
+    const big = buildTiff('II', [
+      [TAG_MAKE, 'samsung'],
+      [TAG_DESCRIPTION, 'x'.repeat(200_000)]
+    ]);
     expect(big.length).toBeGreaterThan(65536);
     const tiff = must(extractExifTiffFromHeif(buildHeif({ exifItem: libheifItem(big) })));
     expect(tiff.length).toBe(big.length);
     expect(tiff).toEqual(big);
   });
 
-  it.each(['heic', 'heix', 'hevc', 'heim', 'heis', 'hevm', 'mif1', 'msf1', 'avif'])('brand %s uses the same walk', (brand) => {
-    expect(extractExifTiffFromHeif(buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF), brand }))).toEqual(SAMSUNG_TIFF);
-  });
+  it.each(['heic', 'heix', 'hevc', 'heim', 'heis', 'hevm', 'mif1', 'msf1', 'avif'])(
+    'brand %s uses the same walk',
+    (brand) => {
+      expect(extractExifTiffFromHeif(buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF), brand }))).toEqual(SAMSUNG_TIFF);
+    }
+  );
 
   it('a non-Exif item (e.g. XMP "mime") is ignored', () => {
-    expect(extractExifTiffFromHeif(buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF), exifItemType: 'mime' }))).toBeNull();
+    expect(
+      extractExifTiffFromHeif(buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF), exifItemType: 'mime' }))
+    ).toBeNull();
   });
 });
 
@@ -313,7 +368,9 @@ describe('extractExifTiffFromHeif: marker-scan fallback and negatives', () => {
 
 describe('extractMetadataFromOriginal: HEIC wiring', () => {
   it('parses Make/Model from a libheif-style .heic File through exifr', async () => {
-    const file = new File([buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF) })], 'IMG_0001.heic', { type: 'image/heic' });
+    const file = new File([buildHeif({ exifItem: libheifItem(SAMSUNG_TIFF) })], 'IMG_0001.heic', {
+      type: 'image/heic'
+    });
     const raw = await extractMetadataFromOriginal(file);
     expect(raw.exifData).toMatchObject({ Make: 'samsung', Model: 'SM-G998B' });
   });
@@ -334,9 +391,13 @@ describe('public/test/sample.heic', () => {
     const tiff = must(extractExifTiffFromHeif(new Uint8Array(readFileSync(SAMPLE))));
     expect([Array.from(TIFF_LE), Array.from(TIFF_BE)]).toContainEqual(header(tiff));
 
-    const parsed = (await exifr.parse(tiff, { tiff: true, exif: true, gps: true, translateKeys: true, translateValues: false })) as
-      | Record<string, unknown>
-      | undefined;
+    const parsed = (await exifr.parse(tiff, {
+      tiff: true,
+      exif: true,
+      gps: true,
+      translateKeys: true,
+      translateValues: false
+    })) as Record<string, unknown> | undefined;
     const summary = {
       Make: parsed?.Make,
       Model: parsed?.Model,

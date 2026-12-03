@@ -33,23 +33,23 @@ const EVIDENCE: Record<string, Record<Lang, string>> = {
   jpeg_no_exif: {
     ru: 'JPEG высокого разрешения без метаданных — нетипично для камеры',
     en: 'High-resolution JPEG without metadata — unusual for a camera',
-    uz: 'Yuqori sifatli JPEG metadata\'siz — kamera uchun nostandart',
+    uz: "Yuqori sifatli JPEG metadata'siz — kamera uchun nostandart"
   },
   messenger_name: {
     ru: 'Имя файла соответствует паттерну мессенджера',
     en: 'Filename matches a messenger pattern',
-    uz: 'Fayl nomi messenjer shabloniga mos',
+    uz: 'Fayl nomi messenjer shabloniga mos'
   },
   non_camera_name: {
     ru: 'Нестандартное имя файла — вероятно, переименовано или загружено с сервиса',
     en: 'Non-standard filename — likely renamed or downloaded from a service',
-    uz: 'Nostandart fayl nomi — qayta nomlangan yoki xizmatdan yuklangan',
+    uz: 'Nostandart fayl nomi — qayta nomlangan yoki xizmatdan yuklangan'
   },
   low_resolution_jpeg: {
     ru: 'Разрешение ниже типичного для камеры — фото было пережато сервисом',
     en: 'Resolution below typical for a camera — photo was re-compressed by a service',
-    uz: 'Kamera uchun past razreshlik — foto xizmat tomonidan qayta siqilgan',
-  },
+    uz: 'Kamera uchun past razreshlik — foto xizmat tomonidan qayta siqilgan'
+  }
 };
 
 const CAMERA_NAME_REGEX = /^(IMG|DSC|PXL|GOPR|DJI|DCIM|photo|_DSC|GX)/i;
@@ -105,7 +105,7 @@ const STRIPPING_PLATFORMS = new Set([
   'Facebook Messenger',
   'Instagram',
   'VK',
-  'Discord',
+  'Discord'
 ]);
 
 export function detectStrippedMetadata(input: StrippedInput): StrippedAnalysis {
@@ -152,6 +152,6 @@ export function detectStrippedMetadata(input: StrippedInput): StrippedAnalysis {
     stripped,
     strippedBy: stripped ? strippingPlatform : null,
     confidence: evidence.length >= 2 ? 0.85 : evidence.length === 1 ? 0.6 : 0,
-    evidence,
+    evidence
   };
 }

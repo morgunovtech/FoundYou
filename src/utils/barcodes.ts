@@ -73,7 +73,10 @@ function boxOf(position: unknown): WideBarcode['box'] {
   if (!position || typeof position !== 'object') return null;
   const corners = Object.values(position as Record<string, unknown>).filter(
     (value): value is Corner =>
-      !!value && typeof value === 'object' && Number.isFinite((value as Corner).x) && Number.isFinite((value as Corner).y)
+      !!value &&
+      typeof value === 'object' &&
+      Number.isFinite((value as Corner).x) &&
+      Number.isFinite((value as Corner).y)
   );
   if (corners.length === 0) return null;
   const xs = corners.map((corner) => corner.x);

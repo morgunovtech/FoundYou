@@ -7,9 +7,7 @@ const UPRIGHT = { width: 800, height: 600 };
 /** The forward rotation, written out independently so the inverse is checked against it, not itself. */
 function rotatePoint(point: { x: number; y: number }, quarter: Quarter) {
   // Clockwise: upright (x, y) lands at (H − y, x) in the rotated canvas (H wide, W tall).
-  return quarter === 'cw'
-    ? { x: UPRIGHT.height - point.y, y: point.x }
-    : { x: point.y, y: UPRIGHT.width - point.x };
+  return quarter === 'cw' ? { x: UPRIGHT.height - point.y, y: point.x } : { x: point.y, y: UPRIGHT.width - point.x };
 }
 
 describe('unrotateBox', () => {

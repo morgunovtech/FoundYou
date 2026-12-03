@@ -19,7 +19,8 @@ const JPEG_SOI = 0xd8;
 const JPEG_EOI = 0xd9;
 const JPEG_SOS = 0xda;
 /** Markers with no length field (RSTn, SOI, EOI, TEM). */
-const isStandalone = (marker: number) => (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01 || marker === JPEG_SOI || marker === JPEG_EOI;
+const isStandalone = (marker: number) =>
+  (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01 || marker === JPEG_SOI || marker === JPEG_EOI;
 /**
  * Segments to drop: APP1 (EXIF/XMP), APP2 (ICC, FlashPix), APP3–APP12 (Kodak, HP,
  * Ducky…), APP13 (Photoshop/IPTC), APP15 and COM. APP0 and APP14 are kept only when
@@ -118,10 +119,25 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
  * same treatment: the promise is «pixels only», and a keep-list is the only way to mean it.
  */
 const PNG_KEEP_CHUNKS = new Set([
-  'IHDR', 'PLTE', 'IDAT', 'IEND',
-  'tRNS', 'gAMA', 'cHRM', 'sRGB', 'sBIT', 'bKGD', 'pHYs', 'hIST', 'sPLT',
-  'cICP', 'mDCv', 'cLLi',
-  'acTL', 'fcTL', 'fdAT'
+  'IHDR',
+  'PLTE',
+  'IDAT',
+  'IEND',
+  'tRNS',
+  'gAMA',
+  'cHRM',
+  'sRGB',
+  'sBIT',
+  'bKGD',
+  'pHYs',
+  'hIST',
+  'sPLT',
+  'cICP',
+  'mDCv',
+  'cLLi',
+  'acTL',
+  'fcTL',
+  'fdAT'
 ]);
 
 export function stripPngMetadata(input: ArrayBuffer): ArrayBuffer {

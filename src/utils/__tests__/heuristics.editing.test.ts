@@ -7,7 +7,16 @@ const LANGS: Lang[] = ['ru', 'en', 'uz'];
 const analyze = (metadata: Record<string, unknown>, xmp: Record<string, unknown> = {}, lang: Lang = 'en') =>
   analyzeEditingHistory(metadata, xmp, lang);
 
-const UNTOUCHED = { edited: false, software: [], editingLevel: 'none', hints: [], aiScope: 'none', aiTool: null, aiEvidence: null, aiDetails: null };
+const UNTOUCHED = {
+  edited: false,
+  software: [],
+  editingLevel: 'none',
+  hints: [],
+  aiScope: 'none',
+  aiTool: null,
+  aiEvidence: null,
+  aiDetails: null
+};
 
 describe('analyzeEditingHistory: software profiles', () => {
   it('Adobe Photoshop → professional edit', () => {
@@ -147,7 +156,9 @@ describe('analyzeEditingHistory: software profiles', () => {
 
   it('XMP history software agents and namespaced creator tools count as software', () => {
     expect(analyze({}, { HistorySoftwareAgent: 'Adobe Photoshop 25.0' }).software).toEqual(['Adobe Photoshop']);
-    expect(analyze({}, { xmpMM: { History: [{ action: 'saved', softwareAgent: 'Snapseed 2.19' }] } }).software).toEqual(['Snapseed']);
+    expect(analyze({}, { xmpMM: { History: [{ action: 'saved', softwareAgent: 'Snapseed 2.19' }] } }).software).toEqual(
+      ['Snapseed']
+    );
     expect(analyze({}, { 'xmp:CreatorTool': 'GIMP 2.10' }).software).toEqual(['GIMP']);
     expect(analyze({}, { xmp: { CreatorTool: 'VSCO' } }).editingLevel).toBe('basic');
   });
@@ -167,7 +178,10 @@ describe('analyzeEditingHistory: clean camera EXIF', () => {
   });
 
   it('ordinary XMP fields do not trigger AI detection', () => {
-    const result = analyze({}, { description: 'Sunset over the river', Rating: 5, parameters: 'Steps: 20, Sampler: Euler a' });
+    const result = analyze(
+      {},
+      { description: 'Sunset over the river', Rating: 5, parameters: 'Steps: 20, Sampler: Euler a' }
+    );
     expect(result.aiScope).toBe('none');
     expect(result.aiTool).toBeNull();
   });
@@ -254,19 +268,31 @@ describe('analyzeEditingHistory: languages', () => {
 
 describe('analyzeEditingHistory: IPTC DigitalSourceType', () => {
   it('reads the standard AI marker the generators write, top-level or nested', () => {
-    const top = analyzeEditingHistory({}, { DigitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia' }, 'en');
+    const top = analyzeEditingHistory(
+      {},
+      { DigitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia' },
+      'en'
+    );
     expect(top.aiScope).toBe('generated');
     expect(top.aiTool).toBe('AI (IPTC DigitalSourceType)');
     const nested = analyzeEditingHistory(
       { Software: 'Imagen 3' },
-      { Iptc4xmpExt: { DigitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia' } },
+      {
+        Iptc4xmpExt: {
+          DigitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia'
+        }
+      },
       'en'
     );
     expect(nested.aiScope).toBe('edited');
     expect(nested.aiTool).toBe('Imagen 3');
     expect(nested.aiEvidence).toContain('compositeWithTrainedAlgorithmicMedia');
     // A camera photo carries digitalCapture and is not AI.
-    const capture = analyzeEditingHistory({}, { DigitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture' }, 'en');
+    const capture = analyzeEditingHistory(
+      {},
+      { DigitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture' },
+      'en'
+    );
     expect(capture.aiScope).toBe('none');
   });
 });
@@ -282,7 +308,7 @@ describe('analyzeEditingHistory: on-device generative editors', () => {
     expect(result.aiEvidence).toBe('Credit: Apple Photos Clean Up');
   });
 
-  it('takes a bare «Clean Up» only on an Apple file: elsewhere it is somebody\'s name', () => {
+  it("takes a bare «Clean Up» only on an Apple file: elsewhere it is somebody's name", () => {
     expect(iptc('Clean Up').aiScope).toBe('edited');
     expect(iptc('Clean Up', 'Canon').aiScope).toBe('none');
     // A whole credit line that merely contains the words is never an Apple marker.
@@ -303,8 +329,12 @@ describe('analyzeEditingHistory: on-device generative editors', () => {
   });
 
   it('finds the credit in XMP photoshop:Credit too, nested or flat', () => {
-    expect(analyzeEditingHistory({ Make: 'Apple' }, { photoshop: { Credit: 'Apple Photos Clean Up' } }, 'en').aiScope).toBe('edited');
-    expect(analyzeEditingHistory({ Make: 'Apple' }, { 'photoshop:Credit': 'Apple Photos Clean Up' }, 'en').aiScope).toBe('edited');
+    expect(
+      analyzeEditingHistory({ Make: 'Apple' }, { photoshop: { Credit: 'Apple Photos Clean Up' } }, 'en').aiScope
+    ).toBe('edited');
+    expect(
+      analyzeEditingHistory({ Make: 'Apple' }, { 'photoshop:Credit': 'Apple Photos Clean Up' }, 'en').aiScope
+    ).toBe('edited');
   });
 });
 
@@ -332,16 +362,10 @@ describe('analyzeEditingHistory: DigitalSourceType scopes', () => {
   });
 
   it('reads the tag from the IPTC group as well, and names the editor from the credit', () => {
-    const result = analyzeEditingHistory(
-      { Make: 'Apple' },
-      {},
-      'en',
-      null,
-      {
-        Credit: 'Apple Photos Clean Up',
-        DigitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia'
-      }
-    );
+    const result = analyzeEditingHistory({ Make: 'Apple' }, {}, 'en', null, {
+      Credit: 'Apple Photos Clean Up',
+      DigitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia'
+    });
     expect(result.aiScope).toBe('edited');
     expect(result.aiTool).toBe('Apple Photos Clean Up');
     expect(result.aiEvidence).toContain('DigitalSourceType');
@@ -375,7 +399,11 @@ describe('PNG text chunks of AI generators', () => {
     });
     const result = analyzeEditingHistory({}, {}, 'en', { workflow });
     expect(result.aiTool).toBe('ComfyUI');
-    expect(result.aiDetails).toEqual({ model: 'sd_xl_base_1.0.safetensors', prompt: 'a dog on the beach at sunset', chunk: 'workflow' });
+    expect(result.aiDetails).toEqual({
+      model: 'sd_xl_base_1.0.safetensors',
+      prompt: 'a dog on the beach at sunset',
+      chunk: 'workflow'
+    });
   });
 
   it('recognises NovelAI by its Software chunk and takes the prompt from Description', () => {
@@ -396,7 +424,11 @@ describe('PNG text chunks of AI generators', () => {
   });
 
   it('leaves an ordinary PNG alone', () => {
-    const result = analyzeEditingHistory({}, {}, 'en', { Software: 'GIMP 2.10', Comment: 'Created with GIMP', ImageWidth: 800 });
+    const result = analyzeEditingHistory({}, {}, 'en', {
+      Software: 'GIMP 2.10',
+      Comment: 'Created with GIMP',
+      ImageWidth: 800
+    });
     expect(result.aiScope).toBe('none');
     expect(result.aiDetails).toBeNull();
     expect(analyzeEditingHistory({}, {}, 'en').aiDetails).toBeNull();

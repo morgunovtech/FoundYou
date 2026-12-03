@@ -293,7 +293,13 @@ const CONE_OUTLINE_LAYER = 'view-cone-outline';
  * view (the same two numbers the stance sketch draws), reaching `CONE_RADIUS_METERS` from the
  * point. It says where the camera pointed, not how far the picture reaches.
  */
-function applyCone(map: maplibregl.Map, lat: number, lon: number, heading?: number | null, fieldOfView?: number | null) {
+function applyCone(
+  map: maplibregl.Map,
+  lat: number,
+  lon: number,
+  heading?: number | null,
+  fieldOfView?: number | null
+) {
   if (heading == null || !Number.isFinite(heading)) {
     clearCone(map);
     return;
@@ -328,7 +334,13 @@ function clearCone(map: maplibregl.Map) {
 }
 
 /** A sector from the point: the apex, then the arc from `heading − fov/2` to `heading + fov/2`, closed. */
-export function createSectorGeoJson(lat: number, lon: number, radiusMeters: number, headingDegrees: number, fovDegrees: number): FeatureCollection<Polygon> {
+export function createSectorGeoJson(
+  lat: number,
+  lon: number,
+  radiusMeters: number,
+  headingDegrees: number,
+  fovDegrees: number
+): FeatureCollection<Polygon> {
   const steps = 24;
   const earthRadius = 6_371_000;
   const centerLatRad = (lat * Math.PI) / 180;

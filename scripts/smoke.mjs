@@ -79,7 +79,9 @@ function buildFixture(baseJpeg) {
 // containers, the agent sandbox); without it the locally installed Chrome is used as before.
 const browserPath = process.env.SMOKE_BROWSER_PATH;
 const browser = await chromium.launch(
-  browserPath ? { executablePath: browserPath, headless: true, args: ['--no-sandbox'] } : { channel: 'chrome', headless: true }
+  browserPath
+    ? { executablePath: browserPath, headless: true, args: ['--no-sandbox'] }
+    : { channel: 'chrome', headless: true }
 );
 try {
   const page = await browser.newPage({ acceptDownloads: true });
@@ -105,14 +107,20 @@ try {
   });
   // No upstream calls: every Function answers as if the upstream failed, the UI shows «unavailable».
   await page.route('**/api/**', (route) =>
-    route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'upstream-failed' }) })
+    route.fulfill({
+      status: 502,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: false, error: 'upstream-failed' })
+    })
   );
 
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.locator('#hero-title').waitFor();
   const fixture = buildFixture(await drawBaseJpeg(page));
 
-  await page.locator('input[type="file"]').setInputFiles({ name: 'IMG_0042.jpg', mimeType: 'image/jpeg', buffer: fixture });
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: 'IMG_0042.jpg', mimeType: 'image/jpeg', buffer: fixture });
   await page.locator('#sec-scene').waitFor();
   await page.locator('#sec-story').waitFor();
   await page.locator('#sec-cleanup').waitFor();
@@ -132,7 +140,10 @@ try {
   if (bytes.includes(Buffer.from('Exif\0\0', 'latin1'))) fail('an Exif segment survived the export');
   if (bytes.includes(Buffer.from('SEFT', 'latin1'))) fail('the Samsung trailer survived the export');
   // The lossless path keeps the scan bytes: the export ends with the same entropy data as the fixture.
-  const tail = fixture.subarray(fixture.lastIndexOf(Buffer.from([0xff, 0xd9])) - 64, fixture.lastIndexOf(Buffer.from([0xff, 0xd9])) + 2);
+  const tail = fixture.subarray(
+    fixture.lastIndexOf(Buffer.from([0xff, 0xd9])) - 64,
+    fixture.lastIndexOf(Buffer.from([0xff, 0xd9])) + 2
+  );
   if (!bytes.includes(tail)) fail('the picture bytes were re-encoded on the metadata-only path');
 
   const verify = page.locator('.fy-verify');
@@ -155,10 +166,12 @@ try {
   const fullBytes = readFileSync(fullPath);
   if (fullBytes[0] !== 0xff || fullBytes[1] !== 0xd8) fail('the «apply all» download is not a JPEG');
   if (fullBytes.includes(Buffer.from('Exif\0\0', 'latin1'))) fail('an Exif segment survived the «apply all» export');
-  if (fullBytes.includes(tail)) fail('the «apply all» export kept the original picture bytes instead of re-encoding them');
+  if (fullBytes.includes(tail))
+    fail('the «apply all» export kept the original picture bytes instead of re-encoding them');
   await verify.waitFor();
   const fullText = (await verify.textContent()) ?? '';
-  if (!/осталось 0|0 left|0 ta|0 qoldi/.test(fullText)) fail(`unexpected verification text after «apply all»: ${fullText}`);
+  if (!/осталось 0|0 left|0 ta|0 qoldi/.test(fullText))
+    fail(`unexpected verification text after «apply all»: ${fullText}`);
   // The verification's own lines: the anti-search card carries a status hint about «64 bits» too.
   const phashLine = page.locator('.fy-verify-extra', { hasText: /из 64 бит|of 64 bits|64 bitdan/ });
   await phashLine.waitFor();

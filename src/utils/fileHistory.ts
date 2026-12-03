@@ -15,7 +15,8 @@ import { hammingDistance, PHASH_SAME_PICTURE } from './phash';
  * Pure; the component maps events to text.
  */
 
-export type FileEventKind = 'shot' | 'modified' | 'resized' | 'messenger' | 'stripped' | 'signed' | 'ai' | 'disk' | 'thumbnail';
+export type FileEventKind =
+  'shot' | 'modified' | 'resized' | 'messenger' | 'stripped' | 'signed' | 'ai' | 'disk' | 'thumbnail';
 
 export interface FileEvent {
   kind: FileEventKind;
@@ -109,7 +110,9 @@ export function buildFileHistory(input: FileHistoryInput): FileEvent[] {
   if (shot || device) events.push({ kind: 'shot', at: shot, agent: device });
 
   // 2. Modified: ModifyDate later than DateTimeOriginal means the file was written again.
-  const modified = wallClockOf(pickTag(exif, ['ModifyDate', 'modifyDate'])) ?? wallClockOf(pickTag(xmp, ['ModifyDate', 'MetadataDate']));
+  const modified =
+    wallClockOf(pickTag(exif, ['ModifyDate', 'modifyDate'])) ??
+    wallClockOf(pickTag(xmp, ['ModifyDate', 'MetadataDate']));
   const software = editing?.software.length ? editing.software.join(', ') : null;
   if (modified) {
     const modifiedMs = wallClockAsUtcDate(parseWallClock(modified)!).getTime();
@@ -130,7 +133,13 @@ export function buildFileHistory(input: FileHistoryInput): FileEvent[] {
     const pixels = width * height;
     // Orientation may swap the sides; compare the area with a 2 % tolerance.
     if (pixels < exifPixels * 0.98) {
-      events.push({ kind: 'resized', at: null, agent: null, from: { width: exifWidth, height: exifHeight }, to: { width, height } });
+      events.push({
+        kind: 'resized',
+        at: null,
+        agent: null,
+        from: { width: exifWidth, height: exifHeight },
+        to: { width, height }
+      });
     }
   }
 
@@ -147,7 +156,11 @@ export function buildFileHistory(input: FileHistoryInput): FileEvent[] {
   if (credentials) {
     const signer = credentials.issuer ?? credentials.generator ?? 'C2PA';
     if (credentials.generative !== 'none') {
-      events.push({ kind: 'ai', at: credentials.signedAt ?? null, agent: credentials.generativeAgents[0] ?? credentials.generator ?? signer });
+      events.push({
+        kind: 'ai',
+        at: credentials.signedAt ?? null,
+        agent: credentials.generativeAgents[0] ?? credentials.generator ?? signer
+      });
     }
     events.push({ kind: 'signed', at: credentials.signedAt ?? null, agent: signer });
   } else if (editing && (editing.aiScope === 'generated' || editing.aiScope === 'edited')) {
@@ -167,7 +180,9 @@ export function buildFileHistory(input: FileHistoryInput): FileEvent[] {
     const distance = thumbnail.phash && phash ? hammingDistance(thumbnail.phash, phash) : null;
     const thumbRatio = thumbnail.width / Math.max(1, thumbnail.height);
     const ratio = width / Math.max(1, height);
-    const ratioMatches = Math.abs(thumbRatio - ratio) / Math.max(ratio, thumbRatio) <= 0.06 || Math.abs(thumbRatio - 1 / ratio) / Math.max(1 / ratio, thumbRatio) <= 0.06;
+    const ratioMatches =
+      Math.abs(thumbRatio - ratio) / Math.max(ratio, thumbRatio) <= 0.06 ||
+      Math.abs(thumbRatio - 1 / ratio) / Math.max(1 / ratio, thumbRatio) <= 0.06;
     // A different aspect ratio is a crop whatever the hashes say; with matching proportions the
     // hashes decide, and without them the comparison is reported as not made, not as a match.
     const same = !ratioMatches ? false : distance == null ? null : distance <= PHASH_SAME_PICTURE;

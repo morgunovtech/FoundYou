@@ -76,7 +76,12 @@ describe('blurManualMasks', () => {
   });
 
   it('a two-point stroke is a band, not a dab and not a hairline', () => {
-    const c = run([mask([{ x: 100, y: 100 }, { x: 108, y: 104 }])]);
+    const c = run([
+      mask([
+        { x: 100, y: 100 },
+        { x: 108, y: 104 }
+      ])
+    ]);
     expect(c).toContain('c2.moveTo(100,100)');
     expect(c).toContain('c2.lineTo(108,104)');
     expect(c).toContain('c2.stroke()');
@@ -89,7 +94,13 @@ describe('blurManualMasks', () => {
      * a name tag enclosed a sliver, and measured in Chromium it changed about a tenth of the pixels
      * the overlay had painted over. The overlay draws a stroke; so does the mask now.
      */
-    const c = run([mask([{ x: 10, y: 10 }, { x: 90, y: 20 }, { x: 60, y: 80 }])]);
+    const c = run([
+      mask([
+        { x: 10, y: 10 },
+        { x: 90, y: 20 },
+        { x: 60, y: 80 }
+      ])
+    ]);
     expect(c).toContain('c2.lineWidth=40');
     expect(c).toContain('c2.lineCap=round');
     expect(c).toContain('c2.lineJoin=round');
@@ -116,6 +127,11 @@ describe('blurManualMasks', () => {
 /** Guards the assumption the recorders rest on: the function bails out before touching the context. */
 it('does not call into the context for an empty mask list', () => {
   const draw = vi.fn();
-  blurManualMasks({ canvas: { width: 10, height: 10 }, save: draw } as unknown as CanvasRenderingContext2D, {} as CanvasImageSource, [], 1);
+  blurManualMasks(
+    { canvas: { width: 10, height: 10 }, save: draw } as unknown as CanvasRenderingContext2D,
+    {} as CanvasImageSource,
+    [],
+    1
+  );
   expect(draw).not.toHaveBeenCalled();
 });

@@ -94,7 +94,16 @@ const EXIF_BEARING = /(jpeg|jpg|heic|heif|avif|tiff)/i;
 const SMALL_JPEG_MAX_SIDE = 1600;
 
 /** Platforms whose save pattern means the picture went through them (a camera platform is where it was taken). */
-const MESSENGERS = new Set(['Telegram', 'Signal', 'WhatsApp', 'Viber', 'Facebook Messenger', 'Instagram', 'VK', 'Discord']);
+const MESSENGERS = new Set([
+  'Telegram',
+  'Signal',
+  'WhatsApp',
+  'Viber',
+  'Facebook Messenger',
+  'Instagram',
+  'VK',
+  'Discord'
+]);
 
 export function judgeOrigin(input: OriginInput): OriginJudgement {
   const reasons: OriginReason[] = [];
@@ -106,7 +115,8 @@ export function judgeOrigin(input: OriginInput): OriginJudgement {
     return { verdict: 'screenshot', confidence: 'high', platforms: [], reasons: ['screenshot'] };
   }
 
-  const namedMessenger = input.filename.platform && MESSENGERS.has(input.filename.platform) ? input.filename.platform : null;
+  const namedMessenger =
+    input.filename.platform && MESSENGERS.has(input.filename.platform) ? input.filename.platform : null;
   const size = matchMessengerSize(input.width, input.height);
   const platforms = namedMessenger ? [namedMessenger] : size ? size.platforms : [];
 
@@ -134,7 +144,12 @@ export function judgeOrigin(input: OriginInput): OriginJudgement {
     }
     // Something dropped the camera block and left no name: an editor's «export for web», a site, a
     // screenshot tool saving JPEG. The stripped detector's own evidence says how sure that is.
-    return { verdict: 'stripped', confidence: smallJpeg || input.stripped.stripped ? 'medium' : 'low', platforms: [], reasons };
+    return {
+      verdict: 'stripped',
+      confidence: smallJpeg || input.stripped.stripped ? 'medium' : 'low',
+      platforms: [],
+      reasons
+    };
   }
 
   reasons.push('camera-exif');

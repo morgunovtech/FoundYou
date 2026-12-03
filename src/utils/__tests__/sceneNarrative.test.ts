@@ -78,8 +78,8 @@ describe('generateSceneNarrative', () => {
 
   it('describes objects on the left and right', () => {
     const dets = [
-      box('car', 50, 400, 150, 100),   // left, small
-      box('dog', 800, 500, 80, 60),     // right, small
+      box('car', 50, 400, 150, 100), // left, small
+      box('dog', 800, 500, 80, 60) // right, small
     ];
     const result = generateSceneNarrative({ detections: dets, imageWidth: IMG_W, imageHeight: IMG_H, lang: 'en' });
     expect(result).toContain('left');
@@ -87,17 +87,17 @@ describe('generateSceneNarrative', () => {
   });
 
   it('groups multiple same-label detections', () => {
-    const dets = [
-      box('person', 100, 100, 50, 80),
-      box('person', 200, 100, 50, 80),
-      box('person', 300, 100, 50, 80),
-    ];
+    const dets = [box('person', 100, 100, 50, 80), box('person', 200, 100, 50, 80), box('person', 300, 100, 50, 80)];
     const result = generateSceneNarrative({ detections: dets, imageWidth: IMG_W, imageHeight: IMG_H, lang: 'en' });
     expect(result).toContain('3 people');
   });
 
   it('mentions objects between 0.4 and 0.5 as possible, people not', () => {
-    const dets = [box('person', 350, 100, 300, 500), box('dog', 700, 500, 200, 150, 0.45), box('person', 50, 500, 100, 200, 0.45)];
+    const dets = [
+      box('person', 350, 100, 300, 500),
+      box('dog', 700, 500, 200, 150, 0.45),
+      box('person', 50, 500, 100, 200, 0.45)
+    ];
     const ru = generateSceneNarrative({ detections: dets, imageWidth: IMG_W, imageHeight: IMG_H, lang: 'ru' });
     expect(ru).toBe('На переднем плане в центре — человек. Справа — возможно, собака.');
     const en = generateSceneNarrative({ detections: dets, imageWidth: IMG_W, imageHeight: IMG_H, lang: 'en' });
@@ -126,9 +126,7 @@ describe('generateSceneNarrative', () => {
   });
 
   it('adds total count suffix for many objects', () => {
-    const dets = Array.from({ length: 7 }, (_, i) =>
-      box('person', 100 + i * 80, 200, 40, 60)
-    );
+    const dets = Array.from({ length: 7 }, (_, i) => box('person', 100 + i * 80, 200, 40, 60));
     const result = generateSceneNarrative({ detections: dets, imageWidth: IMG_W, imageHeight: IMG_H, lang: 'en' });
     expect(result).toContain('7 objects detected in total');
   });
@@ -136,7 +134,7 @@ describe('generateSceneNarrative', () => {
   it('distinguishes foreground and background by size', () => {
     const dets = [
       box('person', 300, 100, 400, 600), // large → foreground
-      box('car', 50, 600, 80, 50),       // small → background
+      box('car', 50, 600, 80, 50) // small → background
     ];
     const result = generateSceneNarrative({ detections: dets, imageWidth: IMG_W, imageHeight: IMG_H, lang: 'en' });
     expect(result).toContain('foreground');

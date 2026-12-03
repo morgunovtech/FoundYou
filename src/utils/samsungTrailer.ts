@@ -144,7 +144,11 @@ export function blocksOutsideTail(tail: Uint8Array, fileSize: number): Directory
  * offset. Without a head such a block is known by size only: one larger than the whole tail
  * window can only be the Motion Photo video; a smaller one is listed as unknown.
  */
-export function parseSamsungTrailer(tail: Uint8Array, fileSize = tail.length, heads?: Map<number, Uint8Array>): SamsungTrailer | null {
+export function parseSamsungTrailer(
+  tail: Uint8Array,
+  fileSize = tail.length,
+  heads?: Map<number, Uint8Array>
+): SamsungTrailer | null {
   const directory = readDirectory(tail, fileSize);
   if (!directory) return null;
   const n = tail.length;

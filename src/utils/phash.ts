@@ -93,11 +93,13 @@ export function hammingDistance(a: string, b: string): number | null {
 }
 
 function sourceSize(source: CanvasImageSource): { width: number; height: number } {
-  if (source instanceof HTMLImageElement) return { width: source.naturalWidth || source.width, height: source.naturalHeight || source.height };
-  if (typeof VideoFrame !== 'undefined' && source instanceof VideoFrame) return { width: source.displayWidth, height: source.displayHeight };
+  if (source instanceof HTMLImageElement)
+    return { width: source.naturalWidth || source.width, height: source.naturalHeight || source.height };
+  if (typeof VideoFrame !== 'undefined' && source instanceof VideoFrame)
+    return { width: source.displayWidth, height: source.displayHeight };
   const any = source as { width?: number | SVGAnimatedLength; height?: number | SVGAnimatedLength };
-  const width = typeof any.width === 'number' ? any.width : any.width?.baseVal.value ?? 0;
-  const height = typeof any.height === 'number' ? any.height : any.height?.baseVal.value ?? 0;
+  const width = typeof any.width === 'number' ? any.width : (any.width?.baseVal.value ?? 0);
+  const height = typeof any.height === 'number' ? any.height : (any.height?.baseVal.value ?? 0);
   return { width, height };
 }
 

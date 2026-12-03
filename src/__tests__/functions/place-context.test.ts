@@ -2,7 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequest } from '../../../functions/api/place-context';
 import type { ApiResponse, PlaceContextResult } from '../../../src/types/api';
 import { call, callJson, fetchCall, installCaches, jsonResponse, mockFetch, urlOf } from './_harness';
-import { COUNT_SEPARATOR, CONTEXT_ELEMENTS, POI_ELEMENTS, SURVEILLANCE_ELEMENTS, TASHKENT, overpassPayload, type FakeElement } from './_overpassFixture';
+import {
+  COUNT_SEPARATOR,
+  CONTEXT_ELEMENTS,
+  POI_ELEMENTS,
+  SURVEILLANCE_ELEMENTS,
+  TASHKENT,
+  overpassPayload,
+  type FakeElement
+} from './_overpassFixture';
 
 const PATH = '/api/place-context';
 
@@ -88,7 +96,13 @@ describe('place-context: what kind of place this is', () => {
   });
 
   it('a metro station is a metro station, not a railway one', async () => {
-    const metro: FakeElement = { type: 'node', id: 90, lat: 41.3114, lon: 69.2798, tags: { railway: 'station', station: 'subway', name: 'Bodomzor' } };
+    const metro: FakeElement = {
+      type: 'node',
+      id: 90,
+      lat: 41.3114,
+      lon: 69.2798,
+      tags: { railway: 'station', station: 'subway', name: 'Bodomzor' }
+    };
     mockFetch(async () => jsonResponse(payload([metro], [])));
     const { body } = await callJson<ApiResponse<PlaceContextResult>>(onRequest, urlOf(PATH, TASHKENT));
     expect(body.data!.transport).toEqual([{ kind: 'station:subway', name: 'Bodomzor', distance: expect.any(Number) }]);
@@ -103,10 +117,18 @@ describe('place-context: what kind of place this is', () => {
 });
 
 describe('place-context: how many people live here', () => {
-  const place = (tags: Record<string, string>): FakeElement => ({ type: 'node', id: 90, lat: 41.3112, lon: 69.2797, tags });
+  const place = (tags: Record<string, string>): FakeElement => ({
+    type: 'node',
+    id: 90,
+    lat: 41.3112,
+    lon: 69.2797,
+    tags
+  });
 
   it('reads the population off the nearest settlement OSM records one for', async () => {
-    mockFetch(async () => jsonResponse(payload(CONTEXT_ELEMENTS, [place({ place: 'city', name: 'Ташкент', population: '2860000' })])));
+    mockFetch(async () =>
+      jsonResponse(payload(CONTEXT_ELEMENTS, [place({ place: 'city', name: 'Ташкент', population: '2860000' })]))
+    );
     const { body } = await callJson<ApiResponse<PlaceContextResult>>(onRequest, urlOf(PATH, TASHKENT));
     expect(body.data!.population).toBe(2_860_000);
     expect(body.data!.placeName).toBe('Ташкент');
@@ -114,7 +136,9 @@ describe('place-context: how many people live here', () => {
   });
 
   it('accepts the spaced form OSM sometimes carries', async () => {
-    mockFetch(async () => jsonResponse(payload(CONTEXT_ELEMENTS, [place({ place: 'village', name: 'Чимган', population: '1 240' })])));
+    mockFetch(async () =>
+      jsonResponse(payload(CONTEXT_ELEMENTS, [place({ place: 'village', name: 'Чимган', population: '1 240' })]))
+    );
     const { body } = await callJson<ApiResponse<PlaceContextResult>>(onRequest, urlOf(PATH, TASHKENT));
     expect(body.data!.population).toBe(1240);
   });
@@ -122,7 +146,9 @@ describe('place-context: how many people live here', () => {
   it('refuses a population that is not a count', async () => {
     // «около 800», «0», a decade of vandalism: better no row than an invented number.
     for (const [index, bad] of ['около 800', '0', '-5', '999000000'].entries()) {
-      mockFetch(async () => jsonResponse(payload(CONTEXT_ELEMENTS, [place({ place: 'village', name: 'X', population: bad })])));
+      mockFetch(async () =>
+        jsonResponse(payload(CONTEXT_ELEMENTS, [place({ place: 'village', name: 'X', population: bad })]))
+      );
       const { body } = await callJson<ApiResponse<PlaceContextResult>>(
         onRequest,
         urlOf(PATH, { lat: `41.31${20 + index}`, lon: '69.2797' })
@@ -135,7 +161,13 @@ describe('place-context: how many people live here', () => {
     mockFetch(async () =>
       jsonResponse(
         payload(CONTEXT_ELEMENTS, [
-          { type: 'node', id: 91, lat: 41.3150, lon: 69.2797, tags: { place: 'city', name: 'Дальний', population: '500000' } },
+          {
+            type: 'node',
+            id: 91,
+            lat: 41.315,
+            lon: 69.2797,
+            tags: { place: 'city', name: 'Дальний', population: '500000' }
+          },
           place({ place: 'suburb', name: 'Ближний', population: '12000' })
         ])
       )
@@ -146,7 +178,17 @@ describe('place-context: how many people live here', () => {
 
   it('ignores a settlement beyond the radius', async () => {
     mockFetch(async () =>
-      jsonResponse(payload(CONTEXT_ELEMENTS, [{ type: 'node', id: 92, lat: 41.35, lon: 69.2797, tags: { place: 'city', name: 'Далеко', population: '500000' } }]))
+      jsonResponse(
+        payload(CONTEXT_ELEMENTS, [
+          {
+            type: 'node',
+            id: 92,
+            lat: 41.35,
+            lon: 69.2797,
+            tags: { place: 'city', name: 'Далеко', population: '500000' }
+          }
+        ])
+      )
     );
     const { body } = await callJson<ApiResponse<PlaceContextResult>>(onRequest, urlOf(PATH, TASHKENT));
     expect(body.data!.population).toBeUndefined();

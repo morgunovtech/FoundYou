@@ -117,7 +117,11 @@ const DETAILED_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
  * A `Date` or zoned ISO string is treated as an instant and rendered in `timeZone` (or the
  * viewer's zone) — legacy behaviour kept for callers that have no wall-clock.
  */
-export function formatDetailedDate(value: string | Date | undefined, locale?: string, timeZone?: string): string | undefined {
+export function formatDetailedDate(
+  value: string | Date | undefined,
+  locale?: string,
+  timeZone?: string
+): string | undefined {
   if (!value) return undefined;
 
   if (typeof value === 'string' && !hasZoneDesignator(value)) {
@@ -157,7 +161,9 @@ export function formatCompactDate(value: string | Date | undefined, locale?: str
   if (typeof value === 'string' && !hasZoneDesignator(value)) {
     const parts = parseWallClock(value);
     if (!parts) return undefined;
-    return new Intl.DateTimeFormat(locale, { ...COMPACT_DATE_OPTIONS, timeZone: 'UTC' }).format(wallClockAsUtcDate(parts));
+    return new Intl.DateTimeFormat(locale, { ...COMPACT_DATE_OPTIONS, timeZone: 'UTC' }).format(
+      wallClockAsUtcDate(parts)
+    );
   }
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return undefined;
@@ -181,7 +187,7 @@ export function describeFileType(mime: string, fileName?: string): { typeKey: Fi
   const normalized = mime.toLowerCase();
   const typeKey: FileTypeKey = normalized.startsWith('image/') ? 'fileTypeImage' : 'fileTypeUnknown';
   const extension = fileName?.split('.').pop();
-  const fallback = extension ? extension.toUpperCase() : mime.split('/')[1]?.toUpperCase() ?? mime;
+  const fallback = extension ? extension.toUpperCase() : (mime.split('/')[1]?.toUpperCase() ?? mime);
   const format = MIME_FORMATS[normalized] ?? fallback;
   return { typeKey, format };
 }

@@ -116,7 +116,13 @@ export function guessHome(input: HomeGuessInput): HomeGuess {
 
   const score = [...forSignals, ...againstSignals].reduce((sum, signal) => sum + signal.weight, 0);
   const verdict: HomeVerdict =
-    score >= HOME_LIKELY ? 'likely' : score >= HOME_POSSIBLE ? 'possible' : score <= HOME_UNLIKELY ? 'unlikely' : 'undecided';
+    score >= HOME_LIKELY
+      ? 'likely'
+      : score >= HOME_POSSIBLE
+        ? 'possible'
+        : score <= HOME_UNLIKELY
+          ? 'unlikely'
+          : 'undecided';
 
   return { verdict, score, for: forSignals, against: againstSignals };
 }

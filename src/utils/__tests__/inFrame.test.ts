@@ -23,7 +23,12 @@ describe('bearingOffset', () => {
   });
 
   it('stays inside (−180, 180]', () => {
-    for (const [from, to] of [[0, 180], [0, 181], [270, 89], [45, 225]]) {
+    for (const [from, to] of [
+      [0, 180],
+      [0, 181],
+      [270, 89],
+      [45, 225]
+    ]) {
       const offset = bearingOffset(from, to);
       expect(offset).toBeGreaterThan(-181);
       expect(offset).toBeLessThanOrEqual(180);

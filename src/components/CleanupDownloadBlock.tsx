@@ -103,7 +103,8 @@ const QUALITY_PERCENT: Record<Exclude<QualityMode, 'match'>, number> = {
 
 /** The percentage shown for a mode; «match» is the source's own quality, clamped as the encoder clamps it. */
 function qualityPercentOf(mode: QualityMode, sourceQuality: number | null): number {
-  if (mode === 'match') return sourceQuality != null ? Math.min(95, Math.max(50, Math.round(sourceQuality))) : QUALITY_PERCENT.medium;
+  if (mode === 'match')
+    return sourceQuality != null ? Math.min(95, Math.max(50, Math.round(sourceQuality))) : QUALITY_PERCENT.medium;
   return QUALITY_PERCENT[mode];
 }
 
@@ -203,7 +204,8 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     if (!(blurTargetCount > 0 && !detectionUnavailable)) {
       rows.push({ label: t('hideFacesLabel'), state: detectionUnavailable ? t('hideUnavailable') : t('hideNone') });
     }
-    if (ocrRegionCount === 0) rows.push({ label: t('hideTextLabel'), state: ocrPending ? t('hideScanning') : t('hideNone') });
+    if (ocrRegionCount === 0)
+      rows.push({ label: t('hideTextLabel'), state: ocrPending ? t('hideScanning') : t('hideNone') });
     if (plateCount === 0) rows.push({ label: t('hidePlatesLabel'), state: t('hideNone') });
     if (qrCount === 0) rows.push({ label: t('hideQrLabel'), state: qrPending ? t('hideScanning') : t('hideNone') });
     if (documentCount === 0) {
@@ -218,11 +220,22 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
       // Only the first label keeps its capital; «QR-коды» keeps its own, an acronym is not a word.
       labels: labels.map((label, index) => (index === 0 ? label : uncapitalizeWord(label))).join(', ')
     }));
-  }, [blurTargetCount, detectionUnavailable, ocrRegionCount, ocrPending, plateCount, qrCount, qrPending, documentCount, t]);
+  }, [
+    blurTargetCount,
+    detectionUnavailable,
+    ocrRegionCount,
+    ocrPending,
+    plateCount,
+    qrCount,
+    qrPending,
+    documentCount,
+    t
+  ]);
 
   /** The copy is written as PNG (asked for, or the source is PNG): no quality knob applies. */
   const outputLossless =
-    outputFormat === 'png' || (outputFormat === 'original' && (fileInfo?.originalMimeType ?? fileInfo?.mimeType) === 'image/png');
+    outputFormat === 'png' ||
+    (outputFormat === 'original' && (fileInfo?.originalMimeType ?? fileInfo?.mimeType) === 'image/png');
 
   const estimatedLabel = useMemo(() => {
     if (estimatedSize != null) {
@@ -265,7 +278,18 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     if (blurDocuments && documentCount > 0) parts.push(t('privacyDiffBlurDocuments', { count: documentCount }));
     if (manualMasks.length > 0) parts.push(t('privacyDiffBlurManual', { count: manualMasks.length }));
     return parts.length > 0 ? parts.join(' ') : t('privacyDiffBlurNone');
-  }, [blurFaces, blurPlates, plateCount, blurQr, qrCount, blurDocuments, documentCount, manualMasks.length, blurTargetCount, t]);
+  }, [
+    blurFaces,
+    blurPlates,
+    plateCount,
+    blurQr,
+    qrCount,
+    blurDocuments,
+    documentCount,
+    manualMasks.length,
+    blurTargetCount,
+    t
+  ]);
 
   const renameSummary = useMemo(() => {
     if (!fileInfo) return t('privacyDiffRenameOff', { name: t('emptyValue') });
@@ -701,7 +725,11 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
                   <option value="low">{t('qualityMode_low')}</option>
                   <option value="medium">{t('qualityMode_medium')}</option>
                   {/* Re-encode at the source's own quality: a copy at 90 % of an 80 % original was bigger than it. */}
-                  {sourceQuality != null ? <option value="match">{t('qualityMode_match', { percent: qualityPercentOf('match', sourceQuality) })}</option> : null}
+                  {sourceQuality != null ? (
+                    <option value="match">
+                      {t('qualityMode_match', { percent: qualityPercentOf('match', sourceQuality) })}
+                    </option>
+                  ) : null}
                   <option value="original">{t('qualityMode_original')}</option>
                 </select>
               </span>
@@ -746,12 +774,16 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
               {outputLossless
                 ? t('sizeLabelLossless', {
                     size: estimatedLabel,
-                    original: fileInfo ? formatBytesPrecise(fileInfo.originalSizeBytes ?? fileInfo.sizeBytes) : t('emptyValue')
+                    original: fileInfo
+                      ? formatBytesPrecise(fileInfo.originalSizeBytes ?? fileInfo.sizeBytes)
+                      : t('emptyValue')
                   })
                 : t('qualityPercentLabel', {
                     percent: qualityPercentOf(qualityMode, sourceQuality),
                     size: estimatedLabel,
-                    original: fileInfo ? formatBytesPrecise(fileInfo.originalSizeBytes ?? fileInfo.sizeBytes) : t('emptyValue')
+                    original: fileInfo
+                      ? formatBytesPrecise(fileInfo.originalSizeBytes ?? fileInfo.sizeBytes)
+                      : t('emptyValue')
                   })}
             </span>
             <p className="fy-hint">{t('qualityHint')}</p>
@@ -800,7 +832,11 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
             ) : null}
             {documentCount > 0 ? (
               <label className="fy-check">
-                <input type="checkbox" checked={blurDocuments} onChange={(event) => setBlurDocuments(event.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={blurDocuments}
+                  onChange={(event) => setBlurDocuments(event.target.checked)}
+                />
                 <span>{t('blurDocuments', { count: documentCount })}</span>
               </label>
             ) : null}
@@ -812,7 +848,11 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
             ))}
             {emptyTargetLines.length > 0 ? <p className="fy-hint">{t('hideNoneHint')}</p> : null}
             <label className="fy-check">
-              <input type="checkbox" checked={manualMaskMode} onChange={(event) => setManualMaskMode(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={manualMaskMode}
+                onChange={(event) => setManualMaskMode(event.target.checked)}
+              />
               <span>{t('manualMaskToggle')}</span>
             </label>
             {showBlurStrength ? (
@@ -839,13 +879,20 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
           <div className="fy-card">
             <h3 className="v4-h3">{t('searchProtectionTitle')}</h3>
             <label className="fy-check">
-              <input type="checkbox" checked={antiSearchEnabled} onChange={(event) => setAntiSearchEnabled(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={antiSearchEnabled}
+                onChange={(event) => setAntiSearchEnabled(event.target.checked)}
+              />
               <span>{t('antiSearchLabel')}</span>
             </label>
             <p className="fy-hint" role="status">
               {antiSearchEnabled
                 ? antiSearchDistance != null
-                  ? t('antiSearchActiveMeasured', { bits: antiSearchTargetBits(antiSearchLevel), distance: antiSearchDistance })
+                  ? t('antiSearchActiveMeasured', {
+                      bits: antiSearchTargetBits(antiSearchLevel),
+                      distance: antiSearchDistance
+                    })
                   : t('antiSearchActiveHint', { bits: antiSearchTargetBits(antiSearchLevel) })
                 : t('antiSearchOffHint')}
             </p>
@@ -868,7 +915,11 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
               </div>
             ) : null}
             <label className="fy-check">
-              <input type="checkbox" checked={mirrorEnabled} onChange={(event) => setMirrorEnabled(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={mirrorEnabled}
+                onChange={(event) => setMirrorEnabled(event.target.checked)}
+              />
               <span>{t('mirrorLabel')}</span>
             </label>
             <p className="fy-hint">{t('antiSearchWhat')}</p>
@@ -878,7 +929,11 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
           <div className="fy-card">
             <h3 className="v4-h3">{t('watermarkGroupTitle')}</h3>
             <label className="fy-check">
-              <input type="checkbox" checked={watermarkEnabled} onChange={(event) => setWatermarkEnabled(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={watermarkEnabled}
+                onChange={(event) => setWatermarkEnabled(event.target.checked)}
+              />
               <span>{t('watermarkToggle')}</span>
             </label>
             {watermarkEnabled ? (
@@ -967,7 +1022,6 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
             </ul>
           </div>
         ) : null}
-
 
         <div className="fy-actions">
           <button

@@ -108,7 +108,10 @@ function jdnToIsoDate(jdn: number): string {
 }
 
 /** The two movable holidays that fall inside the given Gregorian year, announced or computed. */
-function movableList(country: string, year: number): Array<{ date: string; localName: string; name: string; approximate?: boolean }> {
+function movableList(
+  country: string,
+  year: number
+): Array<{ date: string; localName: string; name: string; approximate?: boolean }> {
   if (country !== 'UZ') return [];
   const out: Array<{ date: string; localName: string; name: string; approximate?: boolean }> = [];
   for (const [id, holiday] of Object.entries(MOVABLE_UZ)) {
@@ -137,7 +140,12 @@ function hijriYearsFor(gregorianYear: number): number[] {
 function staticList(country: string, year: number): string {
   const entries = STATIC_HOLIDAYS[country] ?? [];
   return JSON.stringify([
-    ...entries.map((entry) => ({ date: `${year}-${entry.md}`, localName: entry.localName, name: entry.name, global: true })),
+    ...entries.map((entry) => ({
+      date: `${year}-${entry.md}`,
+      localName: entry.localName,
+      name: entry.name,
+      global: true
+    })),
     ...movableList(country, year).map((entry) => ({ ...entry, global: true }))
   ]);
 }
@@ -147,7 +155,8 @@ async function produce(country: string, year: number): Promise<Response> {
 
   if (!upstream.ok) {
     // Nager answers 404 for a country it does not know: fall back to the static table (or "no holidays").
-    if (upstream.status === 404) return rawList(staticList(country, year), STATIC_HOLIDAYS[country] ? RAW_TTL : MISS_TTL);
+    if (upstream.status === 404)
+      return rawList(staticList(country, year), STATIC_HOLIDAYS[country] ? RAW_TTL : MISS_TTL);
     return upstream.error;
   }
   // 204 = country not covered by Nager (UZ today): same fallback.

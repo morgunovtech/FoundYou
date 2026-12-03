@@ -32,7 +32,11 @@ export const DeviceRows: React.FC<DeviceRowsProps> = ({ device: d, metadata }) =
       t('deviceFirmware'),
       <>
         <span className="fy-mono">{d.firmware.build}</span>
-        {d.firmware.built ? <span className="fy-muted">{t('deviceFirmwareBuilt', { when: formatMonthYear(d.firmware.built, lang) })}</span> : null}
+        {d.firmware.built ? (
+          <span className="fy-muted">
+            {t('deviceFirmwareBuilt', { when: formatMonthYear(d.firmware.built, lang) })}
+          </span>
+        ) : null}
       </>
     ]);
   }
@@ -41,7 +45,9 @@ export const DeviceRows: React.FC<DeviceRowsProps> = ({ device: d, metadata }) =
       t('deviceReleased'),
       <>
         <span>{formatMonthYear(d.released, lang)}</span>
-        {d.ageAtShotMonths != null ? <span className="fy-muted">{t('deviceAgeAtShot', { age: formatMonthsAge(d.ageAtShotMonths, t) })}</span> : null}
+        {d.ageAtShotMonths != null ? (
+          <span className="fy-muted">{t('deviceAgeAtShot', { age: formatMonthsAge(d.ageAtShotMonths, t) })}</span>
+        ) : null}
         {d.ageNowMonths != null && d.ageNowMonths !== d.ageAtShotMonths ? (
           <span className="fy-muted">{t('deviceAgeNow', { age: formatMonthsAge(d.ageNowMonths, t) })}</span>
         ) : null}
@@ -81,7 +87,10 @@ export const DeviceRows: React.FC<DeviceRowsProps> = ({ device: d, metadata }) =
     rows.push([t('deviceLivePhoto'), apple.livePhoto ? t('deviceLivePhotoYes') : t('answerNo')]);
     if (apple.burst) rows.push([t('deviceBurst'), t('answerYes')]);
     if (apple.captureType || apple.hdr) {
-      const mode = [apple.captureType ? t(CAPTURE_TYPE_KEYS[apple.captureType]) : null, apple.hdr ? t('captureHdr') : null].filter(Boolean);
+      const mode = [
+        apple.captureType ? t(CAPTURE_TYPE_KEYS[apple.captureType]) : null,
+        apple.hdr ? t('captureHdr') : null
+      ].filter(Boolean);
       rows.push([t('deviceCaptureMode'), mode.join(', ')]);
     }
   }
@@ -93,17 +102,27 @@ export const DeviceRows: React.FC<DeviceRowsProps> = ({ device: d, metadata }) =
       rows.push([
         t('deviceSim'),
         <>
-          <span>{country ? t('deviceSimCountry', { country: regionName(country, lang), mcc: samsung.mcc }) : t('deviceSimUnknown', { mcc: samsung.mcc })}</span>
+          <span>
+            {country
+              ? t('deviceSimCountry', { country: regionName(country, lang), mcc: samsung.mcc })
+              : t('deviceSimUnknown', { mcc: samsung.mcc })}
+          </span>
           <span className="fy-muted">{t('deviceSimHint')}</span>
         </>
       ]);
     }
     if (samsung.motionPhotoBytes != null) {
-      rows.push([t('deviceMotionPhoto'), t('deviceMotionPhotoYes', { size: formatBytes(samsung.motionPhotoBytes, lang) })]);
+      rows.push([
+        t('deviceMotionPhoto'),
+        t('deviceMotionPhotoYes', { size: formatBytes(samsung.motionPhotoBytes, lang) })
+      ]);
     }
     rows.push([
       t('deviceTrailer'),
-      t('deviceTrailerValue', { size: formatBytes(samsung.bytes, lang), blocks: samsung.blocks.map((b) => b.name).join(', ') })
+      t('deviceTrailerValue', {
+        size: formatBytes(samsung.bytes, lang),
+        blocks: samsung.blocks.map((b) => b.name).join(', ')
+      })
     ]);
   }
   if (d.source !== 'exif') rows.push([t('deviceSource'), t(DEVICE_SOURCE_KEYS[d.source])]);

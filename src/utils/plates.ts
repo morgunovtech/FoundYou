@@ -24,7 +24,18 @@ const MIN_VEHICLE_SCORE = 0.4;
 
 /** Cyrillic letters that plates share with the Latin alphabet, mapped to their Latin twins. */
 const CYRILLIC_TWINS: Record<string, string> = {
-  А: 'A', В: 'B', Е: 'E', К: 'K', М: 'M', Н: 'H', О: 'O', Р: 'P', С: 'C', Т: 'T', У: 'Y', Х: 'X'
+  А: 'A',
+  В: 'B',
+  Е: 'E',
+  К: 'K',
+  М: 'M',
+  Н: 'H',
+  О: 'O',
+  Р: 'P',
+  С: 'C',
+  Т: 'T',
+  У: 'Y',
+  Х: 'X'
 };
 
 export function normalizePlateText(text: string): string {
@@ -82,7 +93,12 @@ export function findPlateCandidates(
     const text = normalizePlateText(region.text);
     const pattern = looksLikePlate(region.text);
     // On a vehicle Tesseract often misreads the plate, so any short alphanumeric token counts there.
-    const vehicle = vehicles.length > 0 && onVehicle(region, vehicles) && text.length >= 3 && /\d/.test(text) && /^[A-Z0-9]+$/.test(text);
+    const vehicle =
+      vehicles.length > 0 &&
+      onVehicle(region, vehicles) &&
+      text.length >= 3 &&
+      /\d/.test(text) &&
+      /^[A-Z0-9]+$/.test(text);
     if (!pattern && !vehicle) continue;
     out.push({
       x: region.x,

@@ -28,8 +28,16 @@ describe('interpretBody', () => {
   });
 
   it('reports an HTTP failure with its status and whether a retry may help', () => {
-    expect(interpretBody(null, 502, false, isPoiList)).toMatchObject({ ok: false, error: 'status-502', retryable: true });
-    expect(interpretBody(null, 400, false, isPoiList)).toMatchObject({ ok: false, error: 'status-400', retryable: false });
+    expect(interpretBody(null, 502, false, isPoiList)).toMatchObject({
+      ok: false,
+      error: 'status-502',
+      retryable: true
+    });
+    expect(interpretBody(null, 400, false, isPoiList)).toMatchObject({
+      ok: false,
+      error: 'status-400',
+      retryable: false
+    });
     expect(interpretBody({ ok: false, error: 'invalid-coordinates' }, 400, false, isPoiList)).toMatchObject({
       code: 'invalid-coordinates'
     });
