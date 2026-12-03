@@ -141,7 +141,8 @@ Cloudflare Pages собирает и выкладывает `main` через и
 - [docs/adr/0001-heic-decoding-and-metadata-extraction.md](docs/adr/0001-heic-decoding-and-metadata-extraction.md) — почему HEIC декодируется и разбирается в браузере.
 - [docs/audit-2026-09-15.md](docs/audit-2026-09-15.md) — аудит безопасности, производительности, зависимостей, качества кода и отказоустойчивости с планом работ.
 - [CHANGELOG.md](CHANGELOG.md) — история изменений.
-- [CLAUDE.md](CLAUDE.md) — соглашения для работы с кодом (на английском).
+- [CLAUDE.md](CLAUDE.md) — правила работы с кодом (на английском).
+- Справка по частям, с замерами за каждым порогом (на английском): [страницы](docs/pages.md), [дизайн-система](docs/design.md), [Functions](docs/server.md), [разбор фото](docs/analysis.md), [разделы приложения](docs/ui.md), [инварианты приватности](docs/privacy.md), [тесты и отчёты](docs/testing.md).
 
 ---
 Сделал [Семён Моргунов](https://s.morgunov.tech) в паре с Claude Code.
