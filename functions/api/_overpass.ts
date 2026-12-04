@@ -1,4 +1,5 @@
 import { DAY, cacheControl, cacheKey, coordKey, fetchUpstream, json, withCache, type CacheContext } from './_geo';
+import { SEED_CELL, SEED_ELEMENTS } from './_overpassSeed';
 
 export const OVERPASS_TTL = DAY;
 const ENDPOINT = 'https://overpass-api.de/api/interpreter';
@@ -19,7 +20,9 @@ export interface OverpassSets {
   context: OverpassElement[];
 }
 
-export type OverpassResult = { ok: true; sets: OverpassSets; cache: 'HIT' | 'MISS' } | { ok: false; error: Response };
+export type OverpassResult =
+  /** `SEED`: the sample photo's cell, answered from `_overpassSeed.ts` without an upstream call. */
+  { ok: true; sets: OverpassSets; cache: 'HIT' | 'MISS' | 'SEED' } | { ok: false; error: Response };
 
 /**
  * One query for all three endpoints, as three named sets; each `out count;` emits a single
@@ -88,6 +91,11 @@ const inflight = new Map<string, Promise<Shared>>();
 
 export async function loadOverpassSets(context: CacheContext, lat: number, lon: number): Promise<OverpassResult> {
   const [lat4, lon4] = coordKey(lat, lon);
+  // The sample photo's place: a stored answer, so the first screen a visitor sees does not depend
+  // on a public server having a free worker (see `_overpassSeed.ts`).
+  if (lat4 === SEED_CELL[0] && lon4 === SEED_CELL[1]) {
+    return { ok: true, sets: splitSets(SEED_ELEMENTS), cache: 'SEED' };
+  }
   // The version suffix changes whenever the query does, so cells cached under the old query are not served.
   // v4: the `.cctv` set lost the banks and shops on 2026-09-24; a v3 answer cached at the edge
   // for a week would keep listing them under «Камеры наблюдения рядом» at every popular cell.
