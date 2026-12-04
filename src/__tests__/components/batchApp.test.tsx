@@ -31,7 +31,10 @@ const state = vi.hoisted(() => ({
   /** A file the opener refuses from now on, though it may have opened before. */
   refuseName: null as string | null,
   /** While set, a tag read waits for it. */
-  factsGate: null as Promise<void> | null
+  factsGate: null as Promise<void> | null,
+  /** A file whose text reading stays under way until the test ends it, and the way to end it: as a silent engine does. */
+  ocrHoldName: null as string | null,
+  ocrGiveUp: null as (() => void) | null
 }));
 const EMPTY = vi.hoisted(() => ({ detections: [] as never[], codes: [] as never[] }));
 
@@ -132,9 +135,25 @@ vi.mock('../../hooks/useImageAnalysis', () => ({
     settledFile: fileInfo
   })
 }));
-vi.mock('../../hooks/useOCR', () => ({
-  useOCR: () => ({ loading: false, error: null, result: null, progress: null })
-}));
+vi.mock('../../hooks/useOCR', async () => {
+  const { useEffect, useState } = await import('react');
+  const settled = { loading: false, error: null, result: null, progress: null };
+  return {
+    useOCR: (fileInfo: BasicFileInfo | null) => {
+      const [gaveUp, setGaveUp] = useState<BasicFileInfo | null>(null);
+      const held = fileInfo !== null && fileInfo.file.name === state.ocrHoldName;
+      useEffect(() => {
+        if (!held) return undefined;
+        state.ocrGiveUp = () => setGaveUp(fileInfo);
+        return () => {
+          state.ocrGiveUp = null;
+        };
+      }, [held, fileInfo]);
+      if (!held) return settled;
+      return gaveUp === fileInfo ? { ...settled, error: 'ocr-timeout' } : { ...settled, loading: true };
+    }
+  };
+});
 vi.mock('../../hooks/useQrCodes', () => ({ useQrCodes: () => ({ codes: EMPTY.codes, loading: false }) }));
 vi.mock('../../hooks/useContainerSignals', () => {
   const read = { signals: null, settled: true };
@@ -238,6 +257,8 @@ describe('a batch of photos on the page', () => {
     state.release = null;
     state.refuseName = null;
     state.factsGate = null;
+    state.ocrHoldName = null;
+    state.ocrGiveUp = null;
     vi.stubGlobal('Image', FailingImage);
     window.history.replaceState(null, '', '/');
     Element.prototype.scrollIntoView = vi.fn();
@@ -436,6 +457,44 @@ describe('a batch of photos on the page', () => {
     expect(current()).toEqual([null, 'true', null]);
     expect(document.getElementById('batch-walk')).toBeNull();
     expect(strip().every((button) => !button.disabled)).toBe(true);
+  });
+
+  it('with a blur on, the export waits for a photo’s text reading and goes on once the reading is given up', async () => {
+    state.ocrHoldName = 'two.jpg';
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg'), jpeg('three.jpg')]);
+    fireEvent.click(screen.getByText('blur-text'));
+    state.opened = [];
+
+    await act(async () => {
+      fireEvent.click(screen.getByText('clean'));
+      await Promise.resolve();
+    });
+    // The walk stands on the photo whose text is still being read: a copy never leaves without
+    // the blur that was asked for. Before the reading had a time limit, a worker that hung kept
+    // it here until «Остановить».
+    await waitFor(() => expect(state.opened).toEqual(['two.jpg']));
+    await waitFor(() => expect(state.ocrGiveUp).not.toBeNull());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    expect(state.opened).toEqual(['two.jpg']);
+    expect(document.getElementById('batch-walk')).not.toBeNull();
+
+    // The engine went silent and the hook gave the reading up (`ocr-timeout`): the walk goes on
+    // to the next photo and ends.
+    await act(async () => {
+      state.ocrGiveUp?.();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(screen.getByText(ru.batchNothingReady)).toBeTruthy(), { timeout: 4000 });
+    expect(state.opened).toEqual(['two.jpg', 'three.jpg', 'one.jpg']);
+    expect(text('scene')).toBe('one.jpg');
+    expect(document.getElementById('batch-walk')).toBeNull();
   });
 
   it('«Остановить» while the walk is opening the next photo: that photo never reaches the sections', async () => {
