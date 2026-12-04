@@ -125,7 +125,7 @@ describe('the export buttons and a blur the page could not apply', () => {
     const rows = Array.from(container.querySelectorAll('.fy-check--none')).map((row) => row.textContent);
     expect(rows).toEqual([`Лица, текст, номера машин, QR-коды, документы и контакты: ${ru.hideFailed}`]);
     // Nothing is switched on, so there is nothing to warn about next to the buttons.
-    expect(container.textContent).not.toContain('Копия выйдет без этого размытия');
+    expect(container.textContent).not.toContain('Размыто будет только найденное');
   });
 
   it('count a plate as unread when the vehicle search failed, and not once a plate is found', () => {
@@ -136,7 +136,14 @@ describe('the export buttons and a blur the page could not apply', () => {
     expect(rows).toContain(`Лица, номера машин: ${ru.hideFailed}`);
     cleanup();
     const found = renderBlock({ blurPlates: true, detectionFailed: true, plateCount: 1 });
-    expect(found.container.textContent).not.toContain('Копия выйдет без этого размытия');
+    expect(found.container.textContent).not.toContain('Размыто будет только найденное');
+  });
+
+  it('name the text blur when the reading was not whole, even with boxes found', () => {
+    renderBlock({ blurText: true, blurPlates: true, ocrFailed: true, ocrRegionCount: 3, plateCount: 1 });
+    const notice = ru.cleanBlurUnread.replace('{labels}', 'текст, номера машин');
+    expect(screen.getAllByText(notice).length).toBeGreaterThan(0);
+    expect(downloads().every((button) => !button.disabled)).toBe(true);
   });
 
   it('keep «не обнаружено» for a pass that answered', () => {

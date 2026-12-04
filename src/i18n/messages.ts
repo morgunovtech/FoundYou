@@ -445,7 +445,7 @@ export const messages = {
     cleanWaitsForPixels:
       'Выбрано размытие, а фото ещё читается. Кнопки включатся, когда чтение закончится: иначе копия ушла бы без размытия.',
     cleanBlurUnread:
-      'Выбрано размытие, но на этом фото прочитать не удалось: {labels}. Копия выйдет без этого размытия — закройте нужное кистью.',
+      'Выбрано размытие, но прочитать до конца не удалось: {labels}. Размыто будет только найденное — остальное закройте кистью.',
     themeLight: 'Светлая',
     themeDark: 'Тёмная',
     themeAuto: 'Авто',
@@ -1418,7 +1418,7 @@ export const messages = {
     cleanWaitsForPixels:
       'A blur is selected and the photo is still being read. The buttons come back when the reading is done: otherwise the copy would leave without the blur.',
     cleanBlurUnread:
-      'A blur is selected, but this could not be read on the photo: {labels}. The copy will leave without that blur — cover what matters with the brush.',
+      'A blur is selected, but this could not be read to the end: {labels}. Only what was found will be blurred — cover the rest with the brush.',
     themeLight: 'Light',
     themeDark: 'Dark',
     themeAuto: 'Auto',
@@ -2397,7 +2397,7 @@ export const messages = {
     cleanWaitsForPixels:
       'Xiralashtirish tanlangan, rasm esa hali o‘qilmoqda. O‘qish tugagach tugmalar yoqiladi: aks holda nusxa xiralashtirilmasdan chiqib ketardi.',
     cleanBlurUnread:
-      'Xiralashtirish tanlangan, lekin bu rasmda o‘qib bo‘lmadi: {labels}. Nusxa bu xiralashtirishsiz chiqadi — keraklisini mo‘yqalam bilan yoping.',
+      'Xiralashtirish tanlangan, lekin oxirigacha o‘qib bo‘lmadi: {labels}. Faqat topilgani xiralashtiriladi — qolganini mo‘yqalam bilan yoping.',
     themeLight: 'Yorug‘',
     themeDark: 'Qorong‘i',
     themeAuto: 'Avto',

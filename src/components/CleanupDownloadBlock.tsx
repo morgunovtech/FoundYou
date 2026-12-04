@@ -263,13 +263,14 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
 
   /**
    * The blurs that are switched on over a pass that failed, by name. The copy can still be taken —
-   * its metadata go, the brush works — but it leaves without these, and «nothing found» would hide that.
+   * its metadata go, what was found is blurred, the brush works — but the reading behind these is
+   * not whole, and «nothing found» or a count alone would hide that.
    */
   const unreadBlurs = useMemo(() => {
     const labels = [
       blurFaces && (detectionFailed || detectionUnavailable) ? t('hideFacesLabel') : null,
       blurText && ocrFailed ? t('hideTextLabel') : null,
-      blurPlates && plateCount === 0 && (ocrFailed || detectionFailed) ? t('hidePlatesLabel') : null,
+      blurPlates && (ocrFailed || (plateCount === 0 && detectionFailed)) ? t('hidePlatesLabel') : null,
       blurQr && qrFailed ? t('hideQrLabel') : null,
       blurDocuments && ocrFailed ? t('hideDocumentsLabel') : null
     ].filter((label): label is string => label !== null);
