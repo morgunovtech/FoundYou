@@ -79,7 +79,8 @@ vi.mock('../../hooks/useImageFile', () => ({
     error: null,
     warning: null,
     loading: false,
-    processFile: () => Promise.resolve({ status: 'opened' })
+    processFile: () => Promise.resolve({ status: 'opened' }),
+    clearFile: () => undefined
   })
 }));
 vi.mock('../../hooks/useExifMetadata', () => ({

@@ -42,8 +42,8 @@ async function makeStripThumb(file: File): Promise<string | null> {
 }
 
 /**
- * The photos of one upload. For two or more it reads the tags of every file at once (bytes only,
- * no decode, no request) and makes the strip thumbnails one after another. A single photo is a
+ * The photos of one upload. For two or more it reads the tags of every file up front (bytes only,
+ * no decode, no request), one file after another, and makes the strip thumbnails the same way. A single photo is a
  * batch of one and costs nothing here: the page then behaves as it did before batches existed.
  *
  * A file over the size limit is not read at all — no tags, no thumbnail. The page refuses it when
@@ -78,17 +78,23 @@ export function usePhotoBatch() {
       });
     }
 
-    for (const item of readable) {
-      readPhotoFacts(item.file).then(
-        (read) => {
-          if (active) setFacts((current) => ({ ...current, [item.id]: { status: 'ready', facts: read } }));
-        },
-        (err: unknown) => {
+    // One file after another, and none once the batch is replaced: the HEIC tag reader buffers a
+    // whole file, so five reads at once — plus five more of a batch dropped on top — would hold
+    // every one of them in memory together.
+    void (async () => {
+      for (const item of readable) {
+        if (!active) return;
+        let state: BatchFactsState;
+        try {
+          state = { status: 'ready', facts: await readPhotoFacts(item.file) };
+        } catch (err) {
           console.warn('batch-facts', err);
-          if (active) setFacts((current) => ({ ...current, [item.id]: { status: 'failed' } }));
+          state = { status: 'failed' };
         }
-      );
-    }
+        if (!active) return;
+        setFacts((current) => ({ ...current, [item.id]: state }));
+      }
+    })();
 
     void (async () => {
       for (const item of readable) {

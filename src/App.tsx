@@ -315,7 +315,7 @@ const App: React.FC = () => {
     }
   }, [t]);
   const reducedMotion = usePrefersReducedMotion();
-  const { fileInfo, error: fileError, warning: fileWarning, loading, processFile } = useImageFile();
+  const { fileInfo, error: fileError, warning: fileWarning, loading, processFile, clearFile } = useImageFile();
   /*
    * A batch: the files of one upload and the one of them the sections below show. A single file
    * is a batch of one. Nothing is kept per photo but its tags, its strip thumbnail and its brush
@@ -749,15 +749,23 @@ const App: React.FC = () => {
       ?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
   }, [fileError, reducedMotion, isBatch]);
 
-  /** Opens one photo of the batch in the sections below. A refusal is kept with the photo, for the strip. */
+  /**
+   * The photo asked for last that was not refused: the one displayed, or one whose opening is in
+   * flight. When it differs from the displayed photo, an open is pending — and whoever needs the
+   * displayed one to stay (a click on it, the export, «Остановить») opens it again, which is what
+   * supersedes the pending open in `useImageFile`.
+   */
   const lastOpenRef = useRef<string | null>(null);
+  /** Opens one photo of the batch in the sections below. A refusal is kept with the photo, for the strip. */
   const openItem = useCallback(
     async (item: BatchItem): Promise<FileOutcome> => {
       setWantedId(item.id);
+      const before = lastOpenRef.current;
       lastOpenRef.current = item.id;
       const outcome = await processFile(item.file);
       if (outcome.status === 'refused') {
         setUnopened((current) => ({ ...current, [item.id]: outcome.error }));
+        if (lastOpenRef.current === item.id) lastOpenRef.current = before;
       }
       return outcome;
     },
@@ -766,6 +774,8 @@ const App: React.FC = () => {
 
   /** Bumped by whatever ends a batch export: a new upload, «Остановить». A walk checks it after every await. */
   const walkRunRef = useRef(0);
+  /** A batch export is on the page, as of the last render (`handleFiles` reads it before it ends the walk). */
+  const walkingRef = useRef(false);
   const [batchResult, setBatchResult] = useState<{ token: object; entries: BatchExportEntry[] } | null>(null);
 
   /**
@@ -776,6 +786,12 @@ const App: React.FC = () => {
   const handleFiles = useCallback(
     async (files: File[]) => {
       walkRunRef.current += 1;
+      // An export in flight may have left on the page a photo the reader never opened. The
+      // sections come back the moment the walk ends, and `useImageFile` keeps the current photo
+      // while the new one decodes and when it is refused — section 02 would then ask about the
+      // place of that photo. So an upload during an export takes the photo off the page first.
+      if (walkingRef.current) clearFile();
+      lastOpenRef.current = null;
       setWalk(null);
       setPrnuCleanup(false);
       setBlurFaces(false);
@@ -815,14 +831,15 @@ const App: React.FC = () => {
         if (outcome.status !== 'refused') break;
       }
     },
-    [loadBatch, openItem]
+    [loadBatch, openItem, clearFile]
   );
 
   /** The strip: open another photo of the batch. The settings of section 03 stay as they are. */
   const handleOpenItem = useCallback(
     (id: string) => {
       const item = batchItems.find((entry) => entry.id === id);
-      if (!item || id === displayedId) return;
+      // The displayed photo is opened again only while another one is on its way: the last click wins.
+      if (!item || (id === displayedId && lastOpenRef.current === id)) return;
       setNotice(null);
       setManualMaskMode(false);
       void openItem(item);
@@ -1242,6 +1259,7 @@ const App: React.FC = () => {
   // After every render: the page as it now stands, then whoever was waiting for it to change.
   useEffect(() => {
     walkPageRef.current = { displayedId, ready: exportReady, exportCleanFile, unread: unreadTargets, settingsToken };
+    walkingRef.current = walking;
     const waiters = walkWaitersRef.current;
     walkWaitersRef.current = [];
     waiters.forEach((check) => check());
@@ -1279,10 +1297,13 @@ const App: React.FC = () => {
         const outcome = await openItem(start);
         if (walkRunRef.current !== run) return false;
         if (outcome.status === 'opened') await waitForPage(run, (page) => page.displayedId === start.id);
+        // The reader's photo would not open again and the export's last one is still displayed:
+        // the page is left with no photo open rather than with one the reader did not choose.
+        else if (outcome.status === 'refused' && walkPageRef.current?.displayedId !== start.id) clearFile();
       }
       return walkRunRef.current === run;
     },
-    [openItem, waitForPage]
+    [openItem, waitForPage, clearFile]
   );
 
   const runBatchExport = useCallback(async (): Promise<{ token: object; entries: BatchExportEntry[] } | null> => {
@@ -1307,7 +1328,10 @@ const App: React.FC = () => {
 
     for (const [index, item] of order.entries()) {
       setWalk({ done: index, total: order.length, name: item.file.name });
-      if (walkPageRef.current?.displayedId !== item.id) {
+      // «Displayed» is not enough for the photo the walk starts from: a thumbnail the reader
+      // clicked a moment ago may still be opening, and once it lands this photo never comes back
+      // — the walk would wait for it for ever. Opening it again supersedes that open.
+      if (walkPageRef.current?.displayedId !== item.id || lastOpenRef.current !== item.id) {
         if (unopened[item.id]) {
           entries.push(entryFor(item, { failure: 'open' }));
           continue;
@@ -1387,8 +1411,11 @@ const App: React.FC = () => {
     }
     // One file after another, no archive: a ZIP would be a new dependency. A browser may ask
     // before it takes several downloads from one page; the list has a button per file for that.
+    // A new upload in the gap ends it: the files not yet handed over belong to a batch that is gone.
+    const run = walkRunRef.current;
     for (const [index, file] of files.entries()) {
       if (index > 0) await pause(BATCH_DOWNLOAD_GAP_MS);
+      if (walkRunRef.current !== run) return;
       triggerDownload(file);
     }
     const started = t('batchDownloadStarted', { count: files.length });
@@ -1415,7 +1442,9 @@ const App: React.FC = () => {
     const heldNote = held > 0 ? ` ${t('batchHeldBack', { count: held })}` : '';
     // All of them in one sheet where the browser takes this very set; the copies stay in the list
     // either way, so a sheet that needs a fresh tap or refuses the set loses nothing.
+    const run = walkRunRef.current;
     const outcome = await shareFiles(files);
+    if (walkRunRef.current !== run) return; // the batch was replaced while the sheet was open
     switch (outcome) {
       case 'shared':
         setNotice({

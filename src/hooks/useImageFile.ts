@@ -236,11 +236,26 @@ export function useImageFile() {
     [revokeObjectUrl]
   );
 
+  /**
+   * Takes the photo off the page: no file, no message, and an open in flight is superseded. For
+   * the one case where «a refused file leaves the current one intact» would be wrong — the
+   * current one is a photo a batch export opened, not the reader.
+   */
+  const clearFile = useCallback(() => {
+    generationRef.current += 1;
+    revokeObjectUrl();
+    setFileInfo(null);
+    setError(null);
+    setWarning(null);
+    setLoading(false);
+  }, [revokeObjectUrl]);
+
   return {
     fileInfo,
     error,
     warning,
     loading,
-    processFile
+    processFile,
+    clearFile
   };
 }

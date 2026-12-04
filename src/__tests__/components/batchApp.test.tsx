@@ -27,7 +27,11 @@ const state = vi.hoisted(() => ({
   holdName: null as string | null,
   release: null as (() => void) | null,
   /** The newest `processFile` call wins, as in the real hook. */
-  generation: 0
+  generation: 0,
+  /** A file the opener refuses from now on, though it may have opened before. */
+  refuseName: null as string | null,
+  /** While set, a tag read waits for it. */
+  factsGate: null as Promise<void> | null
 }));
 const EMPTY = vi.hoisted(() => ({ detections: [] as never[], codes: [] as never[] }));
 
@@ -57,7 +61,7 @@ vi.mock('../../hooks/useImageFile', async () => {
           });
         }
         if (generation !== state.generation) return { status: 'superseded' };
-        if (file.name.startsWith('broken')) {
+        if (file.name.startsWith('broken') || file.name === state.refuseName) {
           return { status: 'refused', error: { code: 'unsupported-format' } };
         }
         if (file.name.startsWith('huge')) {
@@ -75,7 +79,11 @@ vi.mock('../../hooks/useImageFile', async () => {
         });
         return { status: 'opened' };
       }, []);
-      return { fileInfo, error: null, warning: null, loading: false, processFile };
+      const clearFile = useCallback(() => {
+        state.generation += 1;
+        setFileInfo(null);
+      }, []);
+      return { fileInfo, error: null, warning: null, loading: false, processFile, clearFile };
     }
   };
 });
@@ -92,8 +100,9 @@ vi.mock('../../hooks/useExifMetadata', async (original) => {
   };
 });
 vi.mock('../../utils/photoFacts', () => ({
-  readPhotoFacts: (file: File): Promise<PhotoFacts> => {
+  readPhotoFacts: async (file: File): Promise<PhotoFacts> => {
     state.factsRead.push(file.name);
+    if (state.factsGate) await state.factsGate;
     return file.name.startsWith('unreadable')
       ? Promise.reject(new Error('no tags'))
       : Promise.resolve({
@@ -227,6 +236,8 @@ describe('a batch of photos on the page', () => {
     state.factsRead = [];
     state.holdName = null;
     state.release = null;
+    state.refuseName = null;
+    state.factsGate = null;
     vi.stubGlobal('Image', FailingImage);
     window.history.replaceState(null, '', '/');
     Element.prototype.scrollIntoView = vi.fn();
@@ -461,6 +472,177 @@ describe('a batch of photos on the page', () => {
     expect(text('scene')).toBe('one.jpg');
     expect(text('story')).toBe('one.jpg');
     expect(current()).toEqual(['true', null]);
+  });
+
+  it('a click on the displayed photo while another one is opening: the last click wins', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg')]);
+    state.opened = [];
+    state.holdName = 'two.jpg';
+
+    await open(1);
+    await waitFor(() => expect(state.release).not.toBeNull());
+    await open(0);
+    // The displayed photo was opened again: that is what takes the pending one's place.
+    expect(state.opened).toEqual(['two.jpg', 'one.jpg']);
+
+    await act(async () => {
+      state.release?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(text('scene')).toBe('one.jpg');
+    expect(current()).toEqual(['true', null]);
+  });
+
+  it('an export started while a thumbnail is opening begins by opening its own first photo', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg')]);
+    state.opened = [];
+    state.holdName = 'two.jpg';
+    await open(1);
+    await waitFor(() => expect(state.release).not.toBeNull());
+    const releasePending = state.release;
+    state.holdName = null;
+
+    await act(async () => {
+      fireEvent.click(screen.getByText('clean'));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(screen.getByText(ru.batchNothingReady)).toBeTruthy(), { timeout: 4000 });
+    // The pending click, then the walk: its first photo opened again (not merely «still displayed»,
+    // which the pending open would have ended), the second, and back to the first.
+    expect(state.opened).toEqual(['two.jpg', 'one.jpg', 'two.jpg', 'one.jpg']);
+
+    await act(async () => {
+      releasePending?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(text('scene')).toBe('one.jpg');
+    expect(document.getElementById('batch-walk')).toBeNull();
+  });
+
+  it('an upload during an export: the photo the export opened is off the page while the new one opens', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg')]);
+    // The walk comes back to the first photo at its end; held there, it leaves the second displayed.
+    state.holdName = 'one.jpg';
+    await act(async () => {
+      fireEvent.click(screen.getByText('clean'));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(state.release).not.toBeNull(), { timeout: 4000 });
+    const releaseRestore = state.release;
+    expect(document.getElementById('batch-walk')).not.toBeNull();
+
+    state.holdName = 'next.jpg';
+    state.upload = [jpeg('next.jpg')];
+    await act(async () => {
+      fireEvent.click(screen.getByText('upload'));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(state.release).not.toBe(releaseRestore));
+    // The walk is over and the new photo is not there yet: no section shows «two.jpg», which
+    // only the export opened — section 02 would have asked about its place.
+    expect(document.getElementById('batch-walk')).toBeNull();
+    expect(screen.queryByTestId('scene')).toBeNull();
+    expect(screen.queryByTestId('story')).toBeNull();
+
+    await act(async () => {
+      releaseRestore?.();
+      state.release?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(text('story')).toBe('next.jpg'));
+  });
+
+  it('an upload during an export that the browser refuses leaves no photo in the sections', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg')]);
+    state.holdName = 'one.jpg';
+    await act(async () => {
+      fireEvent.click(screen.getByText('clean'));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(state.release).not.toBeNull(), { timeout: 4000 });
+
+    state.upload = [jpeg('broken.jpg')];
+    await act(async () => {
+      fireEvent.click(screen.getByText('upload'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      state.release?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(document.getElementById('batch-walk')).toBeNull();
+    expect(screen.queryByTestId('scene')).toBeNull();
+    expect(screen.queryByTestId('story')).toBeNull();
+  });
+
+  it('the photo the reader had open will not open again after an export: no photo is left in the sections', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg')]);
+    state.refuseName = 'one.jpg';
+
+    await act(async () => {
+      fireEvent.click(screen.getByText('clean'));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(document.getElementById('batch-walk')).toBeNull(), { timeout: 4000 });
+    // «two.jpg» was opened by the export alone; it does not stay as if the reader had chosen it.
+    expect(screen.queryByTestId('scene')).toBeNull();
+    expect(screen.queryByTestId('story')).toBeNull();
+    expect(strip()[0].disabled).toBe(true);
+    expect(strip()[1].disabled).toBe(false);
+  });
+
+  it('tags are read one file at a time, and a replaced batch reads no further', async () => {
+    let openGate: () => void = () => undefined;
+    state.factsGate = new Promise<void>((resolve) => {
+      openGate = resolve;
+    });
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg'), jpeg('three.jpg')]);
+    expect(state.factsRead).toEqual(['one.jpg']);
+
+    state.factsGate = null;
+    await upload([jpeg('next-1.jpg'), jpeg('next-2.jpg')]);
+    await waitFor(() => expect(text('scene')).toBe('next-1.jpg'));
+    await act(async () => {
+      openGate();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(state.factsRead).toEqual(['one.jpg', 'next-1.jpg', 'next-2.jpg']));
   });
 
   it('a file over the size limit is not read for the strip and is marked at once', async () => {
