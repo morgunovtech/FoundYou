@@ -5,13 +5,15 @@ import { useI18n, useT } from '../i18n';
 import { extensionForMime, formatBytes, formatBytesPrecise } from '../utils/format';
 import { PHASH_SAME_PICTURE } from '../utils/phash';
 import { buildCleanupSummary } from '../utils/cleanupSummary';
-import { antiSearchTargetBits, canvasBlurMode } from '../utils/cleanup';
+import { ANTI_SEARCH_AVAILABLE, antiSearchTargetBits, canvasBlurMode } from '../utils/cleanup';
 import { SectionHead } from './SectionHead';
 
 interface CleanupDownloadBlockProps {
   fileInfo: BasicFileInfo | null;
   /** Sensor-noise (PRNU) softening. Metadata is always stripped by the canvas re-encode. */
   prnuCleanup: boolean;
+  /** A screenshot or a PNG: no sensor trace to weaken, so «Применить всё» leaves that pass off. */
+  screenLike: boolean;
   blurFaces: boolean;
   blurStrength: number;
   qualityMode: QualityMode;
@@ -63,6 +65,8 @@ interface CleanupDownloadBlockProps {
   onShare: () => Promise<void>;
   onClean: () => Promise<void>;
   processing: boolean;
+  /** A blur is switched on while the pixels are still being read: an export now would leave without it. */
+  redactionPending: boolean;
   previewDataUrl: string | null;
   previewLoading: boolean;
   /** Approximate output size, extrapolated from the preview encode. */
@@ -77,6 +81,13 @@ interface CleanupDownloadBlockProps {
   verifyResult?: VerifyResult | null;
   /** True when the person detector could not run on this device; disables the people toggle. */
   detectionUnavailable?: boolean;
+  /**
+   * A pass ended in an error rather than an answer: its rows say «прочитать не удалось», never
+   * «не обнаружено», and a blur chosen for them is named next to the export buttons.
+   */
+  detectionFailed?: boolean;
+  ocrFailed?: boolean;
+  qrFailed?: boolean;
   /** OCR still running: the text row says so instead of «не обнаружено». */
   ocrPending?: boolean;
   /** QR decoding still running: the QR row says so instead of «не обнаружено». */
@@ -121,6 +132,7 @@ function tokenRgba(name: string, alpha: number, fallback: string): string {
 const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
   fileInfo,
   prnuCleanup,
+  screenLike,
   blurFaces,
   blurStrength,
   qualityMode,
@@ -155,6 +167,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
   ocrRegionCount,
   onClean,
   processing,
+  redactionPending,
   previewDataUrl,
   previewLoading,
   estimatedSize,
@@ -182,7 +195,10 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
   shareSupported = false,
   shareReady = false,
   onShare = async () => {},
-  detectionUnavailable = false
+  detectionUnavailable = false,
+  detectionFailed = false,
+  ocrFailed = false,
+  qrFailed = false
 }) => {
   const t = useT();
   const { lang } = useI18n();
@@ -201,16 +217,26 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
    */
   const emptyTargetLines = useMemo(() => {
     const rows: Array<{ label: string; state: string }> = [];
+    // A pass that ended in an error found nothing because it looked at nothing.
+    const fromText = ocrPending ? t('hideScanning') : ocrFailed ? t('hideFailed') : t('hideNone');
     if (!(blurTargetCount > 0 && !detectionUnavailable)) {
-      rows.push({ label: t('hideFacesLabel'), state: detectionUnavailable ? t('hideUnavailable') : t('hideNone') });
+      rows.push({
+        label: t('hideFacesLabel'),
+        state: detectionUnavailable ? t('hideUnavailable') : detectionFailed ? t('hideFailed') : t('hideNone')
+      });
     }
-    if (ocrRegionCount === 0)
-      rows.push({ label: t('hideTextLabel'), state: ocrPending ? t('hideScanning') : t('hideNone') });
-    if (plateCount === 0) rows.push({ label: t('hidePlatesLabel'), state: t('hideNone') });
-    if (qrCount === 0) rows.push({ label: t('hideQrLabel'), state: qrPending ? t('hideScanning') : t('hideNone') });
-    if (documentCount === 0) {
-      rows.push({ label: t('hideDocumentsLabel'), state: ocrPending ? t('hideScanning') : t('hideNone') });
+    if (ocrRegionCount === 0) rows.push({ label: t('hideTextLabel'), state: fromText });
+    // A plate is a text token, or a vehicle with text on it: either pass failing leaves it unread.
+    if (plateCount === 0) {
+      rows.push({ label: t('hidePlatesLabel'), state: ocrFailed || detectionFailed ? t('hideFailed') : t('hideNone') });
     }
+    if (qrCount === 0) {
+      rows.push({
+        label: t('hideQrLabel'),
+        state: qrPending ? t('hideScanning') : qrFailed ? t('hideFailed') : t('hideNone')
+      });
+    }
+    if (documentCount === 0) rows.push({ label: t('hideDocumentsLabel'), state: fromText });
     const byState = new Map<string, string[]>();
     for (const row of rows) {
       byState.set(row.state, [...(byState.get(row.state) ?? []), row.label]);
@@ -223,12 +249,43 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
   }, [
     blurTargetCount,
     detectionUnavailable,
+    detectionFailed,
     ocrRegionCount,
     ocrPending,
+    ocrFailed,
     plateCount,
     qrCount,
     qrPending,
+    qrFailed,
     documentCount,
+    t
+  ]);
+
+  /**
+   * The blurs that are switched on over a pass that failed, by name. The copy can still be taken —
+   * its metadata go, what was found is blurred, the brush works — but the reading behind these is
+   * not whole, and «nothing found» or a count alone would hide that.
+   */
+  const unreadBlurs = useMemo(() => {
+    const labels = [
+      blurFaces && (detectionFailed || detectionUnavailable) ? t('hideFacesLabel') : null,
+      blurText && ocrFailed ? t('hideTextLabel') : null,
+      blurPlates && (ocrFailed || (plateCount === 0 && detectionFailed)) ? t('hidePlatesLabel') : null,
+      blurQr && qrFailed ? t('hideQrLabel') : null,
+      blurDocuments && ocrFailed ? t('hideDocumentsLabel') : null
+    ].filter((label): label is string => label !== null);
+    return labels.map(uncapitalizeWord).join(', ');
+  }, [
+    blurFaces,
+    blurText,
+    blurPlates,
+    blurQr,
+    blurDocuments,
+    detectionFailed,
+    detectionUnavailable,
+    ocrFailed,
+    qrFailed,
+    plateCount,
     t
   ]);
 
@@ -323,6 +380,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
         antiSearchLevel,
         antiSearchTargetBits: antiSearchTargetBits(antiSearchLevel),
         antiSearchDistance,
+        antiSearchAvailable: ANTI_SEARCH_AVAILABLE,
         losslessContainer: losslessExport,
         losslessFormat: outputLossless,
         leakBefore,
@@ -395,7 +453,8 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
   ]);
 
   const handleApplyAll = useCallback(() => {
-    setPrnuCleanup(true);
+    // A screenshot or a PNG has no sensor noise to weaken: the pass would only add noise to interface pixels.
+    setPrnuCleanup(!screenLike);
     setRenameFile(true);
     // The flags are set regardless of what has been found so far: detection, OCR and QR
     // decoding may still be running, and a row with nothing found renders without a toggle.
@@ -405,18 +464,22 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     setBlurQr(true);
     setBlurDocuments(true);
     setManualMaskMode(true);
-    setAntiSearchEnabled(true);
-    setAntiSearchLevel(3);
-    // The watermark is a signature of this service, not a privacy measure: someone who presses
-    // «apply everything» is asking to be protected, not to be branded. It stays a manual switch.
+    // Only while the card is shown: a pass the reader cannot see or switch off is not applied for them.
+    if (ANTI_SEARCH_AVAILABLE) {
+      setAntiSearchEnabled(true);
+      setAntiSearchLevel(3);
+    }
+    // The watermark is the reader's mark on a picture they post, not a privacy measure: someone
+    // who presses «apply everything» is asking to be protected, not signed. It stays a manual switch.
     setWatermarkEnabled(false);
     setMirrorEnabled(false); // mirror is destructive, not in "apply all"
     // No downscale either (owner's decision, 2026-09-24): «apply everything» is about hiding
-    // what the picture gives away, and a smaller picture hides nothing that the blur, the
-    // metadata strip and the anti-search pass do not. The resolution preset stays manual.
+    // what the picture gives away, and a smaller picture hides nothing that the blur and the
+    // metadata strip do not. The resolution preset stays manual.
     setDownscaleMax(0);
   }, [
     detectionUnavailable,
+    screenLike,
     setAntiSearchEnabled,
     setAntiSearchLevel,
     setBlurDocuments,
@@ -661,7 +724,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     if (verifyResult.leakBefore != null && verifyResult.leakAfter != null) {
       extra.push(t('verifyLeakIndex', { before: verifyResult.leakBefore, after: verifyResult.leakAfter }));
     }
-    if (verifyResult.phashDistance != null) {
+    if (ANTI_SEARCH_AVAILABLE && verifyResult.phashDistance != null) {
       // «поиск найдёт копию» a second after «файл готов» read as a failure of an export that had
       // not asked for the anti-search pass; with it off the distance is a plain fact.
       extra.push(
@@ -691,6 +754,76 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     return { tone: 'positive' as const, text: t('verifyResult', { before: verifyResult.before }), extra };
   }, [t, lang, verifyResult]);
 
+  /**
+   * The download and share buttons with the verification of the last export. Drawn twice: at the
+   * start of the section, where the defaults are already a clean copy and one tap takes it, and
+   * after the preview. The first one is the page's status region and the smoke test's handle;
+   * the repeat is the same text for the eye only.
+   */
+  const renderActions = (first: boolean) => (
+    <div className="fy-export">
+      <div className="fy-actions">
+        <button
+          type="button"
+          className="v4-btn v4-btn-primary"
+          data-smoke={first ? 'download' : undefined}
+          onClick={() => {
+            void onClean();
+          }}
+          disabled={!fileInfo || processing || redactionPending}
+        >
+          {processing ? t('processing') : t('downloadClean')}
+        </button>
+        {shareSupported ? (
+          <button
+            type="button"
+            className={shareReady ? 'v4-btn v4-btn-primary' : 'v4-btn'}
+            onClick={() => {
+              void onShare();
+            }}
+            disabled={!fileInfo || processing || redactionPending}
+          >
+            {shareReady ? t('shareReady') : t('shareClean')}
+          </button>
+        ) : null}
+        {!fileInfo ? <p className="fy-notice">{t('cleanUnavailable')}</p> : null}
+        {redactionPending ? (
+          <p className="fy-notice" role={first ? 'status' : undefined}>
+            {t('cleanWaitsForPixels')}
+          </p>
+        ) : unreadBlurs ? (
+          <p className="fy-notice" role={first ? 'status' : undefined}>
+            {t('cleanBlurUnread', { labels: unreadBlurs })}
+          </p>
+        ) : null}
+      </div>
+      {first && shareSupported ? <p className="fy-hint">{t('shareHint')}</p> : null}
+      {verifyMessage ? (
+        <p
+          className={`fy-notice ${first ? 'fy-verify' : 'fy-verify-repeat'}${
+            verifyMessage.tone === 'positive'
+              ? ' fy-notice--positive'
+              : verifyMessage.tone === 'negative'
+                ? ' fy-notice--negative'
+                : ''
+          }`}
+          role={first ? 'status' : undefined}
+          aria-hidden={first ? undefined : true}
+        >
+          {verifyMessage.text}
+        </p>
+      ) : null}
+      {first
+        ? verifyMessage?.extra.map((line) => (
+            // `fy-verify-extra`: the lines the verification adds to the field count.
+            <p key={line} className="fy-hint fy-verify-extra" role="status">
+              {line}
+            </p>
+          ))
+        : null}
+    </div>
+  );
+
   return (
     <section className="v4-section" aria-labelledby="sec-cleanup">
       <SectionHead num="03" title={t('cleanupTitle')} id="sec-cleanup" />
@@ -707,6 +840,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
       </div>
 
       <div className="fy-cleanup">
+        {renderActions(true)}
         <div className="fy-grid-cards">
           {/* Card 1: quality, resolution, format */}
           <div className="fy-card">
@@ -875,57 +1009,61 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
             ) : null}
           </div>
 
-          {/* Card 4: anti-search protection — the toggle, its level, the mirror, and what it all does. */}
-          <div className="fy-card">
-            <h3 className="v4-h3">{t('searchProtectionTitle')}</h3>
-            <label className="fy-check">
-              <input
-                type="checkbox"
-                checked={antiSearchEnabled}
-                onChange={(event) => setAntiSearchEnabled(event.target.checked)}
-              />
-              <span>{t('antiSearchLabel')}</span>
-            </label>
-            <p className="fy-hint" role="status">
-              {antiSearchEnabled
-                ? antiSearchDistance != null
-                  ? t('antiSearchActiveMeasured', {
-                      bits: antiSearchTargetBits(antiSearchLevel),
-                      distance: antiSearchDistance
-                    })
-                  : t('antiSearchActiveHint', { bits: antiSearchTargetBits(antiSearchLevel) })
-                : t('antiSearchOffHint')}
-            </p>
-            {antiSearchEnabled ? (
-              <div className="fy-field">
-                <label className="fy-field-label" htmlFor="anti-search-level">
-                  {t('antiSearchLevelLabel')}
-                </label>
+          {/* Card 4: anti-search protection — the toggle, its level, the mirror, and what it all does.
+              Hidden until the pass is reworked: see `ANTI_SEARCH_AVAILABLE`. */}
+          {ANTI_SEARCH_AVAILABLE ? (
+            <div className="fy-card">
+              <h3 className="v4-h3">{t('searchProtectionTitle')}</h3>
+              <label className="fy-check">
                 <input
-                  id="anti-search-level"
-                  className="fy-range"
-                  type="range"
-                  min="1"
-                  max="3"
-                  step="1"
-                  value={antiSearchLevel}
-                  onChange={(event) => setAntiSearchLevel(Number(event.target.value))}
+                  type="checkbox"
+                  checked={antiSearchEnabled}
+                  onChange={(event) => setAntiSearchEnabled(event.target.checked)}
                 />
-                <span className="fy-field-meta">{t('antiSearchLevelValue', { value: antiSearchLevel })}</span>
-              </div>
-            ) : null}
-            <label className="fy-check">
-              <input
-                type="checkbox"
-                checked={mirrorEnabled}
-                onChange={(event) => setMirrorEnabled(event.target.checked)}
-              />
-              <span>{t('mirrorLabel')}</span>
-            </label>
-            <p className="fy-hint">{t('antiSearchWhat')}</p>
-          </div>
+                <span>{t('antiSearchLabel')}</span>
+              </label>
+              <p className="fy-hint" role="status">
+                {antiSearchEnabled
+                  ? antiSearchDistance != null
+                    ? t('antiSearchActiveMeasured', {
+                        bits: antiSearchTargetBits(antiSearchLevel),
+                        distance: antiSearchDistance
+                      })
+                    : t('antiSearchActiveHint', { bits: antiSearchTargetBits(antiSearchLevel) })
+                  : t('antiSearchOffHint')}
+              </p>
+              {antiSearchEnabled ? (
+                <div className="fy-field">
+                  <label className="fy-field-label" htmlFor="anti-search-level">
+                    {t('antiSearchLevelLabel')}
+                  </label>
+                  <input
+                    id="anti-search-level"
+                    className="fy-range"
+                    type="range"
+                    min="1"
+                    max="3"
+                    step="1"
+                    value={antiSearchLevel}
+                    onChange={(event) => setAntiSearchLevel(Number(event.target.value))}
+                  />
+                  <span className="fy-field-meta">{t('antiSearchLevelValue', { value: antiSearchLevel })}</span>
+                </div>
+              ) : null}
+              <label className="fy-check">
+                <input
+                  type="checkbox"
+                  checked={mirrorEnabled}
+                  onChange={(event) => setMirrorEnabled(event.target.checked)}
+                />
+                <span>{t('mirrorLabel')}</span>
+              </label>
+              <p className="fy-hint">{t('antiSearchWhat')}</p>
+            </div>
+          ) : null}
 
-          {/* Card 5: the service's signature. Not metadata and not a privacy measure, so not in the metadata card. */}
+          {/* Card 5: the reader's own mark on a picture they post (a listing, a shop). Not a privacy
+              measure, so not in the metadata card; an empty field falls back to the service's line. */}
           <div className="fy-card">
             <h3 className="v4-h3">{t('watermarkGroupTitle')}</h3>
             <label className="fy-check">
@@ -940,8 +1078,8 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
               <input
                 type="text"
                 className="fy-input"
-                aria-label={t('watermarkText')}
-                placeholder={t('watermarkText')}
+                aria-label={t('watermarkPlaceholder')}
+                placeholder={t('watermarkPlaceholder')}
                 value={watermarkText}
                 onChange={(event) => setWatermarkText(event.target.value)}
               />
@@ -1023,54 +1161,9 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
           </div>
         ) : null}
 
-        <div className="fy-actions">
-          <button
-            type="button"
-            className="v4-btn v4-btn-primary"
-            data-smoke="download"
-            onClick={() => {
-              void onClean();
-            }}
-            disabled={!fileInfo || processing}
-          >
-            {processing ? t('processing') : t('downloadClean')}
-          </button>
-          {shareSupported ? (
-            <button
-              type="button"
-              className={shareReady ? 'v4-btn v4-btn-primary' : 'v4-btn'}
-              onClick={() => {
-                void onShare();
-              }}
-              disabled={!fileInfo || processing}
-            >
-              {shareReady ? t('shareReady') : t('shareClean')}
-            </button>
-          ) : null}
-          {!fileInfo ? <p className="fy-notice">{t('cleanUnavailable')}</p> : null}
-        </div>
-        {shareSupported ? <p className="fy-hint">{t('shareHint')}</p> : null}
-        {verifyMessage ? (
-          <p
-            className={`fy-notice fy-verify${
-              verifyMessage.tone === 'positive'
-                ? ' fy-notice--positive'
-                : verifyMessage.tone === 'negative'
-                  ? ' fy-notice--negative'
-                  : ''
-            }`}
-            role="status"
-          >
-            {verifyMessage.text}
-          </p>
-        ) : null}
-        {verifyMessage?.extra.map((line) => (
-          // `fy-verify-extra`: the smoke reads the fingerprint line here, and the anti-search card
-          // has a status hint of its own that also speaks of «64 bits».
-          <p key={line} className="fy-hint fy-verify-extra" role="status">
-            {line}
-          </p>
-        ))}
+        {/* The same two buttons again after the preview: whoever changed the settings and looked at
+            the result should not have to scroll back to the top of the section to take the copy. */}
+        {renderActions(false)}
       </div>
     </section>
   );

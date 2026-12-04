@@ -20,17 +20,19 @@ export const messages = {
     introLead: 'Без вашего ведома фото может рассказать о том, где, когда и на что оно было снято.',
     introPoint1:
       'Сервис наглядно показывает, что снимок может рассказать о вас, включая местоположение, погоду и даже то, где вы стояли и как держали телефон в момент съёмки.',
-    introPoint2:
-      'В один клик удалите метаданные, скройте лица и текст и измените отпечаток картинки, по которому находят копии.',
-    introPoint3: 'Автоматически скрывайте лица, тексты и номера машин.',
-    introPoint4: 'Узнайте историю файла и найдите метки AI-генераторов и редакторов там, где они их оставляют.',
+    introPoint2: 'В один клик удалите метаданные и скройте лица, текст, номера машин и коды.',
+    introPoint3:
+      'Узнайте историю файла: оригинал с камеры, копия из мессенджера, скриншот или пересохранение в редакторе.',
     introAction:
       'Фотография остаётся в вашем браузере и не передаётся в сторонние сервисы. Использование бесплатно и без ограничений.',
     uploadButton: 'Выбрать фото',
-    demoButton: 'Попробовать на примере',
+    demoButton: 'Пример: фото с геометкой',
+    demoPassButton: 'Пример: посадочный талон',
     demoLoading: 'Загружаем пример…',
     demoNotice:
       'Это подготовленный пример, а не ваш снимок: фотография автора сервиса с дописанным блоком EXIF — координаты, время съёмки и устройство выбраны для демонстрации и настоящему месту съёмки не соответствуют. Всё остальное разбирается ровно так же, как ваше фото, и так же не покидает браузер.',
+    demoPassNotice:
+      'Это нарисованный пример, а не чей-то документ: скриншот посадочного талона собран скриптом, пассажир, рейс, номер бронирования и код на нём вымышлены. Разбирается он так же, как ваше фото, и так же не покидает браузер.',
     demoFailed: 'Не удалось загрузить пример. Попробуйте выбрать своё фото.',
     trustLink: 'Как проверить, что фото никуда не уходит',
     verifyTitle: 'Как проверить, что фото никуда не уходит',
@@ -42,9 +44,6 @@ export const messages = {
     verifyStepGuard:
       'В коде страницы стоит страж сети: любой запрос к чужому хосту отклоняется ещё до отправки, а в продакшене то же запрещает политика безопасности браузера (CSP). Исходный код открыт, и то и другое можно прочитать:',
     verifyRepoLink: 'репозиторий на GitHub',
-    newPhotoLabel: 'Загрузить новое фото',
-    toCleanupLabel: 'К очистке',
-    scrollTopLabel: 'Наверх',
     orDrop: 'или перетащите сюда, или вставьте из буфера обмена (Ctrl/Cmd+V)',
     uploadFormats: 'JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP · до {limit} МБ',
     fileTooLarge: 'Слишком большой файл (> {limit} МБ). Сожмите снимок или выберите другой.',
@@ -382,7 +381,8 @@ export const messages = {
     retry: 'Повторить',
     contentUnavailable: 'Ваше устройство не поддерживает анализ содержимого. Метаданные доступны полностью.',
     cleanupTitle: 'Создать безопасную копию',
-    cleanupHint: 'Выберите, что скрыть. По умолчанию — безопасный минимум.',
+    cleanupHint:
+      'По умолчанию копия выходит без метаданных и с нейтральным именем файла. Что ещё скрыть — выберите ниже.',
     cleanupApplyAll: 'Применить всё',
     cleanupMetadataOnly: 'Только метаданные, изображение не трогать',
     cleanupPreviewFailed: 'Не удалось построить предпросмотр. Измените настройки или загрузите файл ещё раз.',
@@ -422,6 +422,7 @@ export const messages = {
     hideNone: 'не обнаружено',
     hideScanning: 'распознаём…',
     hideUnavailable: 'поиск недоступен',
+    hideFailed: 'прочитать не удалось',
     hideNoneHint: 'То, что не обнаружено, закройте кистью.',
     antiSearchLevelLabel: 'Насколько мешать поиску',
     antiSearchLevelValue: 'Уровень {value}/3',
@@ -435,11 +436,16 @@ export const messages = {
     qualityMode_original: 'Оригинал',
     qualityMode_match: 'Как в оригинале (~{percent}%)',
     sizeLabelLossless: 'Без потерь · копия ≈ {size}, оригинал {original}',
-    watermarkToggle: 'Добавить водяной знак',
-    watermarkGroupTitle: 'Подпись сервиса',
+    watermarkToggle: 'Подписать фото своим текстом',
+    watermarkGroupTitle: 'Водяной знак',
+    watermarkPlaceholder: 'Ваш текст: имя, магазин, сайт',
     watermarkGroupHint:
-      'Не защита, а пометка: текст в углу копии говорит, что она прошла через сервис. По умолчанию выключена.',
+      'Пометка для снимков, которые вы выкладываете, — например, в объявлении: ваш текст в правом нижнем углу копии. Пустое поле — подпись «cleaned by morgunov.tech». Угол можно обрезать, поэтому это пометка, а не защита.',
     cleanUnavailable: 'Загрузите фото, чтобы очистить и скачать.',
+    cleanWaitsForPixels:
+      'Выбрано размытие, а фото ещё читается. Кнопки включатся, когда чтение закончится: иначе копия ушла бы без размытия.',
+    cleanBlurUnread:
+      'Выбрано размытие, но прочитать до конца не удалось: {labels}. Размыто будет только найденное — остальное закройте кистью.',
     themeLight: 'Светлая',
     themeDark: 'Тёмная',
     themeAuto: 'Авто',
@@ -469,6 +475,7 @@ export const messages = {
     proGroupShot: 'Съёмка',
     proGroupStructured: 'Структурированные поля',
     factsPending: 'Собираем факты…',
+    factsPixelsPending: 'Лица, текст, номера и коды ещё распознаются: индекс может вырасти, их карточки появятся ниже.',
     factsFailed:
       'Собрать факты об этом файле не получилось: что-то в нём разбор не смог прочитать. Это не значит, что в файле ничего нет. Фото осталось на устройстве; очистить и скачать его можно как обычно.',
     factsPartial:
@@ -685,65 +692,6 @@ export const messages = {
     originalTitle: 'Оригинал с камеры',
     originalLivePhoto: 'Live Photo на месте: после съёмки файл не пересохраняли',
     originalMotionPhoto: 'Motion Photo на месте: после съёмки файл не пересохраняли',
-    frameChecksTitle: 'Проверка кадра',
-    frameChecksIntro:
-      'Три проверки самих пикселей, по кнопке: они занимают несколько секунд. Смотрим, не вклеен ли фрагмент, сколько раз файл сжимали и одинаково ли зерно по кадру.',
-    frameChecksLimitTitle: 'Чего эти проверки не видят',
-    frameChecksLimit:
-      'Все три ищут одно и то же: участок, сжатый иначе, чем остальной кадр, — вклейку из другого файла или повторное сохранение. Встроенное генеративное редактирование (Clean Up на iPhone, Magic Editor на Pixel, Galaxy AI на Samsung) так не работает: оно перерисовывает и заново сжимает весь кадр целиком, поэтому затёртый участок ничем не отличается от фона. Три спокойных результата ниже означают «грубых следов нет», а не «снимок не редактировали».',
-    frameChecksButton: 'Проверить кадр',
-    frameChecksRunning: 'Считаем: {step}…',
-    frameStepDecode: 'раскодируем снимок',
-    frameStepEla: 'карта ошибок сжатия',
-    frameStepGhosts: 'история сжатия',
-    frameStepNoise: 'карта шума',
-    frameChecksError: 'Проверить не удалось: браузер не смог перекодировать снимок.',
-    frameChecksCropped: 'Проверена центральная область {width}×{height}.',
-    frameElaTitle: 'Карта ошибок сжатия',
-    frameElaWhat: 'Что делаем: ещё раз сохраняем снимок как JPEG и показываем, насколько изменился каждый пиксель.',
-    frameElaLook:
-      'Что ищем: участок, который сжимали иное число раз, чем всё остальное, то есть вклеенный или перерисованный фрагмент; на карте он светится ярче соседей с такой же фактурой.',
-    frameElaUniform:
-      'Результат: ни один квадрат не светится ярче похожих по фактуре. Проверка смотрит только в эту сторону: фрагмент глаже фона — размытый, затёртый или дорисованный — ярким пятном не станет, ищите его на карте глазами.',
-    frameElaSpots:
-      'Результат: {count} квадратов светятся втрое ярче похожих по фактуре. Посмотрите на карту: если пятно совпадает с предметом или лицом, а не с резкой границей, этот фрагмент могли вклеить или перерисовать.',
-    frameElaCaveat:
-      'Резкие контуры и текст всегда ярче гладких мест, это нормально. Автоматическая оценка ловит только грубые вклейки; аккуратный монтаж по числам не виден, поэтому карта показана целиком: ищите пятно, которое выделяется среди похожей фактуры.',
-    frameElaAlt: 'Карта ошибок сжатия: чем ярче, тем сильнее изменился пиксель при пересохранении',
-    frameGhostTitle: 'История сжатия',
-    frameGhostWhat: 'Что делаем: сохраняем снимок с каждым качеством от 40 до 100 и измеряем, насколько он изменился.',
-    frameGhostLook:
-      'Что ищем: провал на кривой. При качестве, с которым файл уже сохраняли раньше, изменение резко меньше. Провал ниже качества, с которым файл записан сейчас (оно известно из его таблиц сжатия), означает, что снимок уже был JPEG и его сохранили заново.',
-    frameGhostNone:
-      'Результат: провалов нет — следов более раннего сохранения в пикселях не видно. Это не значит, что снимок не редактировали: правка, пересохранённая один раз вместе со всем кадром, следов здесь не оставляет.',
-    frameGhostNotApplicable:
-      'Результат: проверка неприменима — файл не JPEG (PNG, HEIC или другой формат), и следов JPEG-сохранений в его пикселях нет. О том, редактировали снимок или нет, она в этом случае не говорит ничего.',
-    frameGhostInsensitive:
-      'Результат: провалов нет, но файл записан с качеством {current} — у верхнего края кривая слишком пологая, и провал не виден, даже если сохранений было несколько. Для такого файла проверка ничего не доказывает; так выглядит любой снимок с iPhone, отданный браузеру через выбор фото.',
-    frameGhostSingle:
-      'Результат: один провал, при качестве {first}, и это качество самого файла: снимок сжимали один раз, следов более раннего сохранения нет.',
-    frameGhostDouble:
-      'Результат: провал при качестве {first}, а файл записан с качеством {current}: снимок уже был JPEG с этим более низким качеством, потом его сохранили заново. Так бывает после редактора, мессенджера или пересохранения.',
-    frameGhostInside:
-      'Результат: внутри файла след JPEG-сжатия с качеством около {first}: снимок был JPEG, потом его сохранили в этот формат.',
-    frameGhostUnreliable:
-      'Результат: в кадре нет зерна (графика, скриншот или сильное сглаживание), для такого изображения кривая ненадёжна.',
-    frameGhostCaveat:
-      'Второе сохранение с качеством выше первого видно хорошо; сохранение с тем же или более низким качеством след первого стирает. Кривая строится кодировщиком браузера, поэтому уверенно видны следы стандартного libjpeg (Android, мессенджеры, сайты); сохранения камерой iPhone или Photoshop оставляют провал слабее.',
-    frameGhostAlt: 'Кривая изменения снимка при пересохранении с качеством от 40 до 100',
-    frameNoiseTitle: 'Карта шума',
-    frameNoiseWhat:
-      'Что делаем: измеряем мелкое зерно сенсора в каждом квадрате кадра и сравниваем квадраты между собой.',
-    frameNoiseLook:
-      'Что ищем: квадраты, где зерно резко грубее, чем в похожих по фактуре местах, то есть вклеенный из другого снимка или зашумлённый участок; они выделены оранжевым. Гладкие места, резкие контуры и участки без зерна затемнены и не оцениваются: размытый или замазанный фрагмент виден на карте как тёмное пятно среди фактуры.',
-    frameNoiseUniform:
-      'Результат: квадратов с зерном грубее соседей не найдено (сравнено квадратов: {judged}). Обратную сторону проверка не оценивает: участок с зерном мельче, чем у похожей фактуры, в счёт не попадает — на карте он выглядит тёмным пятном.',
-    frameNoiseSpots:
-      'Результат: {outliers} из {judged} квадратов ({percent} %) с зерном вчетверо грубее похожих по фактуре. Посмотрите на оранжевые места: если они совпадают с предметом или лицом, этот участок могли вклеить из другого снимка или зашумить.',
-    frameNoiseFlat: 'Результат: в кадре слишком мало фактуры, чтобы сравнивать зерно (небо, стены, графика).',
-    frameNoiseCaveat:
-      'После сжатия JPEG зерно исчезает на гладких участках и остаётся на фактурных, поэтому квадраты сравниваются только с похожими по фактуре; на обычном фото выделяется около 1 % квадратов. Аккуратный монтаж по числам не виден, смотрите на карту.',
-    frameNoiseAlt: 'Карта шума: оранжевым отмечены квадраты с иным зерном',
     authenticityTitle: 'Подлинность',
     historyModifiedWith: 'Изменено в {software}',
     historyResized: 'Уменьшено после съёмки: было {from}, стало {to}',
@@ -1001,9 +949,6 @@ export const messages = {
     siteModesRow5Name: 'След сенсора камеры (PRNU)',
     siteModesRow5Meta: 'остаётся',
     siteModesRow5All: 'ослабляется, кроме PNG и скриншотов',
-    siteModesRow6Name: 'Отпечаток картинки для поиска по изображению',
-    siteModesRow6Meta: 'не меняется',
-    siteModesRow6All: 'меняется до заданной цели; после экспорта показано, насколько',
     siteModesRow7Name: 'Имя файла',
     siteModesRow7Meta: 'нейтральное photo-xxxxxx',
     siteModesRow7All: 'нейтральное photo-xxxxxx',
@@ -1024,7 +969,7 @@ export const messages = {
       'По-разному, и вы этого не контролируете: сжатое фото обычно теряет EXIF, а файл, отправленный «как документ», сохраняет всё. Единственный надёжный способ узнать, что ушло, — проверить копию: перешлите фото себе и загрузите её сюда.',
     siteFaq5Q: 'Можно ли узнать, что фото сделано или изменено нейросетью?',
     siteFaq5A:
-      'Только когда файл сам об этом говорит: Content Credentials (C2PA), метка IPTC DigitalSourceType, строка Credit от iOS Clean Up, Magic Editor или Galaxy AI, текстовые блоки PNG от Automatic1111 и ComfyUI. Без метки проверки по пикселям ловят лишь грубые вставки, и сервис так и пишет.',
+      'Только когда файл сам об этом говорит: Content Credentials (C2PA), метка IPTC DigitalSourceType, строка Credit от iOS Clean Up, Magic Editor или Galaxy AI, текстовые блоки PNG от Automatic1111 и ComfyUI. Без такой метки сервис ничего не утверждает: по одним пикселям надёжно отличить сгенерированный кадр в браузере нельзя.',
     siteFaq6Q: 'Это бесплатно и есть ли ограничения?',
     siteFaq6A:
       'Бесплатно, без регистрации и без ограничения на число файлов. Один файл — до 50 МБ и 120 мегапикселей (60 на iPhone и iPad); форматы JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP.',
@@ -1044,17 +989,18 @@ export const messages = {
     introLead: 'Without your knowledge, a photo can tell where, when and on which device it was taken.',
     introPoint1:
       'The service shows what a photo can reveal about you: your location, the weather, even where you stood and how you held the phone at the moment of the shot.',
-    introPoint2:
-      'Remove the metadata, hide faces and text and change the picture fingerprint copies are found by, in one click.',
-    introPoint3: 'Hide faces, text and licence plates automatically.',
-    introPoint4: 'See the file’s history and find the marks AI generators and editors leave, where they leave them.',
+    introPoint2: 'Remove the metadata and hide faces, text, licence plates and codes in one click.',
+    introPoint3: 'See the file’s history: a camera original, a messenger copy, a screenshot or a re-save in an editor.',
     introAction:
       'The photo stays in your browser and is never sent to third-party services. Free to use, with no limits.',
     uploadButton: 'Choose photo',
-    demoButton: 'Try it on a sample',
+    demoButton: 'Sample: a geotagged photo',
+    demoPassButton: 'Sample: a boarding pass',
     demoLoading: 'Loading the sample…',
     demoNotice:
       'This is a prepared sample, not your photo: a picture of the author with an EXIF block written into it — the coordinates, capture time and device were chosen for the demonstration and are not the real place it was taken. Everything else is analysed exactly as your own photo is, and leaves the browser just as little.',
+    demoPassNotice:
+      'This is a drawn sample, not anyone’s document: the screenshot of a boarding pass was put together by a script, and the passenger, the flight, the booking reference and the code on it are invented. It is analysed exactly as your own photo is, and leaves the browser just as little.',
     demoFailed: 'The sample could not be loaded. Try choosing your own photo.',
     trustLink: 'How to check that the photo goes nowhere',
     verifyTitle: 'How to check that the photo goes nowhere',
@@ -1067,9 +1013,6 @@ export const messages = {
     verifyStepGuard:
       'The page carries a network guard: any request to a foreign host is refused before it is sent, and in production the browser’s security policy (CSP) forbids the same. The source is open, and both can be read:',
     verifyRepoLink: 'the repository on GitHub',
-    newPhotoLabel: 'Load a new photo',
-    toCleanupLabel: 'To cleanup',
-    scrollTopLabel: 'Back to top',
     orDrop: 'or drag it here, or paste from the clipboard (Ctrl/Cmd+V)',
     uploadFormats: 'JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP · up to {limit} MB',
     fileTooLarge: 'File is too large (> {limit} MB). Compress it or choose another photo.',
@@ -1412,7 +1355,8 @@ export const messages = {
     retry: 'Retry',
     contentUnavailable: 'Your device cannot run the model. Metadata tools remain available.',
     cleanupTitle: 'Create a safe copy',
-    cleanupHint: 'Choose what to hide. Default is a safe minimum.',
+    cleanupHint:
+      'By default the copy comes out without metadata and with a neutral file name. Choose below what else to hide.',
     cleanupApplyAll: 'Apply all',
     cleanupMetadataOnly: 'Metadata only, leave the picture as is',
     cleanupPreviewFailed: 'Could not build the preview. Change the settings or upload the file again.',
@@ -1451,6 +1395,7 @@ export const messages = {
     hideNone: 'none found',
     hideScanning: 'recognising…',
     hideUnavailable: 'detection unavailable',
+    hideFailed: 'could not be read',
     hideNoneHint: 'Cover what was not found with the brush.',
     antiSearchLevelLabel: 'Anti-search strength',
     antiSearchLevelValue: 'Level {value}/3',
@@ -1464,11 +1409,16 @@ export const messages = {
     qualityMode_original: 'Original',
     qualityMode_match: 'As the original (~{percent}%)',
     sizeLabelLossless: 'Lossless · copy ≈ {size}, original {original}',
-    watermarkToggle: 'Add watermark',
-    watermarkGroupTitle: 'Service signature',
+    watermarkToggle: 'Sign the photo with your own text',
+    watermarkGroupTitle: 'Watermark',
+    watermarkPlaceholder: 'Your text: a name, a shop, a site',
     watermarkGroupHint:
-      'Not a protection, a mark: the text in the corner of the copy says it went through this service. Off by default.',
+      'A mark for pictures you post — in a listing, for example: your text in the bottom right corner of the copy. An empty field means “cleaned by morgunov.tech”. A corner can be cropped off, so this is a mark, not a protection.',
     cleanUnavailable: 'Upload a photo to start cleaning.',
+    cleanWaitsForPixels:
+      'A blur is selected and the photo is still being read. The buttons come back when the reading is done: otherwise the copy would leave without the blur.',
+    cleanBlurUnread:
+      'A blur is selected, but this could not be read to the end: {labels}. Only what was found will be blurred — cover the rest with the brush.',
     themeLight: 'Light',
     themeDark: 'Dark',
     themeAuto: 'Auto',
@@ -1498,6 +1448,8 @@ export const messages = {
     proGroupShot: 'Shot',
     proGroupStructured: 'Structured fields',
     factsPending: 'Gathering the facts…',
+    factsPixelsPending:
+      'Faces, text, plates and codes are still being recognised: the index may grow, and their cards will appear below.',
     factsFailed:
       'The facts about this file could not be gathered: the analysis could not read something in it. That does not mean the file carries nothing. The photo stayed on your device; you can still clean and download it as usual.',
     factsPartial:
@@ -1714,64 +1666,6 @@ export const messages = {
     originalTitle: 'Camera original',
     originalLivePhoto: 'the Live Photo is still attached: the file was not saved again after the shot',
     originalMotionPhoto: 'the Motion Photo is still attached: the file was not saved again after the shot',
-    frameChecksTitle: 'Frame checks',
-    frameChecksIntro:
-      'Three checks of the pixels themselves, on request: they take a few seconds. They look for a pasted fragment, count how many times the file was compressed and compare the grain across the frame.',
-    frameChecksLimitTitle: 'What these checks cannot see',
-    frameChecksLimit:
-      'All three look for the same thing: a region compressed differently from the rest of the frame — a paste from another file or a second save. Built-in generative editing (Clean Up on the iPhone, Magic Editor on the Pixel, Galaxy AI on Samsung) does not work that way: it repaints and re-compresses the whole frame at once, so the erased area differs from the background in nothing at all. Three quiet results below mean «no crude traces», not «the picture was not edited».',
-    frameChecksButton: 'Check the frame',
-    frameChecksRunning: 'Working: {step}…',
-    frameStepDecode: 'decoding the picture',
-    frameStepEla: 'compression error map',
-    frameStepGhosts: 'compression history',
-    frameStepNoise: 'noise map',
-    frameChecksError: 'The check failed: the browser could not re-encode the picture.',
-    frameChecksCropped: 'The central {width}×{height} area was checked.',
-    frameElaTitle: 'Compression error map',
-    frameElaWhat: 'What we do: save the picture as JPEG once more and show how much every pixel changed.',
-    frameElaLook:
-      'What we look for: a region compressed a different number of times than the rest, that is a pasted or repainted fragment; on the map it glows brighter than neighbours of the same texture.',
-    frameElaUniform:
-      'Result: no square glows brighter than squares of similar texture. The check looks only that way: a fragment smoother than the background — blurred, erased or repainted — never becomes a bright spot, so look for it on the map yourself.',
-    frameElaSpots:
-      'Result: {count} squares glow three times brighter than squares of similar texture. Look at the map: if the spot matches an object or a face rather than a sharp edge, that fragment may have been pasted or repainted.',
-    frameElaCaveat:
-      'Sharp edges and text are always brighter than smooth areas, which is normal. The automatic reading catches only crude pastes; a careful composite does not show in the numbers, so the whole map is shown: look for a spot that stands out among similar texture.',
-    frameElaAlt: 'Compression error map: the brighter, the more the pixel changed on re-saving',
-    frameGhostTitle: 'Compression history',
-    frameGhostWhat: 'What we do: save the picture at every quality from 40 to 100 and measure how much it changed.',
-    frameGhostLook:
-      'What we look for: a dip in the curve. At a quality the file was saved with before, the change is sharply smaller. A dip below the quality the file is written with now (known from its compression tables) means the picture was a JPEG already and was saved again.',
-    frameGhostNone:
-      'Result: no dips — no trace of an earlier save in the pixels. That does not mean the picture was not edited: an edit re-saved once together with the whole frame leaves no trace here.',
-    frameGhostNotApplicable:
-      'Result: the check does not apply — the file is not a JPEG (PNG, HEIC or another format) and its pixels hold no trace of a JPEG save. About whether the picture was edited it says nothing at all.',
-    frameGhostInsensitive:
-      'Result: no dips, but the file is written at quality {current} — near the top of the range the curve is too shallow for a dip to show, even after several saves. For such a file the check proves nothing; this is what every iPhone photo handed to the browser through the photo picker looks like.',
-    frameGhostSingle:
-      'Result: one dip, at quality {first}, which is the file’s own quality: the picture was compressed once, no trace of an earlier save.',
-    frameGhostDouble:
-      'Result: a dip at quality {first} while the file is written at quality {current}: the picture was a JPEG at that lower quality already and was then saved again. That is what an editor, a messenger or a re-save leaves.',
-    frameGhostInside:
-      'Result: a trace of JPEG compression at about quality {first} inside the file: the picture was a JPEG and was then saved in this format.',
-    frameGhostUnreliable:
-      'Result: the frame has no grain (graphics, a screenshot or heavy smoothing); the curve is unreliable for such an image.',
-    frameGhostCaveat:
-      'A second save at a higher quality than the first shows well; a save at the same or a lower quality erases the first one’s trace. The curve is built with the browser’s encoder, so traces of standard libjpeg (Android, messengers, sites) show clearly; saves by an iPhone camera or Photoshop leave a weaker dip.',
-    frameGhostAlt: 'How much the picture changes when re-saved at quality 40 to 100',
-    frameNoiseTitle: 'Noise map',
-    frameNoiseWhat: 'What we do: measure the fine sensor grain in every square of the frame and compare the squares.',
-    frameNoiseLook:
-      'What we look for: squares whose grain is much coarser than in places of similar texture, that is a region pasted from another picture or noised; they are marked orange. Smooth areas, sharp edges and grainless squares are darkened and not judged: a blurred or painted-over fragment shows on the map as a dark patch amid texture.',
-    frameNoiseUniform:
-      'Result: no square with grain coarser than its neighbours ({judged} squares compared). The other side is not judged: a square with grain finer than similar texture is not counted — on the map it shows as a dark spot.',
-    frameNoiseSpots:
-      'Result: {outliers} of {judged} squares ({percent} %) have grain four times coarser than squares of similar texture. Look at the orange places: if they match an object or a face, that region may have been pasted from another picture or noised.',
-    frameNoiseFlat: 'Result: the frame has too little texture to compare grain (sky, walls, graphics).',
-    frameNoiseCaveat:
-      'After JPEG compression the grain vanishes in smooth areas and stays in textured ones, so squares are compared only with similar texture; an ordinary photo has about 1 % of squares marked. A careful composite does not show in the numbers, look at the map.',
-    frameNoiseAlt: 'Noise map: squares with a different grain are marked orange',
     authenticityTitle: 'Authenticity',
     historyModifiedWith: 'Modified in {software}',
     historyResized: 'Downscaled after the shot: was {from}, now {to}',
@@ -2032,9 +1926,6 @@ export const messages = {
     siteModesRow5Name: 'Camera sensor fingerprint (PRNU)',
     siteModesRow5Meta: 'kept',
     siteModesRow5All: 'weakened, except in PNG and screenshots',
-    siteModesRow6Name: 'The picture fingerprint used by reverse image search',
-    siteModesRow6Meta: 'unchanged',
-    siteModesRow6All: 'changed to a set target; after export the page shows by how much',
     siteModesRow7Name: 'File name',
     siteModesRow7Meta: 'neutral photo-xxxxxx',
     siteModesRow7All: 'neutral photo-xxxxxx',
@@ -2055,7 +1946,7 @@ export const messages = {
       'It varies, and you do not control it: a compressed photo usually loses EXIF, a file sent “as a document” keeps everything. The one reliable way to know what went out is to check the copy: send the photo to yourself and load it here.',
     siteFaq5Q: 'Can it tell that a photo was made or edited by AI?',
     siteFaq5A:
-      'Only when the file says so itself: Content Credentials (C2PA), the IPTC DigitalSourceType term, a Credit line from iOS Clean Up, Magic Editor or Galaxy AI, PNG text blocks from Automatic1111 and ComfyUI. Without a marker the pixel checks catch only crude pastes, and the page says as much.',
+      'Only when the file says so itself: Content Credentials (C2PA), the IPTC DigitalSourceType term, a Credit line from iOS Clean Up, Magic Editor or Galaxy AI, PNG text blocks from Automatic1111 and ComfyUI. Without such a mark the page claims nothing: a generated picture cannot be told reliably from its pixels alone in a browser.',
     siteFaq6Q: 'Is it free, and are there limits?',
     siteFaq6A:
       'Free, with no account and no limit on the number of files. One file: up to 50 MB and 120 megapixels (60 on iPhone and iPad); formats JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP.',
@@ -2076,17 +1967,19 @@ export const messages = {
     introLead: 'Siz bilmagan holda foto qayerda, qachon va qaysi qurilmada olinganini oshkor qilishi mumkin.',
     introPoint1:
       'Xizmat surat siz haqingizda nimani aytishi mumkinligini ko‘rsatadi: joylashuv, ob-havo va hatto suratga olish paytida qayerda turganingiz va telefonni qanday ushlaganingiz.',
-    introPoint2:
-      'Bir bosishda metadatani o‘chiring, yuz va matnni yashiring va nusxalar topiladigan rasm izini o‘zgartiring.',
-    introPoint3: 'Yuzlar, matn va avtomobil raqamlarini avtomatik yashiring.',
-    introPoint4: 'Fayl tarixini bilib oling va AI-generatorlar hamda tahrirlovchilar qoldiradigan belgilarni toping.',
+    introPoint2: 'Bir bosishda metadatani o‘chiring, yuzlar, matn, avtomobil raqamlari va kodlarni yashiring.',
+    introPoint3:
+      'Fayl tarixini bilib oling: kameradan olingan asl nusxa, messenjerdan kelgan nusxa, skrinshot yoki tahrirlovchida qayta saqlangan fayl.',
     introAction:
       'Foto brauzeringizda qoladi va uchinchi tomon xizmatlariga yuborilmaydi. Foydalanish bepul va cheklovsiz.',
     uploadButton: 'Fotoni tanlash',
-    demoButton: 'Namunada sinab ko‘rish',
+    demoButton: 'Namuna: geotegli surat',
+    demoPassButton: 'Namuna: bortga chiqish taloni',
     demoLoading: 'Namuna yuklanmoqda…',
     demoNotice:
       'Bu tayyorlangan namuna, sizning suratingiz emas: xizmat muallifining surati, unga EXIF bloki yozilgan — koordinatalar, suratga olish vaqti va qurilma namoyish uchun tanlangan va haqiqiy joyga mos kelmaydi. Qolgan hammasi sizning suratingiz kabi tahlil qilinadi va xuddi shunday brauzerdan chiqmaydi.',
+    demoPassNotice:
+      'Bu chizilgan namuna, birovning hujjati emas: bortga chiqish talonining skrinshoti skript yordamida yig‘ilgan, undagi yo‘lovchi, reys, bron raqami va kod o‘ylab topilgan. U sizning suratingiz kabi tahlil qilinadi va xuddi shunday brauzerdan chiqmaydi.',
     demoFailed: 'Namunani yuklab bo‘lmadi. O‘z suratingizni tanlab ko‘ring.',
     trustLink: 'Surat hech qayerga ketmasligini qanday tekshirish mumkin',
     verifyTitle: 'Surat hech qayerga ketmasligini qanday tekshirish mumkin',
@@ -2099,9 +1992,6 @@ export const messages = {
     verifyStepGuard:
       'Sahifa kodida tarmoq qo‘riqchisi bor: begona xostga har qanday so‘rov yuborilishidan oldin rad etiladi, ishlab chiqarishda esa xuddi shuni brauzerning xavfsizlik siyosati (CSP) taqiqlaydi. Manba kodi ochiq, ikkalasini ham o‘qish mumkin:',
     verifyRepoLink: 'GitHub’dagi repozitoriy',
-    newPhotoLabel: 'Yangi foto yuklash',
-    toCleanupLabel: 'Tozalashga',
-    scrollTopLabel: 'Yuqoriga',
     orDrop: 'yoki shu yerga sudrab keling, yoki buferdan qo‘ying (Ctrl/Cmd+V)',
     uploadFormats: 'JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP · {limit} MB gacha',
     fileTooLarge: 'Fayl juda katta (> {limit} MB). Kichraytiring yoki boshqa rasm tanlang.',
@@ -2444,7 +2334,8 @@ export const messages = {
     retry: 'Qayta urinish',
     contentUnavailable: 'Qurilmangiz modelni ishga tushira olmaydi. Metamaʼlumotlar baribir mavjud.',
     cleanupTitle: 'Xavfsiz nusxa yaratish',
-    cleanupHint: 'Nimalarni berkitishni tanlang. Standart — xavfsiz minimum.',
+    cleanupHint:
+      'Standart holatda nusxa metadatasiz va neytral fayl nomi bilan chiqadi. Yana nimani yashirishni quyida tanlang.',
     cleanupApplyAll: 'Barchasini qo‘llash',
     cleanupMetadataOnly: 'Faqat metadata, rasmga tegilmaydi',
     cleanupPreviewFailed: 'Oldindan ko‘rishni yaratib bo‘lmadi. Sozlamalarni o‘zgartiring yoki faylni qayta yuklang.',
@@ -2483,6 +2374,7 @@ export const messages = {
     hideNone: 'topilmadi',
     hideScanning: 'aniqlanmoqda…',
     hideUnavailable: 'aniqlash ishlamaydi',
+    hideFailed: 'o‘qib bo‘lmadi',
     hideNoneHint: 'Topilmaganini mo‘yqalam bilan yoping.',
     antiSearchLevelLabel: 'Qidirishga qarshi daraja',
     antiSearchLevelValue: '{value}/3 daraja',
@@ -2496,11 +2388,16 @@ export const messages = {
     qualityMode_original: 'Asl',
     qualityMode_match: 'Asl nusxadagidek (~{percent}%)',
     sizeLabelLossless: 'Yo‘qotishsiz · nusxa ≈ {size}, asl fayl {original}',
-    watermarkToggle: 'Watermark qo‘shish',
-    watermarkGroupTitle: 'Xizmat imzosi',
+    watermarkToggle: 'Fotoga o‘z matningizni yozish',
+    watermarkGroupTitle: 'Watermark',
+    watermarkPlaceholder: 'Matningiz: ism, do‘kon, sayt',
     watermarkGroupHint:
-      'Himoya emas, belgi: nusxa burchagidagi matn u shu xizmat orqali o‘tganini aytadi. Standart holatda o‘chiq.',
+      'Joylashtiradigan suratlaringiz uchun belgi — masalan, e’londa: nusxaning o‘ng pastki burchagida sizning matningiz. Bo‘sh maydon — «cleaned by morgunov.tech» yozuvi. Burchakni kesib tashlash mumkin, shuning uchun bu himoya emas, belgi.',
     cleanUnavailable: 'Tozalash uchun rasm yuklang.',
+    cleanWaitsForPixels:
+      'Xiralashtirish tanlangan, rasm esa hali o‘qilmoqda. O‘qish tugagach tugmalar yoqiladi: aks holda nusxa xiralashtirilmasdan chiqib ketardi.',
+    cleanBlurUnread:
+      'Xiralashtirish tanlangan, lekin oxirigacha o‘qib bo‘lmadi: {labels}. Faqat topilgani xiralashtiriladi — qolganini mo‘yqalam bilan yoping.',
     themeLight: 'Yorug‘',
     themeDark: 'Qorong‘i',
     themeAuto: 'Avto',
@@ -2530,6 +2427,8 @@ export const messages = {
     proGroupShot: 'Suratga olish',
     proGroupStructured: 'Tuzilgan maydonlar',
     factsPending: 'Faktlar yig‘ilmoqda…',
+    factsPixelsPending:
+      'Yuzlar, matn, raqamlar va kodlar hali tanilmoqda: indeks o‘sishi mumkin, ularning kartochkalari quyida paydo bo‘ladi.',
     factsFailed:
       'Bu fayl haqida faktlarni yig‘ib bo‘lmadi: tahlil undagi nimanidir o‘qiy olmadi. Bu faylda hech narsa yo‘q degani emas. Surat qurilmada qoldi; uni odatdagidek tozalash va yuklab olish mumkin.',
     factsPartial:
@@ -2748,67 +2647,6 @@ export const messages = {
     originalTitle: 'Kamera asl nusxasi',
     originalLivePhoto: 'Live Photo joyida: suratdan keyin fayl qayta saqlanmagan',
     originalMotionPhoto: 'Motion Photo joyida: suratdan keyin fayl qayta saqlanmagan',
-    frameChecksTitle: 'Kadr tekshiruvi',
-    frameChecksIntro:
-      'Piksellarning o‘zini uch marta tekshirish, tugma bilan: bir necha soniya oladi. Yopishtirilgan bo‘lak bormi, fayl necha marta siqilgan va don butun kadrda bir xilmi — shuni ko‘ramiz.',
-    frameChecksLimitTitle: 'Bu tekshiruvlar nimani ko‘rmaydi',
-    frameChecksLimit:
-      'Uchalasi ham bitta narsani qidiradi: kadrning qolgan qismidan boshqacha siqilgan hudud — boshqa fayldan yopishtirilgan bo‘lak yoki qayta saqlash. Qurilmaning o‘z generativ tahriri (iPhone’da Clean Up, Pixel’da Magic Editor, Samsung’da Galaxy AI) bunday ishlamaydi: u butun kadrni qaytadan chizadi va qaytadan siqadi, shuning uchun o‘chirilgan joy fondan hech nimasi bilan farq qilmaydi. Quyidagi uchta xotirjam natija «qo‘pol iz yo‘q» degani, «surat tahrirlanmagan» degani emas.',
-    frameChecksButton: 'Kadrni tekshirish',
-    frameChecksRunning: 'Hisoblanmoqda: {step}…',
-    frameStepDecode: 'surat dekodlanmoqda',
-    frameStepEla: 'siqish xatolari xaritasi',
-    frameStepGhosts: 'siqish tarixi',
-    frameStepNoise: 'shovqin xaritasi',
-    frameChecksError: 'Tekshirib bo‘lmadi: brauzer suratni qayta kodlay olmadi.',
-    frameChecksCropped: 'Markaziy {width}×{height} hudud tekshirildi.',
-    frameElaTitle: 'Siqish xatolari xaritasi',
-    frameElaWhat:
-      'Nima qilamiz: suratni yana bir marta JPEG sifatida saqlaymiz va har bir piksel qanchalik o‘zgarganini ko‘rsatamiz.',
-    frameElaLook:
-      'Nimani qidiramiz: qolganidan boshqa marta siqilgan hudud, ya’ni yopishtirilgan yoki qayta chizilgan bo‘lak; xaritada u bir xil faktura qo‘shnilaridan yorqinroq ko‘rinadi.',
-    frameElaUniform:
-      'Natija: birorta kvadrat o‘xshash fakturali kvadratlardan yorqinroq emas. Tekshiruv faqat shu tomonga qaraydi: fondan silliqroq bo‘lak — xiralashtirilgan, o‘chirilgan yoki qayta chizilgan — yorqin dog‘ga aylanmaydi, uni xaritadan o‘zingiz qidiring.',
-    frameElaSpots:
-      'Natija: {count} kvadrat o‘xshash fakturali kvadratlardan uch barobar yorqinroq. Xaritaga qarang: agar dog‘ keskin chegara emas, buyum yoki yuzga to‘g‘ri kelsa, bu bo‘lak yopishtirilgan yoki qayta chizilgan bo‘lishi mumkin.',
-    frameElaCaveat:
-      'Keskin konturlar va matn har doim silliq joylardan yorqinroq, bu normal. Avtomatik baho faqat qo‘pol yopishtirishlarni ushlaydi; ehtiyotkor montaj raqamlarda ko‘rinmaydi, shuning uchun butun xarita ko‘rsatilgan: o‘xshash faktura orasida ajralib turgan dog‘ni qidiring.',
-    frameElaAlt: 'Siqish xatolari xaritasi: qanchalik yorqin bo‘lsa, piksel qayta saqlashda shunchalik ko‘p o‘zgargan',
-    frameGhostTitle: 'Siqish tarixi',
-    frameGhostWhat:
-      'Nima qilamiz: suratni 40 dan 100 gacha har bir sifatda saqlaymiz va qanchalik o‘zgarganini o‘lchaymiz.',
-    frameGhostLook:
-      'Nimani qidiramiz: egri chiziqdagi chuqurlik. Fayl avval saqlangan sifatda o‘zgarish keskin kamayadi. Fayl hozir yozilgan sifatdan (uning siqish jadvallaridan ma’lum) pastdagi chuqurlik surat allaqachon JPEG bo‘lgani va qayta saqlanganini bildiradi.',
-    frameGhostNone:
-      'Natija: chuqurliklar yo‘q — piksellarda avvalroq saqlash izi ko‘rinmaydi. Bu surat tahrirlanmagan degani emas: butun kadr bilan birga bir marta qayta saqlangan tahrir bu yerda iz qoldirmaydi.',
-    frameGhostNotApplicable:
-      'Natija: tekshiruv qo‘llanilmaydi — fayl JPEG emas (PNG, HEIC yoki boshqa format) va uning piksellarida JPEG saqlash izi yo‘q. Surat tahrirlangan-tahrirlanmagani haqida u hech nima aytmaydi.',
-    frameGhostInsensitive:
-      'Natija: chuqurliklar yo‘q, lekin fayl {current} sifatda yozilgan — yuqori chekkada egri chiziq juda yassi, saqlash bir necha marta bo‘lgan bo‘lsa ham chuqurlik ko‘rinmaydi. Bunday fayl uchun tekshiruv hech nimani isbotlamaydi; brauzerga surat tanlash orqali berilgan har qanday iPhone surati shunday ko‘rinadi.',
-    frameGhostSingle:
-      'Natija: bitta chuqurlik, {first} sifatda, bu faylning o‘z sifati: surat bir marta siqilgan, avvalroq saqlash izi yo‘q.',
-    frameGhostDouble:
-      'Natija: {first} sifatda chuqurlik, fayl esa {current} sifatda yozilgan: surat allaqachon shu pastroq sifatli JPEG bo‘lgan, keyin qayta saqlangan. Muharrir, messenjer yoki qayta saqlashdan keyin shunday bo‘ladi.',
-    frameGhostInside:
-      'Natija: fayl ichida taxminan {first} sifatli JPEG siqish izi: surat JPEG bo‘lgan, keyin shu formatda saqlangan.',
-    frameGhostUnreliable:
-      'Natija: kadrda don yo‘q (grafika, skrinshot yoki kuchli silliqlash); bunday tasvir uchun egri chiziq ishonchsiz.',
-    frameGhostCaveat:
-      'Birinchisidan yuqori sifatdagi ikkinchi saqlash yaxshi ko‘rinadi; bir xil yoki pastroq sifatdagi saqlash birinchisining izini o‘chiradi. Egri chiziq brauzer kodlovchisi bilan quriladi, shuning uchun standart libjpeg izlari (Android, messenjerlar, saytlar) aniq ko‘rinadi; iPhone kamerasi yoki Photoshop saqlashlari kuchsizroq chuqurlik qoldiradi.',
-    frameGhostAlt: '40 dan 100 gacha sifatda qayta saqlashda surat o‘zgarishi egri chizig‘i',
-    frameNoiseTitle: 'Shovqin xaritasi',
-    frameNoiseWhat:
-      'Nima qilamiz: kadrning har bir kvadratida sensor donini o‘lchaymiz va kvadratlarni bir-biri bilan solishtiramiz.',
-    frameNoiseLook:
-      'Nimani qidiramiz: doni o‘xshash fakturali joylardagidan ancha dag‘alroq kvadratlar, ya’ni boshqa suratdan yopishtirilgan yoki shovqinlangan hudud; ular to‘q sariq bilan belgilangan. Silliq joylar, keskin konturlar va donsiz kvadratlar qoraytirilgan va baholanmaydi: xiralashtirilgan yoki bo‘yalgan bo‘lak xaritada faktura orasida qora dog‘ sifatida ko‘rinadi.',
-    frameNoiseUniform:
-      'Natija: qo‘shnilariga qaraganda doni qo‘polroq kvadrat topilmadi ({judged} kvadrat solishtirildi). Teskari tomoni baholanmaydi: o‘xshash fakturaga nisbatan doni maydaroq kvadrat hisobga olinmaydi — xaritada u qorong‘i dog‘ bo‘lib ko‘rinadi.',
-    frameNoiseSpots:
-      'Natija: {judged} kvadratdan {outliers} tasi ({percent} %) o‘xshash fakturali kvadratlardan to‘rt barobar dag‘alroq donli. To‘q sariq joylarga qarang: agar ular buyum yoki yuzga to‘g‘ri kelsa, bu hudud boshqa suratdan yopishtirilgan yoki shovqinlangan bo‘lishi mumkin.',
-    frameNoiseFlat: 'Natija: donni solishtirish uchun kadrda faktura juda kam (osmon, devorlar, grafika).',
-    frameNoiseCaveat:
-      'JPEG siqishdan keyin don silliq joylarda yo‘qoladi va fakturali joylarda qoladi, shuning uchun kvadratlar faqat o‘xshash faktura bilan solishtiriladi; oddiy fotoda 1 % ga yaqin kvadrat belgilanadi. Ehtiyotkor montaj raqamlarda ko‘rinmaydi, xaritaga qarang.',
-    frameNoiseAlt: 'Shovqin xaritasi: boshqacha donli kvadratlar to‘q sariq bilan belgilangan',
     authenticityTitle: 'Haqiqiylik',
     historyModifiedWith: '{software} da o‘zgartirilgan',
     historyResized: 'Suratdan keyin kichraytirilgan: {from} edi, {to} bo‘ldi',
@@ -3067,9 +2905,6 @@ export const messages = {
     siteModesRow5Name: 'Kamera sensori izi (PRNU)',
     siteModesRow5Meta: 'qoladi',
     siteModesRow5All: 'susaytiriladi, PNG va skrinshotlardan tashqari',
-    siteModesRow6Name: 'Rasm bo‘yicha qidiruv uchun rasm izi',
-    siteModesRow6Meta: 'o‘zgarmaydi',
-    siteModesRow6All: 'belgilangan maqsadgacha o‘zgartiriladi; eksportdan keyin qanchalik o‘zgargani ko‘rsatiladi',
     siteModesRow7Name: 'Fayl nomi',
     siteModesRow7Meta: 'neytral photo-xxxxxx',
     siteModesRow7All: 'neytral photo-xxxxxx',
@@ -3090,7 +2925,7 @@ export const messages = {
       'Har xil, va buni siz nazorat qilmaysiz: siqilgan foto odatda EXIF’ni yo‘qotadi, «fayl sifatida» yuborilgani esa hammasini saqlab qoladi. Nima ketganini bilishning yagona ishonchli yo‘li — nusxani tekshirish: fotoni o‘zingizga yuboring va uni shu yerga yuklang.',
     siteFaq5Q: 'Foto neyrotarmoq tomonidan yaratilgani yoki o‘zgartirilganini bilish mumkinmi?',
     siteFaq5A:
-      'Faqat fayl o‘zi bu haqda aytsa: Content Credentials (C2PA), IPTC DigitalSourceType belgisi, iOS Clean Up, Magic Editor yoki Galaxy AI’dan Credit qatori, Automatic1111 va ComfyUI’dan PNG matn bloklari. Belgisiz piksel tekshiruvlari faqat qo‘pol qo‘shimchalarni topadi, va xizmat shunday deb yozadi.',
+      'Faqat fayl o‘zi bu haqda aytsa: Content Credentials (C2PA), IPTC DigitalSourceType belgisi, iOS Clean Up, Magic Editor yoki Galaxy AI’dan Credit qatori, Automatic1111 va ComfyUI’dan PNG matn bloklari. Bunday belgisiz xizmat hech narsa demaydi: brauzerda faqat piksellar bo‘yicha generatsiya qilingan kadrni ishonchli ajratib bo‘lmaydi.',
     siteFaq6Q: 'Bu bepulmi va cheklovlar bormi?',
     siteFaq6A:
       'Bepul, ro‘yxatdan o‘tishsiz va fayllar soni cheklanmagan. Bitta fayl — 50 MB va 120 megapikselgacha (iPhone va iPad’da 60); formatlar: JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP.',

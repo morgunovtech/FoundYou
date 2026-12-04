@@ -10,13 +10,31 @@ interface UploadZoneProps {
   error?: string | null;
   /** A file that was accepted but has something wrong with it (today: cut short). Never blocks. */
   warning?: string | null;
-  /** Receives the «open the picker» function so a button elsewhere (the sticky corner one) can call it. */
-  pickerRef?: React.MutableRefObject<(() => void) | null>;
 }
 
-/** Shipped with the site, same origin: a photograph with an EXIF block written for the demo. */
-const DEMO_URL = '/images/demo.jpg';
-const DEMO_NAME = 'found-you-example.jpg';
+/**
+ * The samples, shipped with the site on its own origin. `photo` is a photograph with an EXIF block
+ * written for the demo: what a file says besides the picture. `pass` is a drawn screenshot of a
+ * boarding pass (`scripts/make-sample.mjs`): what the picture itself says — text and a code.
+ */
+const SAMPLES = {
+  photo: {
+    url: '/images/demo.jpg',
+    name: 'found-you-example.jpg',
+    type: 'image/jpeg',
+    button: 'demoButton',
+    notice: 'demoNotice'
+  },
+  pass: {
+    url: '/images/demo-pass.png',
+    name: 'found-you-example-pass.png',
+    type: 'image/png',
+    button: 'demoPassButton',
+    notice: 'demoPassNotice'
+  }
+} as const;
+type SampleId = keyof typeof SAMPLES;
+const SAMPLE_IDS = Object.keys(SAMPLES) as SampleId[];
 
 const IMAGE_NAME_PATTERN = /\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i;
 
@@ -30,7 +48,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, warning, pickerRef }) => {
+export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, warning }) => {
   const t = useT();
   const uploadInputId = `upload-input-${useId().replace(/[:]/g, '')}`;
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -41,26 +59,18 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
   const [localHint, setLocalHint] = useState<string | null>(null);
   // The sample is a file like any other once it is loaded; the flag only keeps the note on
   // screen that says so, and any file chosen afterwards clears it.
-  const [demoLoading, setDemoLoading] = useState(false);
-  const [demoActive, setDemoActive] = useState(false);
+  const [demoLoading, setDemoLoading] = useState<SampleId | null>(null);
+  const [demoActive, setDemoActive] = useState<SampleId | null>(null);
 
   const openPicker = useCallback(() => {
     if (loading) return;
     inputRef.current?.click();
   }, [loading]);
 
-  useEffect(() => {
-    if (!pickerRef) return undefined;
-    pickerRef.current = openPicker;
-    return () => {
-      pickerRef.current = null;
-    };
-  }, [pickerRef, openPicker]);
-
   const acceptFile = useCallback(
     (file: File) => {
       setLocalError(null);
-      setDemoActive(false);
+      setDemoActive(null);
       onFile(file);
     },
     [onFile]
@@ -74,24 +84,28 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
    * before showing anything at all. The note that follows says outright that the EXIF block was
    * written for the demonstration, so nobody reads its coordinates as a real place.
    */
-  const loadDemo = useCallback(async () => {
-    if (loading || demoLoading) return;
-    setDemoLoading(true);
-    setLocalError(null);
-    setLocalHint(null);
-    try {
-      const response = await fetch(DEMO_URL);
-      if (!response.ok) throw new Error(String(response.status));
-      const blob = await response.blob();
-      setDemoActive(true);
-      onFile(new File([blob], DEMO_NAME, { type: blob.type || 'image/jpeg' }));
-    } catch {
-      setDemoActive(false);
-      setLocalError(t('demoFailed'));
-    } finally {
-      setDemoLoading(false);
-    }
-  }, [demoLoading, loading, onFile, t]);
+  const loadDemo = useCallback(
+    async (id: SampleId) => {
+      if (loading || demoLoading) return;
+      const sample = SAMPLES[id];
+      setDemoLoading(id);
+      setLocalError(null);
+      setLocalHint(null);
+      try {
+        const response = await fetch(sample.url);
+        if (!response.ok) throw new Error(String(response.status));
+        const blob = await response.blob();
+        setDemoActive(id);
+        onFile(new File([blob], sample.name, { type: blob.type || sample.type }));
+      } catch {
+        setDemoActive(null);
+        setLocalError(t('demoFailed'));
+      } finally {
+        setDemoLoading(null);
+      }
+    },
+    [demoLoading, loading, onFile, t]
+  );
 
   const handleFiles = useCallback(
     (files: FileList | null) => {
@@ -193,9 +207,18 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
         </label>
       </div>
       <div className="fy-demo">
-        <button type="button" className="v4-btn v4-btn--sm" onClick={loadDemo} disabled={loading || demoLoading}>
-          {demoLoading ? t('demoLoading') : t('demoButton')}
-        </button>
+        {SAMPLE_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className="v4-btn v4-btn--sm"
+            data-smoke={`sample-${id}`}
+            onClick={() => void loadDemo(id)}
+            disabled={loading || demoLoading !== null}
+          >
+            {demoLoading === id ? t('demoLoading') : t(SAMPLES[id].button)}
+          </button>
+        ))}
       </div>
       {/* The trust link: a stranger is asked to hand over a photograph; here is how they can check the promise first. */}
       <p className="fy-trust">
@@ -205,7 +228,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
       </p>
       {demoActive ? (
         <p className="fy-notice" role="status">
-          {t('demoNotice')}
+          {t(SAMPLES[demoActive].notice)}
         </p>
       ) : null}
       {localHint ? (

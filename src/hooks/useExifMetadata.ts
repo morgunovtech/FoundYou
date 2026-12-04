@@ -17,6 +17,12 @@ interface UseExifMetadataResult {
   metadata: StructuredMetadata | null;
   loading: boolean;
   error: ExifErrorCode | null;
+  /**
+   * The file whose read has finished, with or without a result. `metadata` is this file's only
+   * while `settledFile` is the current one: the state is cleared inside the effect, so the first
+   * render after a new photo still holds the previous photo's tags.
+   */
+  settledFile: BasicFileInfo | null;
 }
 
 /*
@@ -29,6 +35,7 @@ export function useExifMetadata(fileInfo: BasicFileInfo | null): UseExifMetadata
   const [metadata, setMetadata] = useState<StructuredMetadata | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ExifErrorCode | null>(null);
+  const [settledFile, setSettledFile] = useState<BasicFileInfo | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -169,6 +176,7 @@ export function useExifMetadata(fileInfo: BasicFileInfo | null): UseExifMetadata
       } finally {
         if (active) {
           setLoading(false);
+          setSettledFile(fileInfo);
         }
       }
     };
@@ -182,7 +190,8 @@ export function useExifMetadata(fileInfo: BasicFileInfo | null): UseExifMetadata
     };
   }, [fileInfo]);
 
-  return { metadata, loading, error };
+  const current = settledFile === fileInfo;
+  return { metadata: current ? metadata : null, loading, error: current ? error : null, settledFile };
 }
 
 export interface ResolvedShotDate {

@@ -455,7 +455,20 @@ export function sampleField(grid: Float32Array, nx: number, ny: number): number 
   return top * (1 - fy) + bottom * fy;
 }
 
-/** Minimum Hamming distance (of 64 bits) the export must reach for each level; ≥ 10 stops reverse image search. */
+/**
+ * The «Поиск по картинке» card is hidden until the pass is reworked (owner's decision, 2026-12-04).
+ * Measured on TinEye, Yandex, Bing and Google Lens (`docs/anti-search-2026-12-04.md`): the
+ * perturbation these levels apply — a small crop, a tilt, noise, a smooth light field — left the
+ * copies findable on all four at every level, and the target below was reached in 2 runs of 12.
+ * What did move the results was the grey copy of level 3 and the mirror, each on some engines only.
+ * While this is `false` nothing in the interface turns the pass on and no text promises it.
+ */
+export const ANTI_SEARCH_AVAILABLE: boolean = false;
+
+/**
+ * Minimum Hamming distance (of 64 bits) the export aims at for each level. A distance of the
+ * page's own 64-bit hash, not a promise about a search engine: see `ANTI_SEARCH_AVAILABLE`.
+ */
 export const ANTI_SEARCH_TARGET_BITS: Record<number, number> = { 1: 10, 2: 14, 3: 18 };
 
 export function antiSearchTargetBits(level: number): number {

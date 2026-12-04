@@ -78,7 +78,6 @@ const MODE_ROWS: ReadonlyArray<readonly [MessageKey, MessageKey, MessageKey]> = 
   ['siteModesRow3Name', 'siteModesRow3Meta', 'siteModesRow3All'],
   ['siteModesRow4Name', 'siteModesRow4Meta', 'siteModesRow4All'],
   ['siteModesRow5Name', 'siteModesRow5Meta', 'siteModesRow5All'],
-  ['siteModesRow6Name', 'siteModesRow6Meta', 'siteModesRow6All'],
   ['siteModesRow7Name', 'siteModesRow7Meta', 'siteModesRow7All']
 ];
 
@@ -108,7 +107,7 @@ export function heroCopy(lang: Language): HeroCopy {
   return {
     title: t('appTitle'),
     lead: t('introLead'),
-    points: [t('introPoint1'), t('introPoint2'), t('introPoint3'), t('introPoint4')],
+    points: [t('introPoint1'), t('introPoint2'), t('introPoint3')],
     action: t('introAction')
   };
 }

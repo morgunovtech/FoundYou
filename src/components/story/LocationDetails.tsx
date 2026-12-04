@@ -16,7 +16,7 @@ import { RetryButton } from './RetryButton';
 import { SCENE_MATCH_KEYS } from './storyKeys';
 import { Claim } from '../Claim';
 import { Explainer } from '../Explainer';
-import { guessHome, type HomeVerdict } from '../../utils/homeGuess';
+import { guessHome, LANDMARK_AT_THE_POINT_M, type HomeVerdict } from '../../utils/homeGuess';
 
 const HOME_KEYS: Record<HomeVerdict, MessageKey> = {
   likely: 'home_likely',
@@ -132,14 +132,14 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({
             placeCategory: geo.reverse.data?.category,
             placeType: geo.reverse.data?.type,
             atThePoint: placeIsHere,
-            landmarkCount: geo.landmarks.items.length,
+            landmarkCount: geo.landmarks.items.filter((item) => item.distance <= LANDMARK_AT_THE_POINT_M).length,
             dayKind,
             hour,
             transport: placeCtx?.transport,
             sensitive: placeCtx?.sensitive
           })
         : null,
-    [remote, placeCtx, geo.reverse.data, placeIsHere, geo.landmarks.items.length, dayKind, hour]
+    [remote, placeCtx, geo.reverse.data, placeIsHere, geo.landmarks.items, dayKind, hour]
   );
   // Numbers a receiver can write but nobody could have stood in: «0, 0», a pole, Everest+.
   const geoDoubts = useMemo(

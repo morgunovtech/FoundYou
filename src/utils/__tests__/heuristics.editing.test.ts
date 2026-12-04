@@ -239,10 +239,10 @@ describe('analyzeEditingHistory: AI generation', () => {
     [{ source: 'ai' }],
     [{ credit: 'Generative Fill' }],
     [{ history: [{ action: 'generative expand' }] }]
-  ])('explicit XMP marker %j → AI (unknown)', (xmp) => {
+  ])('a loose word in the XMP %j is not a mark: no tool is named, nothing is claimed', (xmp) => {
     const result = analyze({}, xmp);
-    expect(result.aiScope).toBe('generated');
-    expect(result.aiTool).toBe('AI (unknown)');
+    expect(result.aiScope).toBe('none');
+    expect(result.aiTool).toBeNull();
   });
 
   it('a real editor plus an AI marker keeps both facts', () => {

@@ -205,7 +205,6 @@ const AI_MARKERS: Array<{ pattern: RegExp; tool: string }> = [
   { pattern: /automatic1111|a1111/i, tool: 'Automatic1111' },
   { pattern: /novelai/i, tool: 'NovelAI' },
   { pattern: /\bflux\b/i, tool: 'Flux' },
-  { pattern: /ai_type/i, tool: 'AI (unknown)' },
   { pattern: /dream\s?studio/i, tool: 'DreamStudio' },
   { pattern: /leonardo\.ai/i, tool: 'Leonardo.AI' },
   { pattern: /runway/i, tool: 'Runway' }
@@ -496,7 +495,7 @@ export function analyzeEditingHistory(
   /* ── Generative work ──────────────────────────────────────────────────────
    * Strongest evidence first: the generator's own settings in a PNG chunk, then its name in
    * the software tags, then the IPTC `DigitalSourceType` standard, then the credit line the
-   * phone editors write, and only then the loose XMP guesses.
+   * phone editors write. Nothing weaker counts.
    */
   const pngMarkers = png ? findPngAiMarkers(png) : null;
   const xmpStr = JSON.stringify(xmp).toLowerCase();
@@ -540,11 +539,10 @@ export function analyzeEditingHistory(
     aiScope = 'composite';
     aiTool = compositeHit.tool;
     aiEvidence = `Credit: ${creditText}`;
-  } else if (xmpStr.includes('"ai_type"') || xmpStr.includes('"source":"ai"') || xmpStr.includes('generative')) {
-    aiScope = 'generated';
-    aiTool = 'AI (unknown)';
-    aiEvidence = 'XMP';
   }
+  // No guess from a loose word in the XMP (`ai_type`, `"source":"ai"`, «generative»): it named no
+  // tool, and it called a photograph with a «Generative Fill» credit «generated» as a whole.
+  // A mark is a generator's own chunk, a named generator, the IPTC term or an editor's credit line.
 
   return {
     edited: foundSoftware.length > 0,

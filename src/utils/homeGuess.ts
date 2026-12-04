@@ -37,7 +37,7 @@ export interface HomeGuessInput {
   placeType?: string;
   /** Did Nominatim answer with something at the point, or with the nearest thing far away? */
   atThePoint: boolean;
-  /** How many Wikipedia articles this point has. A known place is not a home. */
+  /** How many Wikipedia articles lie within `LANDMARK_AT_THE_POINT_M` of the point. A known place is not a home. */
   landmarkCount: number;
   /** Weekday / weekend / holiday, from `timeProfile`. */
   dayKind?: 'weekday' | 'weekend' | 'holiday';
@@ -77,6 +77,15 @@ const NON_RESIDENTIAL_LANDUSE = new Set([
 /** Outside these hours a person is usually at home rather than anywhere else. */
 const EVENING_FROM = 19;
 const MORNING_UNTIL = 8;
+
+/**
+ * A place with a Wikipedia article argues against a home only when the point is at it. The
+ * landmark search looks 1000 m around, and in a city some article is nearly always that close: the
+ * sample's own point, in a residential quarter, lost three points to a lake 553 m away and came
+ * out «undecided». 250 m is a chosen figure, not a measured one: about the reach of a park, a
+ * square or a station forecourt from the point Wikipedia gives for it.
+ */
+export const LANDMARK_AT_THE_POINT_M = 250;
 
 /** Above this the guess is «likely», above the lower one «possible»; below the negative one «unlikely». */
 export const HOME_LIKELY = 5;

@@ -81,7 +81,7 @@ vi.mock('../../hooks/useImageFile', () => ({
   })
 }));
 vi.mock('../../hooks/useExifMetadata', () => ({
-  useExifMetadata: () => ({ metadata: METADATA, loading: false, error: null })
+  useExifMetadata: () => ({ metadata: METADATA, loading: false, error: null, settledFile: FILE })
 }));
 vi.mock('../../hooks/useContentCredentials', () => {
   const state = { status: 'none', data: null };
@@ -107,14 +107,10 @@ vi.mock('../../hooks/useFrameStats', () => ({ useFrameStats: () => null }));
 // The rest of the page is not under test and needs a canvas, a map or the design-system chrome.
 vi.mock('../../components/SceneBlock', () => ({ SceneBlock: () => null }));
 vi.mock('../../components/CleanupDownloadBlock', () => ({ CleanupDownloadBlock: () => null }));
-vi.mock('../../components/story/FrameChecksCard', () => ({
-  FrameChecksCard: () => <div data-testid="frame-checks" />
-}));
 vi.mock('../../components/SiteContent', () => ({ SiteContent: () => null }));
 vi.mock('../../components/VerifyBlock', () => ({ VerifyBlock: () => null }));
 vi.mock('../../components/InfoBlock', () => ({ InfoBlock: () => null }));
 vi.mock('../../components/UploadZone', () => ({ UploadZone: () => null }));
-vi.mock('../../components/StickyActions', () => ({ StickyActions: () => null }));
 vi.mock('../../components/SiteHeader', () => ({ SiteHeader: () => null }));
 vi.mock('../../components/SiteFooter', () => ({ SiteFooter: () => null }));
 
@@ -224,7 +220,6 @@ describe('section 02 when a profile heuristic throws', () => {
     expect(screen.queryByText(ru.leakIndexTitle)).toBeNull();
     // What does not come from the profile is still on the page.
     expect(screen.getByText(ru.authorTitle)).toBeTruthy();
-    expect(screen.getByTestId('frame-checks')).toBeTruthy();
     expect(warn).toHaveBeenCalledWith('digital-profile', expect.any(Error));
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPlateCandidates, looksLikePlate, normalizePlateText } from '../plates';
+import { findPlateCandidates, joinPlatePieces, looksLikePlate, normalizePlateText } from '../plates';
 import type { BoundingBox } from '../../types/detection';
 import type { OCRRegion, OCRResult } from '../../hooks/useOCR';
 
@@ -85,6 +85,83 @@ describe('findPlateCandidates', () => {
       [car()],
       image
     );
+    expect(plate.source).toBe('both');
+  });
+});
+
+describe('joinPlatePieces', () => {
+  const piece = (text: string, x: number, width: number, box: Partial<OCRRegion> = {}) =>
+    region(text, { x, width, y: 400, height: 40, confidence: 94, ...box });
+
+  it('puts a plate read in pieces back together', () => {
+    const [plate] = joinPlatePieces([piece('BC', 300, 50), piece('01', 100, 50), piece('A123', 170, 110)]);
+    expect(plate).toEqual({ text: '01A123BC', x: 100, y: 400, width: 250, height: 40, confidence: 94 });
+  });
+
+  it('reports the least sure piece as the confidence', () => {
+    const [plate] = joinPlatePieces([piece('01', 100, 50), piece('A123', 170, 110, { confidence: 71 })]);
+    expect(plate.confidence).toBe(71);
+  });
+
+  it('never takes pieces out of a sentence', () => {
+    // «дом 12 А корпус 3» — «12» and «А» stand in a row with words at both ends.
+    const sentence = [
+      piece('дом', 100, 80),
+      piece('12', 190, 40),
+      piece('А', 240, 30),
+      piece('корпус', 280, 120),
+      piece('3', 410, 20)
+    ];
+    expect(joinPlatePieces(sentence)).toEqual([]);
+  });
+
+  it('needs the pieces in one row, of one height and close to each other', () => {
+    expect(joinPlatePieces([piece('01', 100, 50), piece('A123', 170, 110, { y: 470 })])).toEqual([]);
+    expect(joinPlatePieces([piece('01', 100, 50), piece('A123', 170, 110, { height: 90 })])).toEqual([]);
+    expect(joinPlatePieces([piece('01', 100, 50), piece('A123', 400, 110)])).toEqual([]);
+  });
+
+  it('does not make a plate of digits alone, of lowercase or of long words', () => {
+    expect(joinPlatePieces([piece('4510', 100, 80), piece('1234', 190, 80)])).toEqual([]);
+    expect(joinPlatePieces([piece('ab', 100, 50), piece('1234', 170, 80)])).toEqual([]);
+    expect(joinPlatePieces([piece('МОСКВА', 100, 140), piece('2026', 250, 80)])).toEqual([]);
+  });
+});
+
+describe('findPlateCandidates — a plate in pieces', () => {
+  it('offers the joined plate with the box of all its pieces', () => {
+    const pieces = ocr(
+      region('01', { x: 100, width: 50, y: 400, height: 40 }),
+      region('A123', { x: 170, width: 110, y: 400, height: 40 }),
+      region('BC', { x: 300, width: 50, y: 400, height: 40 })
+    );
+    expect(findPlateCandidates(pieces, [], image)).toEqual([
+      { x: 100, y: 400, width: 250, height: 40, text: '01A123BC', confidence: 80, source: 'pattern' }
+    ]);
+  });
+});
+
+describe('findPlateCandidates — a screenshot', () => {
+  it('does not call a booking code a plate', () => {
+    expect(findPlateCandidates(ocr(region('QX7M4P')), [], image, { screenLike: true })).toEqual([]);
+    expect(findPlateCandidates(ocr(region('QX7M4P')), [], image)).toHaveLength(1);
+  });
+
+  it('still finds a token with the layout of a real plate when no vehicle was detected', () => {
+    // A listing's screenshot with the car cropped out, or a photo saved as PNG: the blur must still reach it.
+    for (const text of ['А123ВС77', '01A123BC', '01123ABC', '123ABC01', 'AA1234BB', '1234AB7']) {
+      const found = findPlateCandidates(ocr(region(text)), [], image, { screenLike: true });
+      expect(found.map((plate) => plate.source)).toEqual(['pattern']);
+    }
+    for (const text of ['QX7M4P', 'R7TQ4N', 'XX204', 'AB12345']) {
+      expect(findPlateCandidates(ocr(region(text)), [], image, { screenLike: true })).toEqual([]);
+    }
+  });
+
+  it('still offers a token that sits on a vehicle', () => {
+    const [plate] = findPlateCandidates(ocr(region('А123ВС77', { x: 120, y: 200 })), [car()], image, {
+      screenLike: true
+    });
     expect(plate.source).toBe('both');
   });
 });

@@ -37,9 +37,9 @@ export interface WideBarcode {
 }
 
 /**
- * Every non-QR barcode in the frame. Returns an empty list on any failure — a missing chunk or
- * a module that will not start must never turn a truthful «ничего не найдено» into an error,
- * which is the same rule the second OCR pass follows.
+ * Every non-QR barcode in the frame. An empty list means the reader looked and found none. A
+ * missing chunk or a module that will not start is thrown to the one caller, `findQrCodes`, which
+ * keeps the answer of the readers that did run and says «не удалось прочитать» only when none did.
  */
 export async function findWideBarcodes(imageData: ImageData): Promise<WideBarcode[]> {
   try {
@@ -59,7 +59,7 @@ export async function findWideBarcodes(imageData: ImageData): Promise<WideBarcod
       }));
   } catch (error) {
     console.warn('zxing-read', error);
-    return [];
+    throw error;
   }
 }
 

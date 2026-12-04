@@ -27,7 +27,6 @@ import { StanceFact } from './story/StanceFact';
 import { TimeDetails } from './story/TimeDetails';
 import { TextDetails } from './story/TextDetails';
 import { OriginCard } from './story/OriginCard';
-import { FrameChecksCard } from './story/FrameChecksCard';
 import { DATE_FAULT_KEYS, PII_KIND_KEYS, QR_KIND_KEYS } from './story/storyKeys';
 import { timeHeadline } from './story/timeHeadline';
 import { Explainer } from './Explainer';
@@ -35,8 +34,6 @@ import { Claim } from './Claim';
 import { findAuthorship, type AuthorshipKind } from '../utils/authorship';
 import { findWrittenPlace } from '../utils/placeFromMetadata';
 import { usePlaceTimezone } from '../hooks/usePlaceTimezone';
-import type { JpegSignals } from '../utils/jpegQuant';
-import type { FrameStats } from '../hooks/useFrameStats';
 import type { MessageKey } from '../i18n';
 
 interface StoryBlockProps {
@@ -49,15 +46,13 @@ interface StoryBlockProps {
   detections: BoundingBox[];
   ocrResult: OCRResult | null;
   ocrLoading: boolean;
+  /** Detection, OCR or the code reader is still running: the facts read off the pixels may yet join. */
+  pixelsPending?: boolean;
   ocrError: string | null;
   ocrProgressLabel: string | null;
   credentials: ContentCredentialsState;
   qrCodes: QrCode[];
   pii: PiiFinding[];
-  /** JPEG quantization tables and subsampling of the original file; null for other containers. */
-  jpeg: JpegSignals | null;
-  /** Pixel statistics (flat interface colours), read once per file in App. */
-  frame: FrameStats | null;
 }
 
 /** The facts in the order they are shown; people are counted in section 01, the origin card follows these. */
@@ -107,12 +102,12 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
   detections,
   ocrResult,
   ocrLoading,
+  pixelsPending = false,
   ocrError,
   ocrProgressLabel,
   credentials,
   qrCodes,
-  pii,
-  jpeg
+  pii
 }) => {
   const t = useT();
   const { lang } = useI18n();
@@ -422,6 +417,12 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
             <span className="fy-leak-level">{profile.leakLevel.label}</span>
           </p>
           <p className="fy-hint">{profile.leakLevel.description}</p>
+          {/* The index is shown from the file's own records; what the models read off the picture adds to it later. */}
+          {pixelsPending ? (
+            <p className="fy-hint" role="status">
+              {t('factsPixelsPending')}
+            </p>
+          ) : null}
           {leakContributors ? (
             <p className="fy-hint">{t('leakIndexContributors', { items: leakContributors })}</p>
           ) : null}
@@ -451,8 +452,6 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
             undetermined={originUndetermined}
           />
         ) : null}
-        {/* Reads the pixels and the tables itself, so it is there when the profile is not. */}
-        {profile || profileFailed ? <FrameChecksCard fileInfo={fileInfo} jpeg={jpeg} /> : null}
       </div>
 
       {profile ? (

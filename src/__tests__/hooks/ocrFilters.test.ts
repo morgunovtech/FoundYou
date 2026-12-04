@@ -5,6 +5,7 @@ import {
   extractRegions,
   isGoodWord,
   isPlausibleToken,
+  mergeReadings,
   type RecognizedLineLike,
   type RecognizedPageLike,
   type WordInfo
@@ -12,7 +13,7 @@ import {
 
 /* ── synthetic page DSL ──────────────────────────────────────
  * Word boxes are in OCR-canvas pixels. The default canvas is 2000×1500
- * (area 3 000 000 px², so the 0.02 % speck floor is 600 px²); the default
+ * (area 3 000 000 px², so the 0.003 % speck floor is 90 px²); the default
  * box is 120×40 = 4800 px², comfortably real.
  */
 
@@ -241,11 +242,19 @@ describe('buildResult: real sign', () => {
 });
 
 describe('buildResult: line gates', () => {
-  it('drops a line below confidence 45 even when its words are strong', () => {
-    const weakLine = line([word('ТАШКЕНТ', 92, 100, 500), word('ЦЕНТР', 90, 240, 500)], 44);
-    const result = buildResult(page([...signLines(), weakLine]), 1, 1, CANVAS);
+  it('drops a line below confidence 45 whose words are short or unsure', () => {
+    const short = line([word('ТАШ', 92, 100, 500), word('ЦЕНТ', 90, 240, 500)], 44);
+    const unsure = line([word('ТАШКЕНТ', 84, 100, 600), word('ЦЕНТР', 80, 240, 600)], 44);
+    const result = buildResult(page([...signLines(), short, unsure]), 1, 1, CANVAS);
     expect(result.fullText).toBe(SIGN_TEXT);
-    expect(result.regions.map((r) => r.text)).not.toContain('ТАШКЕНТ');
+  });
+
+  it('keeps a line below confidence 45 for one long word read at 85 or more', () => {
+    // A sign among foliage: Tesseract puts the word and the leaves beside it in one line, and the
+    // leaves pull the line's confidence down while the word itself is read at 92.
+    const weakLine = line([word('ТАШКЕНТ', 92, 100, 500), word('wll', 20, 240, 500)], 44);
+    const result = buildResult(page([...signLines(), weakLine]), 1, 1, CANVAS);
+    expect(result.fullText).toBe(`${SIGN_TEXT}\nТАШКЕНТ`);
   });
 
   it('keeps a line at exactly confidence 45', () => {
@@ -253,10 +262,37 @@ describe('buildResult: line gates', () => {
     expect(buildResult(page([edge]), 1, 1, CANVAS).fullText).toBe('ТАШКЕНТ ЦЕНТР');
   });
 
-  it('drops a line made only of ≤ 2-character fragments', () => {
+  it('keeps a line of digits and capitals read at 90 or more — the pieces of a plate', () => {
     const fragments = line([word('01', 95, 100, 500, 40), word('A', 96, 150, 500, 30), word('BC', 94, 190, 500, 50)]);
     const result = buildResult(page([...signLines(), fragments]), 1, 1, CANVAS);
+    expect(result.fullText).toBe(`${SIGN_TEXT}\n01 A BC`);
+  });
+
+  it('drops a line of short fragments below 90, and one of lowercase scraps at any confidence', () => {
+    const unsure = line([word('01', 88, 100, 500, 40), word('A', 89, 150, 500, 30), word('BC', 87, 190, 500, 50)]);
+    const scraps = line([word('ab', 95, 100, 600, 40), word('p', 96, 150, 600, 30), word('wl', 94, 190, 600, 50)]);
+    const result = buildResult(page([...signLines(), unsure, scraps]), 1, 1, CANVAS);
     expect(result.fullText).toBe(SIGN_TEXT);
+  });
+
+  it('keeps the short words of a line Tesseract is sure of', () => {
+    // «г. Москва, ул. Тверская, д. 7» — in a line read at 80 or more, «г.», «д.» and «7» are words.
+    const address = line([
+      word('г.', 90, 100, 500, 40),
+      word('Москва', 93, 150, 500, 130),
+      word('д.', 88, 300, 500, 40),
+      word('7', 91, 350, 500, 30)
+    ]);
+    expect(buildResult(page([address]), 1, 1, CANVAS).fullText).toBe('г. Москва д. 7');
+  });
+
+  it('keeps the country code of a phone number', () => {
+    const phone = line([
+      word('+7', 86, 100, 500, 50),
+      word('916', 90, 160, 500, 60),
+      word('5550142', 91, 230, 500, 140)
+    ]);
+    expect(buildResult(page([phone]), 1, 1, CANVAS).fullText).toBe('+7 916 5550142');
   });
 
   it('drops a line whose only anchor is an abbreviation with < 3 alphanumerics', () => {
@@ -321,5 +357,74 @@ describe('extractRegions', () => {
     expect(cleanLines).toEqual(['ул. Навои 12', '+998 90 123 45 67']);
     expect(confidences).toEqual([88, 91, 86, 85, 84, 90, 83, 87]);
     expect(regions.map((r) => r.text)).toEqual(['ул.', 'Навои', '12', '+998', '90', '123', '45', '67']);
+  });
+});
+
+describe('two readings of one picture', () => {
+  const first = [line([word('АПТЕКА', 93, 100, 100, 200), word('ОТКРЫТО', 91, 320, 100, 220)])];
+  const second = [
+    line([word('АПТЕКА', 90, 104, 102, 196)]), // the same sign, cut a little differently
+    line([word('COFFEE', 92, 900, 700, 200), word('HOUSE', 94, 1120, 700, 180)])
+  ];
+
+  it('mergeReadings adds what the second reading found elsewhere and keeps the first on a tie or better', () => {
+    const merged = mergeReadings(page(first), page(second), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['АПТЕКА ОТКРЫТО', 'COFFEE HOUSE']);
+  });
+
+  it('mergeReadings lets a surer word of the second reading take the spot of a misread', () => {
+    // The plate of the bench: the `page` reading gave «tas 014», the `sparse` one «01 A123 BC».
+    const misread = [line([word('tashkent', 62, 300, 380, 200), word('014', 61, 300, 420, 200, 60)], 60)];
+    const plate = [line([word('01', 94, 300, 430, 50), word('A123', 94, 360, 430, 90), word('BC', 96, 460, 430, 50)])];
+    const merged = mergeReadings(page(misread), page(plate), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['tashkent', '01 A123 BC']);
+  });
+
+  it('mergeReadings puts the word that took a spot and its line where they are in the picture', () => {
+    // The misread spans two rows; the plate enters its line and comes out as a row of its own.
+    const misread = [line([word('tashkent', 70, 300, 380, 200), word('O14', 70, 300, 420, 200, 60)])];
+    const plate = [line([word('01', 94, 300, 430, 50), word('A123', 94, 360, 430, 90), word('BC', 96, 460, 430, 50)])];
+    const merged = mergeReadings(page(misread), page(plate), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['tashkent', '01 A123 BC']);
+  });
+
+  it('mergeReadings keeps the accepted neighbour of a word that gave way', () => {
+    // Alone, «12» at 86 is a fragment below the fragment-line bar: it passed as a word of its line.
+    const street = [line([word('Навои', 91, 100, 100, 200), word('12', 86, 320, 100, 60)])];
+    const surer = [line([word('Навои', 95, 104, 102, 196)])];
+    const merged = mergeReadings(page(street), page(surer), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['Навои 12']);
+    expect(merged.confidences).toEqual([95, 86]);
+  });
+
+  it('mergeReadings leaves a number whole when one part of it is read better the second time', () => {
+    const phone = [
+      line([word('+7', 90, 100, 100, 60), word('916', 70, 180, 100, 90), word('5550142', 88, 290, 100, 220)])
+    ];
+    const part = [line([word('916', 96, 182, 101, 88)])];
+    const merged = mergeReadings(page(phone), page(part), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['+7 916 5550142']);
+    expect(merged.regions.map((r) => r.confidence)).toEqual([90, 96, 88]);
+  });
+
+  it('mergeReadings weighs a word against everything it lies over: one surer neighbour keeps both', () => {
+    // «901234567» at 90 covers «90» at 95 and «1234567» at 85. Taking the weaker one alone gave
+    // «+998 90 901234567» (review of PR #112).
+    const phone = [
+      line([word('+998', 90, 100, 100, 110), word('90', 95, 230, 100, 60), word('1234567', 85, 310, 100, 220)])
+    ];
+    const glued = [line([word('901234567', 90, 230, 100, 300)])];
+    const merged = mergeReadings(page(phone), page(glued), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['+998 90 1234567']);
+    expect(merged.regions.map((r) => r.confidence)).toEqual([90, 95, 85]);
+  });
+
+  it('mergeReadings lets a word surer than everything under it take all of it', () => {
+    const pieces = [
+      line([word('+998', 90, 100, 100, 110), word('90', 84, 230, 100, 60), word('1234567', 85, 310, 100, 220)])
+    ];
+    const glued = [line([word('901234567', 93, 230, 100, 300)])];
+    const merged = mergeReadings(page(pieces), page(glued), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['+998 901234567']);
   });
 });

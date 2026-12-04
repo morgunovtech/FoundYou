@@ -75,6 +75,11 @@ describe('buildCleanupSummary', () => {
     expect(items).toContain('privacyDiffQualityMode[mode=qualityMode_medium,percent=90]');
   });
 
+  it('says nothing about the anti-search pass while its card is hidden', () => {
+    const items = buildCleanupSummary({ ...base, antiSearchAvailable: false });
+    expect(items.some((item) => item.startsWith('privacyDiffAntiSearch'))).toBe(false);
+  });
+
   it('reports the neutral anti-search and watermark-off lines when both are disabled', () => {
     const items = buildCleanupSummary(base);
     expect(items).toContain('privacyDiffAntiSearchNeutral');

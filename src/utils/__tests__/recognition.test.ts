@@ -102,6 +102,38 @@ describe('findPii', () => {
   });
 });
 
+describe('names in a conversation screenshot', () => {
+  const chat = ['Дильноза', '21:14', 'Привет', '21:15', 'Сегодня'];
+  const names = (regions: string[], screenLike: boolean) =>
+    findPii(ocr(regions.join('\n'), regions), { screenLike }).filter((f) => f.kind === 'name');
+
+  it('lists a capitalised line of its own when the capture carries two clock times', () => {
+    // «Сегодня» is a messenger's chrome and is not a name; «Привет» is listed — the card calls
+    // every one of them a hypothesis.
+    expect(names(chat, true).map((f) => f.sample)).toEqual(['Ди••••••', 'Пр••••']);
+  });
+  it('stays quiet on a photograph and on a capture with one clock time', () => {
+    expect(names(chat, false)).toEqual([]);
+    expect(names(['Дильноза', '21:14', 'Привет'], true)).toEqual([]);
+  });
+  it('reads a capture that names a document as the document, not as a conversation', () => {
+    // The second sample of the first screen: «Ташкент», «Посадка» and the passenger were listed
+    // as «имя в переписке» because a boarding pass prints the boarding and departure times.
+    const pass = ['21:14', 'Посадочный', 'талон', 'Петрова', 'Анна', 'Ташкент', 'Посадка', '06:40', '07:20'];
+    expect(names(pass, true)).toEqual([]);
+    expect(findPii(ocr(pass.join('\n'), pass), { screenLike: true }).map((f) => f.kind)).toEqual(['document']);
+  });
+  it('still hides those lines with the document: unlisted is not unhidden', () => {
+    const pass = ['21:14', 'Посадочный', 'талон', 'Петрова', 'Анна', 'Ташкент', 'Посадка', '06:40', '07:20'];
+    const [document] = findPii(ocr(pass.join('\n'), pass), { screenLike: true });
+    // «Петрова» and «Анна» are regions 3 and 4: what «Скрыть документы» blurs must include them.
+    expect(document.regions).toEqual(expect.arrayContaining([3, 4]));
+    // On a photograph of the same paper nothing is added: the name lines are looked for on a capture only.
+    const [onPhoto] = findPii(ocr(pass.join('\n'), pass), { screenLike: false });
+    expect(onPhoto.regions).not.toContain(3);
+  });
+});
+
 describe('matchSceneText', () => {
   it('tokenises names without street-type words', () => {
     expect(tokensOf('улица Амира Темура, 12')).toEqual(['амира', 'темура']);

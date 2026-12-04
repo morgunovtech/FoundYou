@@ -159,21 +159,10 @@ export function predictLeakAfter(profile: DigitalProfile, choices: CleanupChoice
 
 const TEXTS: Record<string, Record<Lang, string>> = {
   aiTitle: { ru: 'AI-генерация', en: 'AI-generated', uz: 'AI-generatsiya' },
-  aiCheckTitle: { ru: 'AI-генерация', en: 'AI check', uz: 'AI-generatsiya' },
-  aiNone: {
-    ru: 'Признаков AI-генерации не обнаружено',
-    en: 'No AI generation signs detected',
-    uz: 'AI-generatsiya belgilari topilmadi'
-  },
-  aiNoneSigned: {
-    ru: 'Признаков AI нет, происхождение подписано',
-    en: 'No AI signs; provenance is signed',
-    uz: 'AI belgilari yo‘q, kelib chiqishi imzolangan'
-  },
   aiGeneratedSub: {
-    ru: 'Фото создано нейросетью',
-    en: 'Photo created by AI',
-    uz: 'Surat neyrotarmoq tomonidan yaratilgan'
+    ru: 'Так помечен сам файл: метку о генеративной модели записал генератор или редактор',
+    en: 'The file itself says so: the generator or the editor wrote the mark of a generative model',
+    uz: 'Faylning o‘zi shunday belgilangan: generativ model belgisini generator yoki tahrirlovchi yozgan'
   },
   aiEditTitle: { ru: 'Генеративная правка', en: 'Generative edit', uz: 'Generativ tahrir' },
   aiEditSub: {
@@ -194,20 +183,11 @@ const TEXTS: Record<string, Record<Lang, string>> = {
   },
   credValidSuffix: { ru: ' (проверена)', en: ' (verified)', uz: ' (tasdiqlangan)' },
   credInvalidSuffix: { ru: ' (не прошла проверку)', en: ' (failed validation)', uz: ' (tekshiruvdan o‘tmadi)' },
-  credChecking: {
-    ru: 'Проверяем Content Credentials…',
-    en: 'Checking Content Credentials…',
-    uz: 'Content Credentials tekshirilmoqda…'
-  },
+  credTitle: { ru: 'Content Credentials', en: 'Content Credentials', uz: 'Content Credentials' },
   credUnavailable: {
-    ru: 'Content Credentials есть, но прочитать их не удалось; проверены XMP и метаданные ПО',
-    en: 'Content Credentials present but unreadable; XMP and software metadata checked',
-    uz: 'Content Credentials bor, lekin o‘qilmadi; XMP va dastur metadatasi tekshirildi'
-  },
-  credNone: {
-    ru: 'Content Credentials нет. Проверены только XMP-теги и метаданные ПО: без подписи AI-снимок неотличим от обычного',
-    en: 'No Content Credentials. Only XMP tags and software metadata were checked: without a signature an AI image looks like any other',
-    uz: 'Content Credentials yo‘q. Faqat XMP teglari va dastur metadatasi tekshirildi: imzosiz AI-surat oddiy suratdan farq qilmaydi'
+    ru: 'Есть в файле, но прочитать их не удалось',
+    en: 'Present in the file, but could not be read',
+    uz: 'Faylda bor, lekin o‘qib bo‘lmadi'
   },
   platesTitle: { ru: 'Номера машин', en: 'Licence plates', uz: 'Avtomobil raqamlari' },
   platesText: { ru: 'Возможных номеров: {count}', en: 'Possible plates: {count}', uz: 'Ehtimoliy raqamlar: {count}' },
@@ -488,7 +468,10 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
     });
   }
 
-  // ── AI / provenance (always show). Content Credentials beat metadata guesses. ──
+  // ── AI / provenance. Content Credentials beat the metadata marks. ──
+  // A row only for a mark the file carries (owner's decision, 2026-12-04): «признаков AI-генерации
+  // не обнаружено» read as a verdict about the picture, while all that was checked were the tags —
+  // and a generated picture without a mark is the usual case. No mark, no row.
   const cred = input.credentials ?? null;
   const credStatus = input.credentialsStatus ?? 'idle';
   const signer = cred ? (cred.issuer ?? cred.generator ?? 'C2PA') : '';
@@ -534,26 +517,13 @@ export function generateDigitalProfile(input: ProfileInput): DigitalProfile {
       leakPoints: 0,
       severity: 'low'
     });
-  } else if (cred) {
+  } else if (!cred && credStatus === 'unavailable') {
+    // A manifest that is there and could not be parsed is a fact about the file, not about AI.
     sections.push({
       kind: 'ai',
-      title: TEXTS.aiCheckTitle[lang],
-      text: TEXTS.aiNoneSigned[lang],
-      subtext: `${TEXTS.credSignedBy[lang]} ${signer}${cred.valid ? TEXTS.credValidSuffix[lang] : TEXTS.credInvalidSuffix[lang]}`,
-      leakPoints: 0,
-      severity: 'low'
-    });
-  } else {
-    sections.push({
-      kind: 'ai',
-      title: TEXTS.aiCheckTitle[lang],
-      text: TEXTS.aiNone[lang],
-      subtext:
-        credStatus === 'checking'
-          ? TEXTS.credChecking[lang]
-          : credStatus === 'unavailable'
-            ? TEXTS.credUnavailable[lang]
-            : TEXTS.credNone[lang],
+      title: TEXTS.credTitle[lang],
+      text: TEXTS.credUnavailable[lang],
+      subtext: null,
       leakPoints: 0,
       severity: 'low'
     });

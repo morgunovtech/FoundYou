@@ -104,7 +104,7 @@
   color: var(--v4-fg);
 }
 
-/* The intro: a lead sentence, four points with a small square marker, the closing privacy line. */
+/* The intro: a lead sentence, three points with a small square marker, the closing privacy line. */
 .fy-hero-text {
   display: grid;
   gap: 12px;
@@ -219,80 +219,6 @@
 
 /* --- Sections & layout grids ------------------------------------------ */
 
-/* Scroll-to-top, and the base of the two sticky buttons stacked above it. These are the rules of
-   the design system's `.v4-scroll-top`, which DS v1 removed on 2026-11-09 together with the rest of
-   its scroll chrome (about-me-page #46); Found You keeps the button, so it keeps the rules. */
-.fy-scroll-top {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--v4-fg);
-  background: var(--v4-paper);
-  color: var(--v4-fg);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  opacity: 0;
-  /* visibility keeps the invisible button out of the Tab order; the delayed switch lets the
-     fade-out play. */
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    opacity 0.2s ease,
-    visibility 0s linear 0.2s,
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background-color 0.2s ease;
-  z-index: 9;
-  font-family: var(--v4-mono);
-  font-size: 16px;
-  padding: 0;
-}
-
-.fy-scroll-top.is-visible {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transition:
-    opacity 0.2s ease,
-    visibility 0s linear 0s,
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background-color 0.2s ease;
-}
-
-.fy-scroll-top:hover,
-.fy-scroll-top:focus-visible {
-  color: var(--v4-orange-text);
-}
-
-@media print {
-  .fy-scroll-top {
-    display: none !important;
-  }
-}
-
-/* Sticky corner buttons, stacked 8px apart above the scroll-to-top: «to cleanup» (an arrow
-   down to section 03) and «new photo» (the picture-plus icon). */
-.fy-sticky-cleanup {
-  bottom: 68px;
-}
-
-.fy-sticky-new {
-  bottom: 128px;
-}
-
-.fy-sticky-icon {
-  display: block;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: square;
-  stroke-linejoin: miter;
-}
-
 /* Section 01: the preview card alone, capped so a portrait photo does not fill the whole viewport. */
 .fy-scene-card {
   max-width: 760px;
@@ -370,10 +296,24 @@
   margin-top: 12px;
 }
 
+/* The option cards of section 03: one column on a phone, two on a tablet, all four in a row
+   on a wide screen. `auto-fit` made three 240px columns at 800px, with a select in each. */
 .fy-grid-cards {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .fy-grid-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .fy-grid-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .fy-section-actions {
@@ -923,7 +863,9 @@
 
 .fy-demo {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 8px;
   margin-top: 12px;
 }
 
@@ -1025,10 +967,29 @@
   align-items: start;
 }
 
+/* A tablet: the two pictures side by side, the summary under them. */
+@media (min-width: 640px) {
+  .fy-diff {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fy-diff .fy-summary {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (min-width: 960px) {
   .fy-diff {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .fy-diff .fy-summary {
+    grid-column: auto;
+  }
+}
+
+/* The download and share buttons with the verification under them (twice in the section). */
+.fy-export {
+  display: grid;
+  gap: 8px;
 }
 
 .fy-diff figure {
@@ -1220,7 +1181,6 @@
   flex: 0 0 auto;
 }
 
-/* «Проверка кадра»: three results, each a heading, how / what, the verdict, the map or chart, a caveat. */
 /* Section number: mono, muted, at the heading's own size (24px, 20px on a phone). The family
    layer dropped its `.v4-section-num` in about-me-page v1.5.0 (sections of a page carry no number
    there), so the whole rule lives here now; the steps of this page — look, read, clean — keep theirs. */
@@ -1270,68 +1230,6 @@
 
 .fy-explainer-body p + p {
   margin-top: 8px;
-}
-
-.fy-frame {
-  display: grid;
-  gap: 16px;
-}
-
-.fy-frame-check {
-  display: grid;
-  gap: 8px;
-}
-
-.fy-frame-how {
-  margin: 0;
-  max-width: 72ch;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--v4-muted);
-}
-
-.fy-frame-result {
-  margin: 0;
-  max-width: 72ch;
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.fy-frame-map {
-  display: block;
-  width: 100%;
-  max-width: 520px;
-  height: auto;
-  border: 1px solid var(--v4-line);
-}
-
-.fy-frame-chart {
-  display: block;
-  width: 100%;
-  max-width: 520px;
-  height: auto;
-}
-
-.fy-frame-chart-line {
-  fill: none;
-  stroke: var(--v4-fg);
-  stroke-width: 1.5;
-}
-
-.fy-frame-chart-axis {
-  stroke: var(--v4-line);
-  stroke-width: 1;
-}
-
-.fy-frame-chart-dip {
-  fill: var(--v4-orange);
-}
-
-.fy-frame-chart text {
-  font-family: var(--v4-mono);
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  fill: var(--v4-muted);
 }
 
 .fy-fact-details .fy-insights {
@@ -1469,11 +1367,29 @@
 
 /* --- Responsive -------------------------------------------------------- */
 
+/* One column: the upload card comes right after the title and the lead, so «Выбрать фото» is
+   on the first screen of a phone; the points and the privacy line follow it. The text block
+   dissolves into the hero's grid (`display: contents`) so its children can be ordered around
+   the card. The DOM order is unchanged, and the card holds the only focusable elements. */
 @media (max-width: 960px) {
   .fy-hero {
-    grid-template-columns: 1fr;
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
     padding-bottom: 24px;
+  }
+  .fy-hero-text {
+    display: contents;
+  }
+  .fy-hero > .fy-card {
+    order: 1;
+    margin: 4px 0 12px;
+  }
+  .fy-hero .fy-intro-list,
+  .fy-hero .fy-intro-action {
+    order: 2;
+  }
+  .fy-hero .fy-h1 {
+    margin-bottom: 4px;
   }
 }
 
@@ -1496,7 +1412,7 @@
     padding: 16px;
   }
   .fy-drop {
-    min-height: 180px;
+    min-height: 136px;
   }
   .v4-section-head {
     flex-wrap: wrap;

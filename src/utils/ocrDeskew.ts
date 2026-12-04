@@ -66,6 +66,16 @@ const DEFAULTS: Required<SkewOptions> = {
 /** Below this the picture is already straight enough to leave alone. */
 export const SKEW_WORTH_FIXING_DEGREES = 4;
 
+/**
+ * The second look, for small print. On the 420 px copy the lines of a document photographed whole
+ * are a pixel or two tall and carry no angle: three drawn pages tilted 12°, 20° and −8° all
+ * answered −1°. At 840 px with a 2 px high-pass the first two answer −11° and −21° (the third
+ * still −1°), a tilted sign, parcel label and plate keep their angles, and four textless photos
+ * stay within 1°. It costs about 350 ms, so it is asked only after the default look said
+ * «straight» (bench of 2026-12-04, `docs/ocr-bench-2026-12-04.md`).
+ */
+export const SMALL_PRINT_SKEW: SkewOptions = { maxSide: 840, highPassRadius: 2 };
+
 export interface Grid {
   data: Float64Array;
   width: number;
