@@ -621,6 +621,46 @@ describe('a batch of photos on the page', () => {
     expect(strip()[1].disabled).toBe(false);
   });
 
+  it('a new batch takes the previous photo off the page while its first photo opens, and when none opens', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('alone.jpg')]);
+
+    // The first photo of the new batch is on its way: no section shows «alone.jpg» under the new
+    // strip, so «все снимки» cannot be started from a photo that is not in the batch.
+    state.holdName = 'next-1.jpg';
+    state.upload = [jpeg('next-1.jpg'), jpeg('next-2.jpg')];
+    await act(async () => {
+      fireEvent.click(screen.getByText('upload'));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(state.release).not.toBeNull());
+    expect(strip()).toHaveLength(2);
+    expect(screen.queryByTestId('scene')).toBeNull();
+    expect(screen.queryByTestId('cleanup')).toBeNull();
+    await act(async () => {
+      state.release?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(text('story')).toBe('next-1.jpg'));
+
+    // A batch the browser refuses whole: the strip says so, and no photo is in the sections.
+    state.holdName = null;
+    state.upload = [jpeg('broken-1.jpg'), jpeg('broken-2.jpg')];
+    await act(async () => {
+      fireEvent.click(screen.getByText('upload'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(strip().every((button) => button.disabled)).toBe(true));
+    expect(screen.queryByTestId('scene')).toBeNull();
+    expect(screen.queryByTestId('cleanup')).toBeNull();
+  });
+
   it('tags are read one file at a time, and a replaced batch reads no further', async () => {
     let openGate: () => void = () => undefined;
     state.factsGate = new Promise<void>((resolve) => {

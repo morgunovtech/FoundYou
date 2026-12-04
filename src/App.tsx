@@ -790,7 +790,10 @@ const App: React.FC = () => {
       // sections come back the moment the walk ends, and `useImageFile` keeps the current photo
       // while the new one decodes and when it is refused — section 02 would then ask about the
       // place of that photo. So an upload during an export takes the photo off the page first.
-      if (walkingRef.current) clearFile();
+      // So does a batch: the photo on the page is not one of its photos, and section 03 would
+      // offer «все снимки» of the new batch from a photo outside it — an export with no photo of
+      // the reader's to come back to.
+      if (walkingRef.current || files.length > 1) clearFile();
       lastOpenRef.current = null;
       setWalk(null);
       setPrnuCleanup(false);
@@ -1292,6 +1295,8 @@ const App: React.FC = () => {
    */
   const restoreStart = useCallback(
     async (run: number, start: BatchItem | null): Promise<boolean> => {
+      // No photo of the reader's to come back to: whatever the walk left displayed goes.
+      if (!start) clearFile();
       if (start && (walkPageRef.current?.displayedId !== start.id || lastOpenRef.current !== start.id)) {
         setWalk((current) => (current ? { ...current, name: start.file.name } : current));
         const outcome = await openItem(start);
@@ -1412,11 +1417,18 @@ const App: React.FC = () => {
     // One file after another, no archive: a ZIP would be a new dependency. A browser may ask
     // before it takes several downloads from one page; the list has a button per file for that.
     // A new upload in the gap ends it: the files not yet handed over belong to a batch that is gone.
+    // The buttons stay busy until the last file is handed over, so a second tap cannot start a
+    // second queue of the same copies.
     const run = walkRunRef.current;
-    for (const [index, file] of files.entries()) {
-      if (index > 0) await pause(BATCH_DOWNLOAD_GAP_MS);
-      if (walkRunRef.current !== run) return;
-      triggerDownload(file);
+    setProcessing(true);
+    try {
+      for (const [index, file] of files.entries()) {
+        if (index > 0) await pause(BATCH_DOWNLOAD_GAP_MS);
+        if (walkRunRef.current !== run) return;
+        triggerDownload(file);
+      }
+    } finally {
+      setProcessing(false);
     }
     const started = t('batchDownloadStarted', { count: files.length });
     setNotice(
