@@ -569,19 +569,32 @@ export function buildResult(
 
 /* ── main hook ───────────────────────────────────────────── */
 
-interface OCRSession {
+export interface OCRSession {
   cancelled: boolean;
   started: boolean;
 }
 
-interface OCRStateSetters {
+export interface OCRStateSetters {
   setProgress: (p: OCRProgress | null) => void;
   setResult: (r: OCRResult | null) => void;
   setError: (e: OCRErrorCode | null) => void;
   setLoading: (l: boolean) => void;
 }
 
-async function runOCR(fileInfo: BasicFileInfo, session: OCRSession, set: OCRStateSetters) {
+/** What a run decodes and recognises with — replaceable, so a test drives a run without a decoder or a worker. */
+export interface OCRRunIO {
+  preprocess: typeof preprocessImage;
+  recognize: typeof recognizeImage;
+}
+
+const DEFAULT_IO: OCRRunIO = { preprocess: preprocessImage, recognize: recognizeImage };
+
+export async function runOCR(
+  fileInfo: BasicFileInfo,
+  session: OCRSession,
+  set: OCRStateSetters,
+  io: OCRRunIO = DEFAULT_IO
+) {
   let lastValue = 0;
   const report = (p: OCRProgress) => {
     if (session.cancelled) return;
@@ -592,14 +605,14 @@ async function runOCR(fileInfo: BasicFileInfo, session: OCRSession, set: OCRStat
   try {
     report(workerReady ? { stage: 'recognize', value: 0.5 } : { stage: 'core', value: 0.02 });
 
-    const pre = await preprocessImage(fileInfo.file, fileInfo.width, fileInfo.height);
+    const pre = await io.preprocess(fileInfo.file, fileInfo.width, fileInfo.height);
     if (session.cancelled) return;
 
     const sink: ProgressSink = (message) => {
       const mapped = mapLoggerMessage(message);
       if (mapped) report(mapped);
     };
-    const data = await recognizeImage(pre.blob, sink, () => session.cancelled);
+    const data = await io.recognize(pre.blob, sink, () => session.cancelled);
     if (session.cancelled || !data) return;
 
     // Regions map back to fileInfo.width/height coordinates (the preprocess canvas may be smaller);
@@ -638,7 +651,7 @@ async function runOCR(fileInfo: BasicFileInfo, session: OCRSession, set: OCRStat
           const rotatedBlob = await new Promise<Blob | null>((resolve) => straightened.toBlob(resolve, 'image/png'));
           if (session.cancelled) return;
           if (rotatedBlob) {
-            const second = await recognizeImage(rotatedBlob, sink, () => session.cancelled);
+            const second = await io.recognize(rotatedBlob, sink, () => session.cancelled);
             if (session.cancelled) return;
             if (second) {
               // Built in the rotated frame first, then every box is carried back so the blur in
@@ -664,6 +677,10 @@ async function runOCR(fileInfo: BasicFileInfo, session: OCRSession, set: OCRStat
         console.warn('ocr-deskew-pass', err);
       }
     }
+
+    // The catch above keeps the answer in hand when the straightened pass fails — and it can fail
+    // after the reader has opened another photo, whose state these setters now hold.
+    if (session.cancelled) return;
 
     set.setResult(result);
     report({ stage: 'done', value: 1 });
