@@ -13,6 +13,7 @@ import { useI18n, useT } from '../i18n';
 import { extensionForMime, formatBytesPrecise } from '../utils/format';
 import { buildCleanupSummary } from '../utils/cleanupSummary';
 import { ANTI_SEARCH_AVAILABLE, antiSearchTargetBits, canvasBlurMode } from '../utils/cleanup';
+import { isHandoverReady } from '../utils/batchCommon';
 import { hideTargetList, uncapitalizeWord, unreadBlurTargets } from '../utils/hideTargets';
 import { describeVerify } from '../utils/verifyMessage';
 import { BatchResults } from './BatchResults';
@@ -28,6 +29,8 @@ export interface CleanupBatch {
   results: BatchExportEntry[] | null;
   onDownloadOne: (entry: BatchExportEntry) => void;
   onShareOne: (entry: BatchExportEntry) => void;
+  /** Removes the brush strokes of every photo of the batch, not only of the open one. */
+  clearAllStrokes: () => void;
 }
 
 interface CleanupDownloadBlockProps {
@@ -461,7 +464,10 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     setBlurQr(false);
     setBlurDocuments(false);
     setManualMaskMode(false);
-    manualMasks.forEach((mask) => onManualMaskRemove(mask.id));
+    // «No pixel operation» is said for whatever the buttons cover: with «Все снимки» a stroke left
+    // on another photo would make its copy a re-encoded, blurred one under a preset that says otherwise.
+    if (batch && batch.scope === 'all') batch.clearAllStrokes();
+    else manualMasks.forEach((mask) => onManualMaskRemove(mask.id));
     setAntiSearchEnabled(false);
     setWatermarkEnabled(false);
     setMirrorEnabled(false);
@@ -469,6 +475,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     setQualityMode('original');
     setOutputFormat('original');
   }, [
+    batch,
     manualMasks,
     onManualMaskRemove,
     setAntiSearchEnabled,
@@ -757,7 +764,8 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
    */
   const batchAll = batch?.scope === 'all';
   const batchResults = batchAll ? (batch?.results ?? null) : null;
-  const batchReadyCount = batchResults ? batchResults.filter((entry) => entry.file !== null).length : 0;
+  // What the two buttons hand over again: a copy whose blur is incomplete waits for its own button.
+  const batchReadyCount = batchResults ? batchResults.filter(isHandoverReady).length : 0;
   const anyBlur = blurFaces || blurText || blurPlates || blurQr || blurDocuments;
   /** What the open photo holds for each blur: a count, or the word for why there is none. */
   const hideStates = useMemo(() => {

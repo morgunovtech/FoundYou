@@ -59,7 +59,9 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFiles, error,
   // The hook's own error arrives via the `error` prop. The hints say what of a selection was
   // left out: images over the batch limit, files that are not images.
   const [localError, setLocalError] = useState<string | null>(null);
-  const [localHints, setLocalHints] = useState<string[]>([]);
+  // Counts, not sentences: a translated string in state stays in the language it was made in
+  // when the reader switches.
+  const [lastPick, setLastPick] = useState<{ taken: number; overLimit: number; notImages: number } | null>(null);
   // The sample is a file like any other once it is loaded; the flag only keeps the note on
   // screen that says so, and any file chosen afterwards clears it.
   const [demoLoading, setDemoLoading] = useState<SampleId | null>(null);
@@ -93,7 +95,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFiles, error,
       const sample = SAMPLES[id];
       setDemoLoading(id);
       setLocalError(null);
-      setLocalHints([]);
+      setLastPick(null);
       try {
         const response = await fetch(sample.url);
         if (!response.ok) throw new Error(String(response.status));
@@ -120,23 +122,11 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFiles, error,
       if (!files?.length) return;
       const pick = pickBatch(Array.from(files), looksLikeImage);
       if (pick.taken.length === 0) {
-        setLocalHints([]);
+        setLastPick(null);
         setLocalError(t('unsupportedFormat'));
         return;
       }
-      const hints: string[] = [];
-      if (pick.overLimit > 0) {
-        hints.push(
-          t('batchOverLimit', {
-            chosen: pick.taken.length + pick.overLimit,
-            taken: pick.taken.length,
-            skipped: pick.overLimit,
-            max: MAX_BATCH_FILES
-          })
-        );
-      }
-      if (pick.notImages > 0) hints.push(t('batchNotImages', { count: pick.notImages }));
-      setLocalHints(hints);
+      setLastPick({ taken: pick.taken.length, overLimit: pick.overLimit, notImages: pick.notImages });
       setLocalError(null);
       setDemoActive(null);
       onFiles(pick.taken);
@@ -167,7 +157,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFiles, error,
           const file = item.getAsFile();
           if (file) {
             event.preventDefault();
-            setLocalHints([]);
+            setLastPick(null);
             acceptFile(file);
           }
           return;
@@ -179,6 +169,18 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFiles, error,
   }, [acceptFile, loading]);
 
   const bannerMessage = error ?? localError;
+  const localHints: string[] = [];
+  if (lastPick && lastPick.overLimit > 0) {
+    localHints.push(
+      t('batchOverLimit', {
+        chosen: lastPick.taken + lastPick.overLimit,
+        taken: lastPick.taken,
+        skipped: lastPick.overLimit,
+        max: MAX_BATCH_FILES
+      })
+    );
+  }
+  if (lastPick && lastPick.notImages > 0) localHints.push(t('batchNotImages', { count: lastPick.notImages }));
 
   return (
     <section id="upload-zone" className="fy-card" aria-label={t('uploadButton')}>

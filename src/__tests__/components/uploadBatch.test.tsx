@@ -3,8 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UploadZone } from '../../components/UploadZone';
-import { I18nProvider } from '../../i18n';
-import { formatMessage } from '../../i18n';
+import { I18nProvider, formatMessage, useI18n } from '../../i18n';
 import { MAX_BATCH_FILES } from '../../utils/batchCommon';
 
 /*
@@ -114,5 +113,31 @@ describe('UploadZone with several files', () => {
     expect(hints(container)).toHaveLength(1);
     choose(photos(2));
     expect(hints(container)).toEqual([]);
+  });
+
+  it('the line about what was left out follows the language when the reader switches it', () => {
+    const onFiles = vi.fn<(files: File[]) => void>();
+    const Switch = () => {
+      const { setLanguage } = useI18n();
+      return (
+        <button type="button" onClick={() => setLanguage('en')}>
+          to-english
+        </button>
+      );
+    };
+    const view = render(
+      <I18nProvider>
+        <UploadZone loading={false} onFiles={onFiles} />
+        <Switch />
+      </I18nProvider>
+    );
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { configurable: true, value: photos(7) });
+    fireEvent.change(input);
+    const params = { chosen: 7, taken: 5, skipped: 2, max: MAX_BATCH_FILES };
+    expect(hints(view.container)).toEqual([formatMessage('ru', 'batchOverLimit', params)]);
+
+    fireEvent.click(screen.getByText('to-english'));
+    expect(hints(view.container)).toEqual([formatMessage('en', 'batchOverLimit', params)]);
   });
 });

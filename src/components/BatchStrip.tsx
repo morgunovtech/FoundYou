@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useI18n, useT } from '../i18n';
 import type { BatchFactsState, BatchItem } from '../hooks/usePhotoBatch';
 import { stripFacts } from '../utils/batchCommon';
@@ -25,6 +25,10 @@ interface BatchStripProps {
  * below; under it are up to two facts read from the file itself — coordinates, the device, the
  * date. Data only: no colour, icon or word grades a photo. The open one is marked the way the
  * family marks the current item (`aria-current`, the orange rule) and by the word «Открыт».
+ *
+ * What came of a click — opening, open, would not open — is also said in a status line outside
+ * the buttons: a change inside a button's name is not announced, and a refused photo's button
+ * becomes disabled, so the reason would otherwise reach a screen reader never.
  */
 export const BatchStrip: React.FC<BatchStripProps> = ({
   items,
@@ -38,6 +42,16 @@ export const BatchStrip: React.FC<BatchStripProps> = ({
 }) => {
   const t = useT();
   const { lang } = useI18n();
+  // The photo the reader last asked for; nothing is announced for photos the page opened itself.
+  const [askedId, setAskedId] = useState<string | null>(null);
+  const askedIndex = items.findIndex((item) => item.id === askedId);
+  let announcement = '';
+  if (askedIndex >= 0 && askedId) {
+    const title = t('batchItemTitle', { index: askedIndex + 1 });
+    if (refused[askedId]) announcement = `${title}. ${t('batchItemRefused', { reason: refused[askedId] })}`;
+    else if (askedId === openId) announcement = `${title} · ${t('batchItemOpen')}`;
+    else if (askedId === openingId) announcement = `${title} · ${t('batchItemOpening')}`;
+  }
 
   const factLines = (id: string): string[] => {
     const state = facts[id];
@@ -71,7 +85,10 @@ export const BatchStrip: React.FC<BatchStripProps> = ({
                 data-smoke="batch-item"
                 aria-current={open ? 'true' : undefined}
                 disabled={disabled || Boolean(refusal)}
-                onClick={() => onOpen(item.id)}
+                onClick={() => {
+                  setAskedId(item.id);
+                  onOpen(item.id);
+                }}
               >
                 <span className="fy-batch-thumb">
                   {thumb ? (
@@ -98,6 +115,9 @@ export const BatchStrip: React.FC<BatchStripProps> = ({
           );
         })}
       </ul>
+      <p className="sr-only" role="status" data-smoke="batch-status">
+        {announcement}
+      </p>
     </section>
   );
 };

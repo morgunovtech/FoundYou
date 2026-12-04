@@ -5,8 +5,10 @@ import {
   deviceLabel,
   distanceMetres,
   hasCommon,
+  isHandoverReady,
   pickBatch,
   roundPlace,
+  splitHandover,
   stripFacts,
   summariseBatch,
   type PhotoFacts
@@ -166,5 +168,31 @@ describe('summariseBatch', () => {
   it('hasCommon is true as soon as one line can be shown', () => {
     expect(hasCommon(summariseBatch([facts({ gps: { lat: 1, lon: 2 } }), facts({})]))).toBe(true);
     expect(hasCommon(summariseBatch([facts({ model: 'A' }), facts({ model: 'B' })]))).toBe(false);
+  });
+
+  describe('what the two batch buttons hand over', () => {
+    const copy = new File([new Uint8Array([1])], 'clean.jpg');
+
+    it('a copy that was made and whose blurs were all read is handed over', () => {
+      expect(isHandoverReady({ file: copy, unread: [] })).toBe(true);
+    });
+
+    it('a copy over a reading that failed waits for its own button; a copy that was not made is not counted', () => {
+      expect(isHandoverReady({ file: copy, unread: ['text'] })).toBe(false);
+      expect(isHandoverReady({ file: null, unread: [] })).toBe(false);
+      const other = new File([new Uint8Array([2])], 'other.jpg');
+      expect(
+        splitHandover([
+          { file: copy, unread: [] },
+          { file: other, unread: ['faces', 'text'] },
+          { file: null, unread: [] }
+        ])
+      ).toEqual({ files: [copy], held: 1 });
+    });
+
+    it('a batch with every copy held back hands nothing over and says how many wait', () => {
+      expect(splitHandover([{ file: copy, unread: ['qr'] }])).toEqual({ files: [], held: 1 });
+      expect(splitHandover([])).toEqual({ files: [], held: 0 });
+    });
   });
 });

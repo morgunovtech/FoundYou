@@ -72,6 +72,8 @@ vi.mock('../../utils/heuristics/hashAnalyzer', () => ({
 }));
 
 vi.mock('../../hooks/useImageFile', () => ({
+  MAX_FILE_SIZE_MB: 50,
+  exceedsFileSizeLimit: () => false,
   useImageFile: () => ({
     fileInfo: FILE,
     error: null,

@@ -14,6 +14,8 @@ import { checkTruncation } from '../utils/truncation';
  */
 export const MAX_FILE_SIZE_MB = 50;
 const MAX_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+/** A file the page refuses for its size. A batch asks before it reads anything of the file at all. */
+export const exceedsFileSizeLimit = (file: File): boolean => file.size > MAX_SIZE_BYTES;
 const NATIVE_SUPPORTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/bmp'];
 const HEIC_TYPES = ['image/heic', 'image/heif'];
 const SUPPORTED_TYPES = [...NATIVE_SUPPORTED_TYPES, ...HEIC_TYPES];
@@ -144,7 +146,7 @@ export function useImageFile() {
         }
         if (!isCurrent()) return superseded;
 
-        if (file.size > MAX_SIZE_BYTES) {
+        if (exceedsFileSizeLimit(file)) {
           return refuse({ code: 'file-too-large', params: { limit: MAX_FILE_SIZE_MB } });
         }
         if (!SUPPORTED_TYPES.includes(inferredType)) {

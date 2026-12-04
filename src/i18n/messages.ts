@@ -468,6 +468,8 @@ export const messages = {
     batchShareOneByOne:
       'Этот браузер не отправляет столько файлов разом. Отправьте их по одному кнопками «Отправить» в списке.',
     batchNothingReady: 'Ни одной копии сделать не удалось.',
+    batchHeldBack:
+      'Не переданы копии: {count} — размытие на них неполное, причина в списке копий. Проверьте их и передайте кнопкой у копии.',
     showMore: 'Показать ещё ({count})',
     prnuToggle: 'Ослабить след камеры (PRNU)',
     renameCheckbox: 'Нейтральное имя файла',
@@ -1517,6 +1519,8 @@ export const messages = {
     batchShareOneByOne:
       'This browser does not share this many files at once. Share them one by one with the «Share» buttons in the list.',
     batchNothingReady: 'Not a single copy could be made.',
+    batchHeldBack:
+      'Copies held back: {count} — their blur is incomplete, the list of copies says why. Check them and hand each over with its own button.',
     showMore: 'Show more ({count})',
     prnuToggle: 'Weaken camera fingerprint (PRNU)',
     renameCheckbox: 'Neutral file name',
@@ -2575,6 +2579,8 @@ export const messages = {
     batchShareOneByOne:
       'Bu brauzer shuncha faylni birdaniga yubormaydi. Ularni ro‘yxatdagi «Yuborish» tugmalari bilan bittadan yuboring.',
     batchNothingReady: 'Birorta ham nusxa tayyorlab bo‘lmadi.',
+    batchHeldBack:
+      'Uzatilmagan nusxalar: {count} — ularda xiralashtirish to‘liq emas, sababi nusxalar ro‘yxatida. Ularni tekshirib, har birini o‘z tugmasi bilan uzating.',
     showMore: 'Yana ko‘rsatish ({count})',
     prnuToggle: 'Kamera izini susaytirish (PRNU)',
     renameCheckbox: 'Neytral fayl nomi',

@@ -20,7 +20,14 @@ const state = vi.hoisted(() => ({
   /** Every file handed to `processFile`, in order. */
   opened: [] as string[],
   /** What the upload zone hands over when its stand-in button is pressed. */
-  upload: [] as File[]
+  upload: [] as File[],
+  /** Every file whose tags were read for the strip. */
+  factsRead: [] as string[],
+  /** A file whose opening waits until the test lets it go, and the way to let it go. */
+  holdName: null as string | null,
+  release: null as (() => void) | null,
+  /** The newest `processFile` call wins, as in the real hook. */
+  generation: 0
 }));
 const EMPTY = vi.hoisted(() => ({ detections: [] as never[], codes: [] as never[] }));
 
@@ -37,13 +44,24 @@ vi.mock('../../hooks/useImageFile', async () => {
   const { useCallback, useState } = await import('react');
   return {
     MAX_FILE_SIZE_MB: 40,
+    exceedsFileSizeLimit: (file: File) => file.name.startsWith('huge'),
     useImageFile: () => {
       const [fileInfo, setFileInfo] = useState<BasicFileInfo | null>(null);
       const processFile = useCallback(async (file: File) => {
+        const generation = (state.generation += 1);
         state.opened.push(file.name);
         await Promise.resolve();
+        if (state.holdName === file.name) {
+          await new Promise<void>((resolve) => {
+            state.release = resolve;
+          });
+        }
+        if (generation !== state.generation) return { status: 'superseded' };
         if (file.name.startsWith('broken')) {
           return { status: 'refused', error: { code: 'unsupported-format' } };
+        }
+        if (file.name.startsWith('huge')) {
+          return { status: 'refused', error: { code: 'file-too-large', params: { limit: 40 } } };
         }
         setFileInfo({
           file,
@@ -74,8 +92,9 @@ vi.mock('../../hooks/useExifMetadata', async (original) => {
   };
 });
 vi.mock('../../utils/photoFacts', () => ({
-  readPhotoFacts: (file: File): Promise<PhotoFacts> =>
-    file.name.startsWith('unreadable')
+  readPhotoFacts: (file: File): Promise<PhotoFacts> => {
+    state.factsRead.push(file.name);
+    return file.name.startsWith('unreadable')
       ? Promise.reject(new Error('no tags'))
       : Promise.resolve({
           make: 'Apple',
@@ -84,7 +103,8 @@ vi.mock('../../utils/photoFacts', () => ({
           gps: file.name.includes('gps') ? { lat: 41.3111, lon: 69.2797 } : null,
           shotLocal: null,
           utcOffset: null
-        })
+        });
+  }
 }));
 vi.mock('../../utils/heuristics/hashAnalyzer', () => ({
   generateFileHash: () => Promise.resolve({ sha256: '0123456789abcdef'.repeat(4), phash: null })
@@ -123,7 +143,7 @@ vi.mock('../../components/StoryBlock', () => ({
 vi.mock('../../components/CleanupDownloadBlock', () => ({
   CleanupDownloadBlock: (props: {
     fileInfo: BasicFileInfo;
-    batch?: { total: number; scope: string; setScope: (scope: 'all' | 'one') => void };
+    batch?: { total: number; scope: string; setScope: (scope: 'all' | 'one') => void; clearAllStrokes: () => void };
     manualMasks: ManualMask[];
     onManualMaskAdd: (mask: ManualMask) => void;
     blurText: boolean;
@@ -143,6 +163,9 @@ vi.mock('../../components/CleanupDownloadBlock', () => ({
       </button>
       <button type="button" onClick={() => props.batch?.setScope('one')}>
         scope-one
+      </button>
+      <button type="button" onClick={() => props.batch?.clearAllStrokes()}>
+        clear-all-strokes
       </button>
       <button type="button" onClick={props.onClean}>
         clean
@@ -201,6 +224,9 @@ describe('a batch of photos on the page', () => {
   beforeEach(() => {
     state.opened = [];
     state.upload = [];
+    state.factsRead = [];
+    state.holdName = null;
+    state.release = null;
     vi.stubGlobal('Image', FailingImage);
     window.history.replaceState(null, '', '/');
     Element.prototype.scrollIntoView = vi.fn();
@@ -304,6 +330,26 @@ describe('a batch of photos on the page', () => {
     expect(text('cleanup-masks')).toBe('1');
   });
 
+  it('the strokes of every photo can be removed at once, as «Только метаданные» for the whole batch needs', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg')]);
+    fireEvent.click(screen.getByText('add-mask'));
+    await open(1);
+    await waitFor(() => expect(text('cleanup-file')).toBe('two.jpg'));
+    fireEvent.click(screen.getByText('add-mask'));
+    expect(text('cleanup-masks')).toBe('1');
+
+    fireEvent.click(screen.getByText('clear-all-strokes'));
+    expect(text('cleanup-masks')).toBe('0');
+    await open(0);
+    await waitFor(() => expect(text('cleanup-file')).toBe('one.jpg'));
+    expect(text('cleanup-masks')).toBe('0');
+  });
+
   it('«Общее в пакете» is on the page for a batch and counts what the files share', async () => {
     render(
       <I18nProvider>
@@ -379,5 +425,57 @@ describe('a batch of photos on the page', () => {
     expect(current()).toEqual([null, 'true', null]);
     expect(document.getElementById('batch-walk')).toBeNull();
     expect(strip().every((button) => !button.disabled)).toBe(true);
+  });
+
+  it('«Остановить» while the walk is opening the next photo: that photo never reaches the sections', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg')]);
+    state.opened = [];
+    state.holdName = 'two.jpg';
+
+    await act(async () => {
+      fireEvent.click(screen.getByText('clean'));
+      await Promise.resolve();
+    });
+    // The walk has asked for the second photo and its opening is in flight; the first is still displayed.
+    await waitFor(() => expect(state.release).not.toBeNull(), { timeout: 4000 });
+    expect(document.getElementById('batch-walk')).not.toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByText(ru.batchWalkStop));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(screen.getByText(ru.batchWalkStopped)).toBeTruthy());
+    // The reader's photo was opened again, which is what takes the pending one's place.
+    expect(state.opened).toEqual(['two.jpg', 'one.jpg']);
+
+    await act(async () => {
+      state.release?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(text('scene')).toBe('one.jpg');
+    expect(text('story')).toBe('one.jpg');
+    expect(current()).toEqual(['true', null]);
+  });
+
+  it('a file over the size limit is not read for the strip and is marked at once', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('huge.jpg'), jpeg('three.jpg')]);
+
+    await waitFor(() => expect(state.factsRead.sort()).toEqual(['one.jpg', 'three.jpg']));
+    // Marked before anybody clicked it, with the reason; it was never handed to the opener.
+    expect(strip()[1].disabled).toBe(true);
+    expect(strip()[1].textContent).toContain(ru.batchItemRefused.split('{')[0]);
+    expect(state.opened).toEqual(['one.jpg']);
+    await waitFor(() => expect(strip()[1].textContent).toContain(ru.batchFactsFailed));
   });
 });

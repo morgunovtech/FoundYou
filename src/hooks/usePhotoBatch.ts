@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PhotoFacts } from '../utils/batchCommon';
 import { readPhotoFacts } from '../utils/photoFacts';
+import { exceedsFileSizeLimit } from './useImageFile';
 
 /** One uploaded file of a batch. The id is the key of everything kept per photo (facts, thumbnail, brush masks). */
 export interface BatchItem {
@@ -44,6 +45,10 @@ async function makeStripThumb(file: File): Promise<string | null> {
  * The photos of one upload. For two or more it reads the tags of every file at once (bytes only,
  * no decode, no request) and makes the strip thumbnails one after another. A single photo is a
  * batch of one and costs nothing here: the page then behaves as it did before batches existed.
+ *
+ * A file over the size limit is not read at all — no tags, no thumbnail. The page refuses it when
+ * it is opened; reading it here first would put the bytes of a file nobody will see through the
+ * tag reader (the HEIC one buffers the whole file) and through a decode for the thumbnail.
  */
 export function usePhotoBatch() {
   const [items, setItems] = useState<BatchItem[]>([]);
@@ -64,7 +69,16 @@ export function usePhotoBatch() {
     let active = true;
     const made: string[] = [];
 
-    for (const item of items) {
+    const readable = items.filter((item) => !exceedsFileSizeLimit(item.file));
+    const skipped = items.filter((item) => exceedsFileSizeLimit(item.file));
+    if (skipped.length > 0) {
+      const unread = Object.fromEntries(skipped.map((item) => [item.id, { status: 'failed' } as const]));
+      queueMicrotask(() => {
+        if (active) setFacts((current) => ({ ...current, ...unread }));
+      });
+    }
+
+    for (const item of readable) {
       readPhotoFacts(item.file).then(
         (read) => {
           if (active) setFacts((current) => ({ ...current, [item.id]: { status: 'ready', facts: read } }));
@@ -77,7 +91,7 @@ export function usePhotoBatch() {
     }
 
     void (async () => {
-      for (const item of items) {
+      for (const item of readable) {
         if (!active) return;
         const url = await makeStripThumb(item.file);
         if (!url) continue;

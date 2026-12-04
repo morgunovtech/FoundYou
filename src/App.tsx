@@ -14,6 +14,8 @@ import { VerifyBlock } from './components/VerifyBlock';
 import { SiteContent } from './components/SiteContent';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import {
+  MAX_FILE_SIZE_MB,
+  exceedsFileSizeLimit,
   useImageFile,
   type FileError,
   type FileErrorCode,
@@ -21,6 +23,7 @@ import {
   type FileWarningCode
 } from './hooks/useImageFile';
 import { usePhotoBatch, type BatchItem } from './hooks/usePhotoBatch';
+import { splitHandover } from './utils/batchCommon';
 import { BatchStrip } from './components/BatchStrip';
 import { BatchCommonBlock } from './components/BatchCommonBlock';
 import { unreadBlurTargets, type HideTarget } from './utils/hideTargets';
@@ -747,9 +750,11 @@ const App: React.FC = () => {
   }, [fileError, reducedMotion, isBatch]);
 
   /** Opens one photo of the batch in the sections below. A refusal is kept with the photo, for the strip. */
+  const lastOpenRef = useRef<string | null>(null);
   const openItem = useCallback(
     async (item: BatchItem): Promise<FileOutcome> => {
       setWantedId(item.id);
+      lastOpenRef.current = item.id;
       const outcome = await processFile(item.file);
       if (outcome.status === 'refused') {
         setUnopened((current) => ({ ...current, [item.id]: outcome.error }));
@@ -795,7 +800,17 @@ const App: React.FC = () => {
       setBatchResult(null);
       setUnopened({});
       scrollOnOpenRef.current = true;
-      for (const item of loadBatch(files)) {
+      const items = loadBatch(files);
+      // A file over the size limit is refused before a byte of it is read (`usePhotoBatch` skips
+      // it too); the strip says so at once, not only when the reader clicks it.
+      if (items.length > 1) {
+        const tooLarge = items.filter((item) => exceedsFileSizeLimit(item.file));
+        if (tooLarge.length > 0) {
+          const refusal: FileError = { code: 'file-too-large', params: { limit: MAX_FILE_SIZE_MB } };
+          setUnopened(Object.fromEntries(tooLarge.map((item) => [item.id, refusal])));
+        }
+      }
+      for (const item of items) {
         const outcome = await openItem(item);
         if (outcome.status !== 'refused') break;
       }
@@ -1250,10 +1265,16 @@ const App: React.FC = () => {
     []
   );
 
-  /** Brings back the photo the reader had open before the walk; the sections stay off the page until it is there. */
+  /**
+   * Brings back the photo the reader had open before the walk; the sections stay off the page
+   * until it is there. «Still displayed» is not enough to skip this: the walk may have asked for
+   * the next photo a moment ago, and that open would land after the sections are back — section
+   * 02 would then ask about the place of a photo the reader never opened. Opening the reader's
+   * photo again supersedes whatever is in flight (`useImageFile` keeps the newest call only).
+   */
   const restoreStart = useCallback(
     async (run: number, start: BatchItem | null): Promise<boolean> => {
-      if (start && walkPageRef.current?.displayedId !== start.id) {
+      if (start && (walkPageRef.current?.displayedId !== start.id || lastOpenRef.current !== start.id)) {
         setWalk((current) => (current ? { ...current, name: start.file.name } : current));
         const outcome = await openItem(start);
         if (walkRunRef.current !== run) return false;
@@ -1355,9 +1376,13 @@ const App: React.FC = () => {
     setNotice(null);
     const entries = await prepareBatch();
     if (!entries) return;
-    const files = entries.flatMap((entry) => (entry.file ? [entry.file] : []));
+    const { files, held } = splitHandover(entries);
     if (files.length === 0) {
-      setNotice({ type: 'error', message: t('batchNothingReady') });
+      setNotice(
+        held > 0
+          ? { type: 'info', message: t('batchHeldBack', { count: held }) }
+          : { type: 'error', message: t('batchNothingReady') }
+      );
       return;
     }
     // One file after another, no archive: a ZIP would be a new dependency. A browser may ask
@@ -1366,32 +1391,46 @@ const App: React.FC = () => {
       if (index > 0) await pause(BATCH_DOWNLOAD_GAP_MS);
       triggerDownload(file);
     }
-    setNotice({ type: 'success', message: t('batchDownloadStarted', { count: files.length }) });
+    const started = t('batchDownloadStarted', { count: files.length });
+    setNotice(
+      held > 0
+        ? { type: 'info', message: `${started} ${t('batchHeldBack', { count: held })}` }
+        : { type: 'success', message: started }
+    );
   }, [prepareBatch, triggerDownload, t]);
 
   const handleBatchShare = useCallback(async () => {
     setNotice(null);
     const entries = await prepareBatch();
     if (!entries) return;
-    const files = entries.flatMap((entry) => (entry.file ? [entry.file] : []));
+    const { files, held } = splitHandover(entries);
     if (files.length === 0) {
-      setNotice({ type: 'error', message: t('batchNothingReady') });
+      setNotice(
+        held > 0
+          ? { type: 'info', message: t('batchHeldBack', { count: held }) }
+          : { type: 'error', message: t('batchNothingReady') }
+      );
       return;
     }
+    const heldNote = held > 0 ? ` ${t('batchHeldBack', { count: held })}` : '';
     // All of them in one sheet where the browser takes this very set; the copies stay in the list
     // either way, so a sheet that needs a fresh tap or refuses the set loses nothing.
     const outcome = await shareFiles(files);
     switch (outcome) {
       case 'shared':
-        setNotice({ type: 'success', message: t('batchShareDone', { count: files.length }) });
+        setNotice({
+          type: held > 0 ? 'info' : 'success',
+          message: `${t('batchShareDone', { count: files.length })}${heldNote}`
+        });
         break;
       case 'cancelled':
+        if (held > 0) setNotice({ type: 'info', message: t('batchHeldBack', { count: held }) });
         break;
       case 'needs-gesture':
-        setNotice({ type: 'info', message: t('batchShareTapAgain') });
+        setNotice({ type: 'info', message: `${t('batchShareTapAgain')}${heldNote}` });
         break;
       default:
-        setNotice({ type: 'info', message: t('batchShareOneByOne') });
+        setNotice({ type: 'info', message: `${t('batchShareOneByOne')}${heldNote}` });
     }
   }, [prepareBatch, t]);
 
@@ -1418,6 +1457,7 @@ const App: React.FC = () => {
   );
 
   const batchAll = isBatch && batchScope === 'all';
+  const clearAllStrokes = useCallback(() => setMasksByItem({}), []);
   const cleanupBatch = useMemo(
     () =>
       isBatch
@@ -1427,10 +1467,11 @@ const App: React.FC = () => {
             setScope: setBatchScope,
             results: batchReady,
             onDownloadOne: handleEntryDownload,
-            onShareOne: handleEntryShare
+            onShareOne: handleEntryShare,
+            clearAllStrokes
           }
         : undefined,
-    [isBatch, batchItems.length, batchScope, batchReady, handleEntryDownload, handleEntryShare]
+    [isBatch, batchItems.length, batchScope, batchReady, handleEntryDownload, handleEntryShare, clearAllStrokes]
   );
   const refusedReasons = useMemo(
     () =>

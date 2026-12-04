@@ -146,4 +146,37 @@ describe('BatchStrip', () => {
       container.querySelector('[class*="negative"], [class*="positive"], [class*="risk"], [class*="warn"]')
     ).toBeNull();
   });
+
+  it('says what came of a click in a status line outside the buttons', () => {
+    const base: Props = {
+      items: ITEMS,
+      facts: FACTS,
+      thumbs: {},
+      openId: 'a',
+      openingId: null,
+      refused: {},
+      onOpen: vi.fn()
+    };
+    const strip = (over: Partial<Props> = {}) => (
+      <I18nProvider>
+        <BatchStrip {...base} {...over} />
+      </I18nProvider>
+    );
+    const view = render(strip());
+    const line = () => document.querySelector('[data-smoke="batch-status"]');
+    expect(line()?.getAttribute('role')).toBe('status');
+    expect(line()?.closest('button')).toBeNull();
+    // Nothing is announced for a photo the page opened by itself.
+    expect(line()?.textContent).toBe('');
+
+    fireEvent.click(buttons()[1]);
+    view.rerender(strip({ openingId: 'b' }));
+    expect(line()?.textContent).toBe(`Снимок 2 · ${ru.batchItemOpening}`);
+    view.rerender(strip({ openId: 'b' }));
+    expect(line()?.textContent).toBe(`Снимок 2 · ${ru.batchItemOpen}`);
+
+    fireEvent.click(buttons()[3]);
+    view.rerender(strip({ openId: 'b', refused: { d: 'Файл больше 40 МБ.' } }));
+    expect(line()?.textContent).toBe('Снимок 4. Не открылся. Файл больше 40 МБ.');
+  });
 });

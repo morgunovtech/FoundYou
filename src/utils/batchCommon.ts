@@ -7,6 +7,32 @@
  */
 import { parseWallClock, wallClockAsUtcDate } from './format';
 
+/**
+ * A copy the two batch buttons hand over by themselves: it was made, and every blur that was asked
+ * for had something to work from. A copy whose reading failed (the model did not load, OCR threw)
+ * is kept in the list with the line that says so and its own button — for one photo the reader
+ * saw that line before pressing; in a batch it is known only after the walk, so the first
+ * hand-over must not carry the copy past it.
+ */
+export function isHandoverReady(entry: { file: File | null; unread: readonly unknown[] }): boolean {
+  return entry.file !== null && entry.unread.length === 0;
+}
+
+/** The copies of a finished walk: the ones the two buttons hand over, and how many wait for their own button. */
+export function splitHandover(entries: ReadonlyArray<{ file: File | null; unread: readonly unknown[] }>): {
+  files: File[];
+  held: number;
+} {
+  const files: File[] = [];
+  let held = 0;
+  for (const entry of entries) {
+    if (!entry.file) continue;
+    if (isHandoverReady(entry)) files.push(entry.file);
+    else held += 1;
+  }
+  return { files, held };
+}
+
 /** How many photos one batch holds. Heavy passes run for the open photo only, so the cap is about the page, not memory. */
 export const MAX_BATCH_FILES = 5;
 
