@@ -81,6 +81,13 @@ interface CleanupDownloadBlockProps {
   verifyResult?: VerifyResult | null;
   /** True when the person detector could not run on this device; disables the people toggle. */
   detectionUnavailable?: boolean;
+  /**
+   * A pass ended in an error rather than an answer: its rows say «прочитать не удалось», never
+   * «не обнаружено», and a blur chosen for them is named next to the export buttons.
+   */
+  detectionFailed?: boolean;
+  ocrFailed?: boolean;
+  qrFailed?: boolean;
   /** OCR still running: the text row says so instead of «не обнаружено». */
   ocrPending?: boolean;
   /** QR decoding still running: the QR row says so instead of «не обнаружено». */
@@ -188,7 +195,10 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
   shareSupported = false,
   shareReady = false,
   onShare = async () => {},
-  detectionUnavailable = false
+  detectionUnavailable = false,
+  detectionFailed = false,
+  ocrFailed = false,
+  qrFailed = false
 }) => {
   const t = useT();
   const { lang } = useI18n();
@@ -207,16 +217,24 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
    */
   const emptyTargetLines = useMemo(() => {
     const rows: Array<{ label: string; state: string }> = [];
+    // A pass that ended in an error found nothing because it looked at nothing.
+    const fromText = ocrPending ? t('hideScanning') : ocrFailed ? t('hideFailed') : t('hideNone');
     if (!(blurTargetCount > 0 && !detectionUnavailable)) {
-      rows.push({ label: t('hideFacesLabel'), state: detectionUnavailable ? t('hideUnavailable') : t('hideNone') });
+      rows.push({
+        label: t('hideFacesLabel'),
+        state: detectionUnavailable ? t('hideUnavailable') : detectionFailed ? t('hideFailed') : t('hideNone')
+      });
     }
-    if (ocrRegionCount === 0)
-      rows.push({ label: t('hideTextLabel'), state: ocrPending ? t('hideScanning') : t('hideNone') });
-    if (plateCount === 0) rows.push({ label: t('hidePlatesLabel'), state: t('hideNone') });
-    if (qrCount === 0) rows.push({ label: t('hideQrLabel'), state: qrPending ? t('hideScanning') : t('hideNone') });
-    if (documentCount === 0) {
-      rows.push({ label: t('hideDocumentsLabel'), state: ocrPending ? t('hideScanning') : t('hideNone') });
+    if (ocrRegionCount === 0) rows.push({ label: t('hideTextLabel'), state: fromText });
+    if (plateCount === 0)
+      rows.push({ label: t('hidePlatesLabel'), state: ocrFailed ? t('hideFailed') : t('hideNone') });
+    if (qrCount === 0) {
+      rows.push({
+        label: t('hideQrLabel'),
+        state: qrPending ? t('hideScanning') : qrFailed ? t('hideFailed') : t('hideNone')
+      });
     }
+    if (documentCount === 0) rows.push({ label: t('hideDocumentsLabel'), state: fromText });
     const byState = new Map<string, string[]>();
     for (const row of rows) {
       byState.set(row.state, [...(byState.get(row.state) ?? []), row.label]);
@@ -229,12 +247,41 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
   }, [
     blurTargetCount,
     detectionUnavailable,
+    detectionFailed,
     ocrRegionCount,
     ocrPending,
+    ocrFailed,
     plateCount,
     qrCount,
     qrPending,
+    qrFailed,
     documentCount,
+    t
+  ]);
+
+  /**
+   * The blurs that are switched on over a pass that failed, by name. The copy can still be taken —
+   * its metadata go, the brush works — but it leaves without these, and «nothing found» would hide that.
+   */
+  const unreadBlurs = useMemo(() => {
+    const labels = [
+      blurFaces && (detectionFailed || detectionUnavailable) ? t('hideFacesLabel') : null,
+      blurText && ocrFailed ? t('hideTextLabel') : null,
+      blurPlates && ocrFailed ? t('hidePlatesLabel') : null,
+      blurQr && qrFailed ? t('hideQrLabel') : null,
+      blurDocuments && ocrFailed ? t('hideDocumentsLabel') : null
+    ].filter((label): label is string => label !== null);
+    return labels.map(uncapitalizeWord).join(', ');
+  }, [
+    blurFaces,
+    blurText,
+    blurPlates,
+    blurQr,
+    blurDocuments,
+    detectionFailed,
+    detectionUnavailable,
+    ocrFailed,
+    qrFailed,
     t
   ]);
 
@@ -739,6 +786,10 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
         {redactionPending ? (
           <p className="fy-notice" role={first ? 'status' : undefined}>
             {t('cleanWaitsForPixels')}
+          </p>
+        ) : unreadBlurs ? (
+          <p className="fy-notice" role={first ? 'status' : undefined}>
+            {t('cleanBlurUnread', { labels: unreadBlurs })}
           </p>
         ) : null}
       </div>

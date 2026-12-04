@@ -20,27 +20,34 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 export function useQrCodes(
   fileInfo: BasicFileInfo | null,
   getImage?: (info: BasicFileInfo) => Promise<HTMLImageElement>
-): { codes: QrCode[]; loading: boolean } {
+): { codes: QrCode[]; loading: boolean; failed: boolean } {
   const [codes, setCodes] = useState<QrCode[]>([]);
   const [loading, setLoading] = useState(false);
+  /** The reader threw: «no codes» would be an answer nobody gave. */
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     if (!fileInfo) {
       setCodes([]);
       setLoading(false);
+      setFailed(false);
       return undefined;
     }
     // A new file: the previous codes (and their boxes) must not reach its profile or its blur.
     setCodes([]);
     setLoading(true);
+    setFailed(false);
     void (async () => {
       try {
         const image = await (getImage ? getImage(fileInfo) : loadImage(fileInfo.dataUrl));
         const found = await findQrCodes(image, fileInfo.width, fileInfo.height);
         if (active) setCodes(found);
       } catch {
-        if (active) setCodes([]);
+        if (active) {
+          setCodes([]);
+          setFailed(true);
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -50,5 +57,5 @@ export function useQrCodes(
     };
   }, [fileInfo, getImage]);
 
-  return { codes, loading };
+  return { codes, loading, failed };
 }

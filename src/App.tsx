@@ -319,7 +319,7 @@ const App: React.FC = () => {
     return promise;
   }, []);
 
-  const { codes: qrCodes, loading: qrLoading } = useQrCodes(fileInfo, getSourceImage);
+  const { codes: qrCodes, loading: qrLoading, failed: qrFailed } = useQrCodes(fileInfo, getSourceImage);
   // What is read off the pixels is still on its way: detection, then OCR (which starts once
   // detection has settled for this file), and the code reader.
   const pixelsPending = Boolean(fileInfo) && (analysisLoading || settledFile !== fileInfo || ocrLoading || qrLoading);
@@ -514,13 +514,18 @@ const App: React.FC = () => {
     if (sourceQuality != null && sourceQuality < 90) setQualityMode('match');
   }, [fileInfo, jpeg, sourceQuality]);
   /** The index the copy would have with the current settings: the same arithmetic as the index itself. */
-  const leakAfter = useMemo(
+  const predictedLeak = useMemo(
     () =>
       digitalProfile
         ? predictLeakAfter(digitalProfile, { blurFaces, blurText, blurPlates, blurQr, blurDocuments })
         : null,
     [digitalProfile, blurFaces, blurText, blurPlates, blurQr, blurDocuments]
   );
+  // The index is arithmetic over everything found in the photo. While the pixels are still being
+  // read it is a sum without some of its terms: section 02 says so next to it, the summary and the
+  // receipt of an export in section 03 have no such line, so they show no index until it is whole.
+  const leakBefore = pixelsPending ? null : (digitalProfile?.leakScore ?? null);
+  const leakAfter = pixelsPending ? null : predictedLeak;
   const reduceColor = antiSearchEnabled && antiSearchLevel === 3;
   const watermark = watermarkEnabled;
   /**
@@ -883,7 +888,7 @@ const App: React.FC = () => {
       phashDistance,
       trailingBytesBefore: metadata?.samsung?.bytes ?? 0,
       thumbnailBytesBefore: metadata?.thumbnail?.bytes ?? 0,
-      leakBefore: digitalProfile?.leakScore ?? null,
+      leakBefore,
       leakAfter,
       antiSearchApplied: antiSearchEnabled
     };
@@ -903,7 +908,7 @@ const App: React.FC = () => {
     proData?.hash?.phash,
     metadata?.samsung?.bytes,
     metadata?.thumbnail?.bytes,
-    digitalProfile?.leakScore,
+    leakBefore,
     leakAfter,
     antiSearchEnabled
   ]);
@@ -1293,7 +1298,7 @@ const App: React.FC = () => {
                 qrPending={qrLoading}
                 losslessExport={losslessExport}
                 sourceQuality={sourceQuality}
-                leakBefore={digitalProfile?.leakScore ?? null}
+                leakBefore={leakBefore}
                 leakAfter={leakAfter}
                 antiSearchDistance={antiSearchDistance}
                 originalPreviewUrl={fileInfo.thumbnailUrl ?? null}
@@ -1301,6 +1306,9 @@ const App: React.FC = () => {
                 platformCapMegapixels={MAX_EXPORT_MEGAPIXELS}
                 verifyResult={verifyResult}
                 detectionUnavailable={modelUnavailable}
+                detectionFailed={analysisError !== null}
+                ocrFailed={ocrError !== null}
+                qrFailed={qrFailed}
               />
             </ErrorBoundary>
           ) : null}

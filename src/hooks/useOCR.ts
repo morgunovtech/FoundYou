@@ -673,6 +673,11 @@ function inReadingOrder(words: KeptWord[]): KeptWord[][] {
  * its line stays even when its neighbour gives way. A word that takes a spot brings the rest of
  * its line into the line it entered, in reading order, so «+7 916 5550142» with a surer «916»
  * stays one number and does not become «+7 5550142» and «916» on a line of its own.
+ *
+ * A word of the second reading is weighed against every word of the first it touches, as one
+ * group: it takes their spots only when it is surer than each of them. «901234567» at 90 lying
+ * over «90» at 95 and «1234567» at 85 takes neither — taking the weaker one alone gave
+ * «+998 90 901234567», the digits of a phone twice.
  */
 export function mergeReadings(
   first: RecognizedPageLike,
@@ -683,41 +688,40 @@ export function mergeReadings(
 ): ExtractedRegions {
   const firstLines = pageLines(first, scaleX, scaleY, canvas);
   const secondLines = pageLines(second, scaleX, scaleY, canvas);
+  const placed = firstLines.flatMap((line, at) => line.flatMap((word) => (word.region ? [{ word, at }] : [])));
+  /** The words of the first reading a word of the second touches: either centre lies on the other's box. */
+  const rivals = (challenger: KeptWord) =>
+    placed.filter(
+      ({ word }) => centreOn(word.region!, challenger.region!) || centreOn(challenger.region!, word.region!)
+    );
 
-  // Every word of the first reading that a surer word of the second sits on gives way to it.
+  // A word of the second reading surer than everything it touches takes the spot of every word
+  // of the first whose centre it covers.
   const beaten = new Set<KeptWord>();
   const winners = new Set<KeptWord>();
-  /** Line of the second reading → the line of the first it entered. */
+  /** Line of the second reading → the topmost line of the first it entered. */
   const entered = new Map<number, number>();
-  firstLines.forEach((line, at) => {
-    for (const word of line) {
-      const region = word.region;
-      if (!region) continue;
-      let taker: KeptWord | null = null;
-      let from = -1;
-      for (const [index, challengers] of secondLines.entries()) {
-        for (const challenger of challengers) {
-          if (!challenger.region || challenger.confidence <= word.confidence) continue;
-          if (!centreOn(region, challenger.region)) continue;
-          if (taker && challenger.confidence <= taker.confidence) continue;
-          taker = challenger;
-          from = index;
-        }
+  secondLines.forEach((challengers, from) => {
+    for (const challenger of challengers) {
+      if (!challenger.region) continue;
+      const touched = rivals(challenger);
+      if (touched.some(({ word }) => word.confidence >= challenger.confidence)) continue;
+      const covered = touched.filter(({ word }) => centreOn(word.region!, challenger.region!));
+      if (covered.length === 0) continue;
+      winners.add(challenger);
+      for (const { word, at } of covered) {
+        beaten.add(word);
+        entered.set(from, Math.min(entered.get(from) ?? at, at));
       }
-      if (!taker) continue;
-      beaten.add(word);
-      winners.add(taker);
-      if (!entered.has(from)) entered.set(from, at);
     }
   });
 
-  // What the second reading adds: the words that took a spot, and the words on no spot the first
-  // reading still holds with the same or a better confidence.
-  const held = firstLines.flat().flatMap((word) => (word.region && !beaten.has(word) ? [word.region] : []));
+  // What the second reading adds: the words that took a spot, and the words touching nothing the
+  // first reading still holds with the same or a better confidence.
   const adds = (word: KeptWord) =>
     winners.has(word) ||
     !word.region ||
-    !held.some((spot) => centreOn(word.region!, spot) && spot.confidence >= word.confidence);
+    !rivals(word).some((rival) => !beaten.has(rival.word) && rival.word.confidence >= word.confidence);
   const added = secondLines.map((line) => line.filter(adds));
 
   const lines: KeptWord[][] = [];

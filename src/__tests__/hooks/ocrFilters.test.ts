@@ -406,4 +406,25 @@ describe('two readings of one picture', () => {
     expect(merged.cleanLines).toEqual(['+7 916 5550142']);
     expect(merged.regions.map((r) => r.confidence)).toEqual([90, 96, 88]);
   });
+
+  it('mergeReadings weighs a word against everything it lies over: one surer neighbour keeps both', () => {
+    // «901234567» at 90 covers «90» at 95 and «1234567» at 85. Taking the weaker one alone gave
+    // «+998 90 901234567» (review of PR #112).
+    const phone = [
+      line([word('+998', 90, 100, 100, 110), word('90', 95, 230, 100, 60), word('1234567', 85, 310, 100, 220)])
+    ];
+    const glued = [line([word('901234567', 90, 230, 100, 300)])];
+    const merged = mergeReadings(page(phone), page(glued), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['+998 90 1234567']);
+    expect(merged.regions.map((r) => r.confidence)).toEqual([90, 95, 85]);
+  });
+
+  it('mergeReadings lets a word surer than everything under it take all of it', () => {
+    const pieces = [
+      line([word('+998', 90, 100, 100, 110), word('90', 84, 230, 100, 60), word('1234567', 85, 310, 100, 220)])
+    ];
+    const glued = [line([word('901234567', 93, 230, 100, 300)])];
+    const merged = mergeReadings(page(pieces), page(glued), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['+998 901234567']);
+  });
 });
