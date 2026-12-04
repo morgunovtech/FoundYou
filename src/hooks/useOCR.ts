@@ -24,6 +24,12 @@ export interface OCRResult {
   regions: OCRRegion[];
   /** Mean confidence (0–100) of the words that survived filtering; 0 when no text was kept. */
   meanConfidence?: number;
+  /**
+   * The reading for scattered words threw and the answer is the first reading alone. With no
+   * region in it, «текст не обнаружен» is not proven: a sign or a label is exactly what that
+   * reading finds.
+   */
+  incomplete?: boolean;
 }
 
 /**
@@ -818,6 +824,7 @@ export async function runOCR(
     // A tilt was measured but neither reading found a word: the `sparse` reading starts from the
     // straightened copy and falls back to the picture as shot.
     let unproven = false;
+    let rereadFailed = false;
 
     /*
      * Little or nothing was read, and the picture may simply be crooked. Tesseract reads level
@@ -903,6 +910,7 @@ export async function runOCR(
         }
       } catch (err) {
         console.warn('ocr-sparse-pass', err);
+        rereadFailed = true;
       }
     }
 
@@ -922,7 +930,7 @@ export async function runOCR(
     // after the reader has opened another photo, whose state these setters now hold.
     if (session.cancelled) return;
 
-    set.setResult(result);
+    set.setResult(rereadFailed ? { ...result, incomplete: true } : result);
     report({ stage: 'done', value: 1 });
   } catch (err) {
     if (session.cancelled) return;

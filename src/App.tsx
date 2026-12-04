@@ -483,6 +483,9 @@ const App: React.FC = () => {
   // now would leave without it and still be handed over as a clean copy. The metadata-only export
   // (no blur chosen) never waits.
   const redactionPending = pixelsPending && (blurFaces || blurText || blurPlates || blurQr || blurDocuments);
+  // Text was not read: the run failed, or its reading for scattered words did and the first one
+  // left no box. Section 03 then says so instead of «не обнаружено».
+  const ocrUnread = ocrError !== null || Boolean(ocrResult?.incomplete && ocrResult.regions.length === 0);
   /**
    * Cleaned file kept for a second tap when the share sheet needs a fresh user gesture. It is
    * stored with the settings it was made for, so any change simply makes it stale.
@@ -1307,7 +1310,7 @@ const App: React.FC = () => {
                 verifyResult={verifyResult}
                 detectionUnavailable={modelUnavailable}
                 detectionFailed={analysisError !== null}
-                ocrFailed={ocrError !== null}
+                ocrFailed={ocrUnread}
                 qrFailed={qrFailed}
               />
             </ErrorBoundary>

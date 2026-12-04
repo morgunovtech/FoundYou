@@ -67,7 +67,11 @@ async function run(io: OCRRunIO) {
     { setProgress() {}, setResult, setError() {}, setLoading() {} },
     io
   );
-  return setResult.mock.calls[0]?.[0] as { fullText: string; regions: { text: string; x: number }[] };
+  return setResult.mock.calls[0]?.[0] as {
+    fullText: string;
+    regions: { text: string; x: number }[];
+    incomplete?: boolean;
+  };
 }
 
 describe('runOCR — which readings a picture gets', () => {
@@ -126,5 +130,24 @@ describe('runOCR — which readings a picture gets', () => {
     const result = await run(io);
     expect(result.fullText).toBe('улица Навои');
     expect(result.regions[0].x).toBe(300);
+  });
+
+  it('marks the answer incomplete when the sparse reading threw: «no text» is then unproven', async () => {
+    const { io } = script(EMPTY);
+    const recognize = io.recognize;
+    io.recognize = async (image, sink, cancelled, layout) => {
+      if (layout === 'sparse') throw new Error('worker gone');
+      return recognize(image, sink, cancelled, layout);
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const result = await run(io);
+    warn.mockRestore();
+    expect(result.regions).toHaveLength(0);
+    expect(result.incomplete).toBe(true);
+  });
+
+  it('leaves a completed answer unmarked', async () => {
+    const { io } = script(EMPTY, EMPTY);
+    expect((await run(io)).incomplete).toBeUndefined();
   });
 });

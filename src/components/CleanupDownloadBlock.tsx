@@ -226,8 +226,10 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
       });
     }
     if (ocrRegionCount === 0) rows.push({ label: t('hideTextLabel'), state: fromText });
-    if (plateCount === 0)
-      rows.push({ label: t('hidePlatesLabel'), state: ocrFailed ? t('hideFailed') : t('hideNone') });
+    // A plate is a text token, or a vehicle with text on it: either pass failing leaves it unread.
+    if (plateCount === 0) {
+      rows.push({ label: t('hidePlatesLabel'), state: ocrFailed || detectionFailed ? t('hideFailed') : t('hideNone') });
+    }
     if (qrCount === 0) {
       rows.push({
         label: t('hideQrLabel'),
@@ -267,7 +269,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     const labels = [
       blurFaces && (detectionFailed || detectionUnavailable) ? t('hideFacesLabel') : null,
       blurText && ocrFailed ? t('hideTextLabel') : null,
-      blurPlates && ocrFailed ? t('hidePlatesLabel') : null,
+      blurPlates && plateCount === 0 && (ocrFailed || detectionFailed) ? t('hidePlatesLabel') : null,
       blurQr && qrFailed ? t('hideQrLabel') : null,
       blurDocuments && ocrFailed ? t('hideDocumentsLabel') : null
     ].filter((label): label is string => label !== null);
@@ -282,6 +284,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     detectionUnavailable,
     ocrFailed,
     qrFailed,
+    plateCount,
     t
   ]);
 

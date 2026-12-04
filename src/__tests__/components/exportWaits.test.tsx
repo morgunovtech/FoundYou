@@ -128,6 +128,17 @@ describe('the export buttons and a blur the page could not apply', () => {
     expect(container.textContent).not.toContain('Копия выйдет без этого размытия');
   });
 
+  it('count a plate as unread when the vehicle search failed, and not once a plate is found', () => {
+    const unread = renderBlock({ blurPlates: true, detectionFailed: true });
+    const notice = ru.cleanBlurUnread.replace('{labels}', 'номера машин');
+    expect(screen.getAllByText(notice).length).toBeGreaterThan(0);
+    const rows = Array.from(unread.container.querySelectorAll('.fy-check--none')).map((row) => row.textContent);
+    expect(rows).toContain(`Лица, номера машин: ${ru.hideFailed}`);
+    cleanup();
+    const found = renderBlock({ blurPlates: true, detectionFailed: true, plateCount: 1 });
+    expect(found.container.textContent).not.toContain('Копия выйдет без этого размытия');
+  });
+
   it('keep «не обнаружено» for a pass that answered', () => {
     const { container } = renderBlock({ ocrFailed: true });
     const rows = Array.from(container.querySelectorAll('.fy-check--none')).map((row) => row.textContent);

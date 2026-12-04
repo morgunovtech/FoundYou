@@ -149,8 +149,9 @@ async function decodeWithJsQr(imageData: ImageData): Promise<DetectedCode[]> {
 }
 
 /**
- * Finds and decodes QR codes in a picture, in original-image coordinates. Returns [] when there
- * are none or the decoders are unavailable; never throws.
+ * Finds and decodes QR codes in a picture, in original-image coordinates. Returns [] when a
+ * decoder looked at the picture and found none. Throws `codes-unread` when no decoder got to
+ * look at it — no canvas, or every one of them failed: «no codes» would then be an answer nobody gave.
  */
 export async function findQrCodes(source: CanvasImageSource, width: number, height: number): Promise<QrCode[]> {
   const scale = Math.min(1, QR_MAX_DIMENSION / Math.max(width, height));
@@ -158,10 +159,12 @@ export async function findQrCodes(source: CanvasImageSource, width: number, heig
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return [];
+  if (!ctx) throw new Error('codes-unread');
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
 
   let detected: DetectedCode[] = [];
+  /** At least one decoder ran to its end over this picture. */
+  let looked = false;
   try {
     if (typeof window !== 'undefined' && window.BarcodeDetector) {
       const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
@@ -175,6 +178,7 @@ export async function findQrCodes(source: CanvasImageSource, width: number, heig
           width: r.boundingBox.width,
           height: r.boundingBox.height
         }));
+      looked = true;
     }
   } catch {
     detected = [];
@@ -182,6 +186,7 @@ export async function findQrCodes(source: CanvasImageSource, width: number, heig
   if (detected.length === 0) {
     try {
       detected = await decodeWithJsQr(ctx.getImageData(0, 0, canvas.width, canvas.height));
+      looked = true;
     } catch {
       detected = [];
     }
@@ -205,10 +210,12 @@ export async function findQrCodes(source: CanvasImageSource, width: number, heig
         height: code.box?.height ?? 0,
         format: code.format || undefined
       }));
+      looked = true;
     } catch {
       detected = [];
     }
   }
+  if (!looked) throw new Error('codes-unread');
   return detected.map((code) => ({
     ...classifyQrPayload(code.raw),
     raw: code.raw,
