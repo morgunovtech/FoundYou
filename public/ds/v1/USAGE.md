@@ -45,7 +45,7 @@ Paste into any service's `<head>`. Load order matters:
 <link rel="stylesheet" href="https://s.morgunov.tech/ds/v1/fonts.css?v=499be680" />
 <link rel="stylesheet" href="https://s.morgunov.tech/ds/v1/tokens.css?v=50fa198d" />
 <link rel="stylesheet" href="https://s.morgunov.tech/ds/v1/base.css?v=03b78c6e" />
-<link rel="stylesheet" href="https://s.morgunov.tech/ds/v1/components.css?v=e3070e59" />
+<link rel="stylesheet" href="https://s.morgunov.tech/ds/v1/components.css?v=998bd07f" />
 ```
 
 Plain render-blocking links, as s.morgunov.tech itself ships them. Do not swap
@@ -87,7 +87,7 @@ only» is for two cases: a page other people host themselves (see
 | Shell | `div.v4-root` | up to 1280px wide |
 | Bar | `header.v4-bar` | the full width of the shell, an ink rule under it |
 | Service mark | `a.v4-service` → `https://s.morgunov.tech/` | `MORGUNOV.TECH / NAME`; at 640px and below only the name shows |
-| Navigation | `nav.v4-nav.v4-dropdown` with `.v4-bar-mid` | at most five links; a «Меню» dropdown at 960px and below (640px before v4.0.0 of s.morgunov.tech — five links do not fit one line under ~750px); leave the whole `nav` out when the page has no sections. A service lists its own sections here, never the site's menu: the mark is its way back to the site (owner, 2026-11-25). The current page's link carries `aria-current="page"` (the orange underline; the round mark in the phone's panel). Links of one kind may share a group — `div.v4-dropdown.v4-nav-group` > `button.v4-nav-group-btn[aria-controls]` + `div.v4-menu.v4-nav-sub` of `a.v4-menu-item` (a disclosure, no `role="menu"`; `.is-current` on the group when one of its pages is), with `span.v4-nav-group-cap` for the phone's panel |
+| Navigation | `nav.v4-nav.v4-dropdown` with `.v4-bar-mid` | at most five links; a «Меню» dropdown at 960px and below (640px before v4.0.0 of s.morgunov.tech — five links do not fit one line under ~750px); leave the whole `nav` out when the page has no sections. A service lists its own sections here, never the site's menu: the mark is its way back to the site (owner, 2026-11-25). The current page's link carries `aria-current="page"` (the orange underline; the round mark in the phone's panel). Links of one kind may share a group — `div.v4-dropdown.v4-nav-group` > `button.v4-nav-group-btn[aria-controls]` + `div.v4-menu.v4-nav-sub` of `a.v4-menu-item` (a disclosure, no `role="menu"`; `.is-current` on the group when one of its pages is); in the phone's panel the toggle is hidden and the group's links stand between two hairlines, with no caption — a caption among links reads as a link that does not work, v4.16.0 of the origin) |
 | On-page line | `nav.v4-onpage` right after the hero | a page's sections when the bar lists the site's pages (s.morgunov.tech since v3.0.0): a quiet line of links in sentence case, set apart by space (no «·»: it started the second row on a phone), no buttons. The links are words of a line of text, one a line in the markup (the space between them is where the line wraps); a line that wraps splits evenly (`text-wrap: balance`) |
 | Language | `.v4-dropdown.v4-lang` | `RU ⌄`; the items are links to the same page in the other language |
 | Theme | `.v4-dropdown.v4-theme` | the icon button; four items in this order: light, dark, auto, high contrast |
@@ -141,7 +141,7 @@ look-alikes.
     </main>
 
     <footer class="v4-foot">
-      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.15.6</a></span>
+      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.16.0</a></span>
       <span class="v4-foot-privacy">Без cookies, трекеров и аналитики</span>
     </footer>
   </div>
@@ -169,9 +169,10 @@ is plain text — 14px, sentence case, the secondary ink — and the privacy lin
 11px caps in a thin frame, the way a maker's plate sits on the back of a device (the one text of
 a page under 12px). It says what the service promises in a few words («Без cookies, трекеров и
 аналитики», «Everything is computed in your browser»); on a phone it sits under the line. It may
-be a link to where the promise is explained — on s.morgunov.tech (v4.13.0) it is
-`<a class="v4-foot-privacy" href="/uses#principles">`, «Как устроен этот сайт»: no underline, the
-words and the frame take the orange under the pointer; a service keeps the span or links its own page. The
+be a link to where the promise is explained (`<a class="v4-foot-privacy" href="…">`): no underline, the
+words and the frame take the orange under the pointer. On s.morgunov.tech it was one from v4.13.0 to
+v4.16.0 — to «Как устроен этот сайт» on `/uses` — and is the span again while that page waits for a
+rewrite; a service keeps the span or links its own page. The
 markup: the line's span, then the plate. It has one slot, as the bar has its nav:
 after the build mark a page may put **up to two links of its own**, each as `&nbsp;· <a>label</a>`, plain
 text links (this site has one: «Сказать спасибо или сообщить об ошибке»). A third link does not fit the slot — it belongs
