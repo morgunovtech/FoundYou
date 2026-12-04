@@ -27,6 +27,15 @@ node scripts/make-exif-fixture.mjs in.jpg out.jpg …   # writes an EXIF block i
 
 `prepare:assets` needs network access (storage.googleapis.com). The `.claude/launch.json` entry `vite-dev` starts the dev server for the browser preview. CI (`.github/workflows/ci.yml`) has two required checks: `lint · typecheck · test · build` (`npm ci --ignore-scripts`, `ds-sync --check`, lint, `format:check`, typecheck, test, build) and `browser smoke`.
 
+## Release
+
+`main` is production: Cloudflare Pages deploys every push to it; GitHub Actions only check.
+
+- `version` in `package.json` equals the top entry of `CHANGELOG.md` (`chrome.test.tsx`; the footer shows it). A fix is a patch, a feature a minor; a PR of docs, formatting or tooling carries no version.
+- Every version gets an annotated tag `vX.Y.Z` on the squash commit and a GitHub Release with English notes, titled «Found You vX.Y.Z — what changed».
+- The tail of a release — the checks as CI runs them, the PR, the merge after the required checks, the tag, the Release, production — is one command, `land` (`land --help`).
+- Production proof is `<meta name="build" content="…">` of https://foundyou.morgunov.tech: the commit the page was built from. A merge alone is not proof.
+
 ## Folder map — read the file named before changing the area
 
 - `index.html` (the template of the three language pages `/`, `/en/`, `/uz/`), `404.html`, `vite.config.ts` (`localePages()`), `src/site/` (the site copy, its static render, the chrome's data), `src/i18n/` (the dictionaries `ru` / `en` / `uz`, `locale.ts`), `public/theme-init.js`, `public/manifest.json` → `docs/pages.md`
