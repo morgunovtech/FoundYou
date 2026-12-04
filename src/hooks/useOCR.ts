@@ -9,6 +9,7 @@ import {
   SMALL_PRINT_SKEW,
   type DrawableSource
 } from '../utils/ocrDeskew';
+import { watchSilence } from '../utils/silenceWatch';
 
 export interface OCRRegion {
   text: string;
@@ -25,9 +26,10 @@ export interface OCRResult {
   /** Mean confidence (0–100) of the words that survived filtering; 0 when no text was kept. */
   meanConfidence?: number;
   /**
-   * The reading for scattered words threw and the answer is the first reading alone. With no
-   * region in it, «текст не обнаружен» is not proven: a sign or a label is exactly what that
-   * reading finds.
+   * A reading after the first threw or went silent — the one for scattered words, or the
+   * straightened one when it ran out of time — and the answer is what was read before it. With no
+   * region in it, «текст не обнаружен» is not proven: a sign or a label is exactly what those
+   * readings find.
    */
   incomplete?: boolean;
 }
@@ -48,8 +50,10 @@ export interface OCRProgress {
 /**
  * - `ocr-unavailable` — the Tesseract worker / core / traineddata could not be loaded (offline, 404).
  * - `ocr-failed`      — the engine is up but recognising this image failed.
+ * - `ocr-timeout`     — the engine went silent in the middle of a reading for longer than a
+ *                       reading may be (`RECOGNIZE_SILENCE_LIMIT_MS`); its worker was terminated.
  */
-export type OCRErrorCode = 'ocr-unavailable' | 'ocr-failed';
+export type OCRErrorCode = 'ocr-unavailable' | 'ocr-failed' | 'ocr-timeout';
 
 export interface UseOCROptions {
   /** When false the hook stays in `queued` and does not start (used to run OCR after detection). Default true. */
@@ -90,6 +94,38 @@ const OCR_ASSET_PATHS = {
   langPath: `${OCR_BASE}/lang`
 } as const;
 
+/**
+ * The least time the engine may say nothing in the middle of one reading before the reading is
+ * given up and its worker terminated. A reading that has gone on for longer than this may be
+ * silent for as long as it had gone on (`watchSilence`). Without a limit a worker that hung kept
+ * the photo on «распознаём текст» for good, held every later photo in the queue behind it, and
+ * stopped a batch export on that photo until the reader pressed «Остановить».
+ *
+ * It limits silence, not duration, because a healthy reading has no upper bound in time — it grows
+ * with the amount of text — while the engine reports its progress until the last word. Measured on
+ * 2026-12-04 in Chromium on a Mac (M3 Max), one reading from the request to the answer, and the
+ * same with the browser's processes held to a tenth of the time (in effect about 14 times slower):
+ *
+ * |                                                    | reading   | silence | slowed  | silence |
+ * | -------------------------------------------------- | --------- | ------- | ------- | ------- |
+ * | the 31 bench pictures, 62 readings                 | 0.1–3.0 s | 0.2 s   | ≤ 33 s  | 4.0 s   |
+ * | drawn leaves and branches, 2000×2000, `sparse`     | 7.1 s     | 1.8 s   | ≤ 103 s | 23 s    |
+ * | a page of print, 1 312 words at 24 px, 2000×2000   | 13.3 s    | 1.0 s   | 198 s   | 14.5 s  |
+ * | a dense page, 2 905 words at 16 px                 | 22–32 s   | 4.2 s   | 329 s   | 74 s    |
+ * | 5 228 words at 11 px, more than a frame ever holds | 47 s      | 18 s    | 896 s   | 435 s   |
+ *
+ * The longest silence is always the last: the engine putting the answer together after the last
+ * word, with no message. It grows with the words and with a slower processor exactly as the
+ * reading before it does, so no one figure fits: 90 s is 20 times the dense page's silence on the
+ * Mac, and the same page slowed came within 16 s of it (and past it with two more browsers
+ * running). Hence the second half of the rule. The silent end was never longer than the reading
+ * before it — 8 % of it for the page of print, 29 % for the dense page, 94 % for the 11 px one,
+ * slowed — and 90 s stays what a hang costs at the start of a reading, where every hang of a
+ * short one is. Phones were not measured: the slowed runs stand in for them. One rule for Android
+ * and iOS — the engine and its messages are the same on both.
+ */
+export const RECOGNIZE_SILENCE_LIMIT_MS = 90_000;
+
 /** Worker creation is retried at most this many times per page load; each failed attempt leaks a half-spawned Worker inside tesseract.js. */
 const MAX_WORKER_CREATE_FAILURES = 3;
 
@@ -101,8 +137,13 @@ class OCRRecognizeError extends Error {
   readonly code: OCRErrorCode = 'ocr-failed';
 }
 
+/** Thrown by a reading the engine went silent in. Exported so a replaced recogniser (`OCRRunIO`) can say the same. */
+export class OCRTimeoutError extends Error {
+  readonly code: OCRErrorCode = 'ocr-timeout';
+}
+
 function toErrorCode(err: unknown): OCRErrorCode {
-  return err instanceof OCRAssetError ? err.code : 'ocr-failed';
+  return err instanceof OCRAssetError || err instanceof OCRTimeoutError ? err.code : 'ocr-failed';
 }
 
 /* ── singleton worker + serialised queue ───────────────────── */
@@ -194,6 +235,11 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
  * Runs recognition on the shared worker, one job at a time. Resolves `null` when the
  * job was cancelled before it started (a job already running cannot be aborted
  * without terminating the worker, so its result is simply dropped by the caller).
+ *
+ * The reading is watched from the moment the worker is up: every message of the engine's logger is
+ * a sign of life, and `RECOGNIZE_SILENCE_LIMIT_MS` without one — or as long as the reading had
+ * gone on, when that is longer — ends the job with `OCRTimeoutError` and terminates the worker — the queue moves on and the next job starts a fresh one. Loading the
+ * engine is not under the watch: on a first visit it is a download, as slow as the network.
  */
 function recognizeImage(
   image: Blob,
@@ -209,14 +255,29 @@ function recognizeImage(
     activeSink = sink;
     const worker = await getWorker();
     if (isCancelled()) return null;
-    try {
+    let giveUp: (err: Error) => void = noop;
+    const silence = new Promise<never>((_, reject) => {
+      giveUp = reject;
+    });
+    const watch = watchSilence(RECOGNIZE_SILENCE_LIMIT_MS, () => giveUp(new OCRTimeoutError('ocr worker went silent')));
+    activeSink = (message) => {
+      watch.heard();
+      sink(message);
+    };
+    const reading = (async () => {
       await worker.setParameters({ tessedit_pageseg_mode: LAYOUT_MODES[layout] as import('tesseract.js').PSM });
       const { data } = await worker.recognize(image, undefined, { text: true, blocks: true });
       return data;
+    })();
+    try {
+      return await Promise.race([reading, silence]);
     } catch (err) {
-      // The worker may be left in a bad state — drop it so the next file starts fresh.
+      // The worker hung, or may be left in a bad state — terminate it so the next file starts fresh.
       void disposeWorker();
+      if (err instanceof OCRTimeoutError) throw err;
       throw new OCRRecognizeError(err instanceof Error ? err.message : String(err));
+    } finally {
+      watch.stop();
     }
   });
 }
@@ -879,6 +940,9 @@ export async function runOCR(
         }
       } catch (err) {
         console.warn('ocr-deskew-pass', err);
+        // The engine went silent and its worker is gone. No further reading is tried: each could
+        // wait as long again, and the answer in hand is marked as not whole instead.
+        if (err instanceof OCRTimeoutError) rereadFailed = true;
       }
     }
 
@@ -887,7 +951,7 @@ export async function runOCR(
      * frame. The `sparse` reading looks for exactly that, and the two are merged word by word
      * (`mergeReadings`). Wrapped for the same reason as the pass above.
      */
-    if (found.confidences.length < SPARSE_PASS_BELOW_WORDS) {
+    if (found.confidences.length < SPARSE_PASS_BELOW_WORDS && !rereadFailed) {
       try {
         if (session.cancelled) return;
         report({ stage: 'recognize', value: 0.6 });

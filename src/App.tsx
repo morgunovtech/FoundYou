@@ -125,7 +125,9 @@ const OCR_STAGE_KEYS: Record<OCRStage, MessageKey> = {
 /** Error codes from the hooks → user-facing messages (the hooks stay free of i18n). */
 const OCR_ERROR_KEYS: Record<OCRErrorCode, MessageKey> = {
   'ocr-unavailable': 'ocrUnavailable',
-  'ocr-failed': 'ocrError'
+  'ocr-failed': 'ocrError',
+  // The same words: the reader is told the text was not read, not how the engine failed.
+  'ocr-timeout': 'ocrError'
 };
 
 const DETECTION_ERROR_KEYS: Record<DetectionErrorCode, MessageKey> = {
