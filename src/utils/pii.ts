@@ -99,6 +99,10 @@ function regionsWith(ocr: OCRResult, fragment: string): number[] {
  * at least two clock times (every messenger prints one next to each message), and a name is a
  * region of its own with one to three capitalised words, no digits, none of the words a
  * messenger's chrome prints. It is labelled as a hypothesis by the card and blurred only on request.
+ * A capture whose text names a document (`DOCUMENT_WORDS`) is read as that document and not as a
+ * conversation: a boarding pass or a bank receipt prints clock times too, and its «Ташкент»,
+ * «Посадка» and «Получатель» are not people. The price is a chat that mentions a receipt — its
+ * names go unlisted, which is a miss and not an invention.
  */
 const CLOCK_RE = /(?<!\d)\d{1,2}:\d{2}(?!\d)/g;
 const NAME_LINE_RE = /^\p{Lu}\p{Ll}{1,19}(?:[ \t-]\p{Lu}\p{Ll}{1,19}){0,2}$/u;
@@ -210,6 +214,7 @@ const maskName = (value: string) =>
 /** Names of the people in a conversation screenshot, one finding per distinct name. */
 export function findChatNames(ocr: OCRResult | null | undefined, screenLike: boolean): PiiFinding[] {
   if (!screenLike || !ocr) return [];
+  if (DOCUMENT_WORDS.test(ocr.fullText)) return [];
   const clocks = ocr.fullText.match(CLOCK_RE) ?? [];
   if (clocks.length < MIN_CLOCKS_FOR_CHAT) return [];
   const findings: PiiFinding[] = [];

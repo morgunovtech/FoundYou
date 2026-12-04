@@ -2,9 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildResult,
+  extractPage,
   extractRegions,
   isGoodWord,
   isPlausibleToken,
+  joinExtracted,
+  mergeReadings,
+  withoutWordsOn,
   type RecognizedLineLike,
   type RecognizedPageLike,
   type WordInfo
@@ -12,7 +16,7 @@ import {
 
 /* ── synthetic page DSL ──────────────────────────────────────
  * Word boxes are in OCR-canvas pixels. The default canvas is 2000×1500
- * (area 3 000 000 px², so the 0.02 % speck floor is 600 px²); the default
+ * (area 3 000 000 px², so the 0.003 % speck floor is 90 px²); the default
  * box is 120×40 = 4800 px², comfortably real.
  */
 
@@ -241,11 +245,19 @@ describe('buildResult: real sign', () => {
 });
 
 describe('buildResult: line gates', () => {
-  it('drops a line below confidence 45 even when its words are strong', () => {
-    const weakLine = line([word('ТАШКЕНТ', 92, 100, 500), word('ЦЕНТР', 90, 240, 500)], 44);
-    const result = buildResult(page([...signLines(), weakLine]), 1, 1, CANVAS);
+  it('drops a line below confidence 45 whose words are short or unsure', () => {
+    const short = line([word('ТАШ', 92, 100, 500), word('ЦЕНТ', 90, 240, 500)], 44);
+    const unsure = line([word('ТАШКЕНТ', 84, 100, 600), word('ЦЕНТР', 80, 240, 600)], 44);
+    const result = buildResult(page([...signLines(), short, unsure]), 1, 1, CANVAS);
     expect(result.fullText).toBe(SIGN_TEXT);
-    expect(result.regions.map((r) => r.text)).not.toContain('ТАШКЕНТ');
+  });
+
+  it('keeps a line below confidence 45 for one long word read at 85 or more', () => {
+    // A sign among foliage: Tesseract puts the word and the leaves beside it in one line, and the
+    // leaves pull the line's confidence down while the word itself is read at 92.
+    const weakLine = line([word('ТАШКЕНТ', 92, 100, 500), word('wll', 20, 240, 500)], 44);
+    const result = buildResult(page([...signLines(), weakLine]), 1, 1, CANVAS);
+    expect(result.fullText).toBe(`${SIGN_TEXT}\nТАШКЕНТ`);
   });
 
   it('keeps a line at exactly confidence 45', () => {
@@ -253,10 +265,37 @@ describe('buildResult: line gates', () => {
     expect(buildResult(page([edge]), 1, 1, CANVAS).fullText).toBe('ТАШКЕНТ ЦЕНТР');
   });
 
-  it('drops a line made only of ≤ 2-character fragments', () => {
+  it('keeps a line of digits and capitals read at 90 or more — the pieces of a plate', () => {
     const fragments = line([word('01', 95, 100, 500, 40), word('A', 96, 150, 500, 30), word('BC', 94, 190, 500, 50)]);
     const result = buildResult(page([...signLines(), fragments]), 1, 1, CANVAS);
+    expect(result.fullText).toBe(`${SIGN_TEXT}\n01 A BC`);
+  });
+
+  it('drops a line of short fragments below 90, and one of lowercase scraps at any confidence', () => {
+    const unsure = line([word('01', 88, 100, 500, 40), word('A', 89, 150, 500, 30), word('BC', 87, 190, 500, 50)]);
+    const scraps = line([word('ab', 95, 100, 600, 40), word('p', 96, 150, 600, 30), word('wl', 94, 190, 600, 50)]);
+    const result = buildResult(page([...signLines(), unsure, scraps]), 1, 1, CANVAS);
     expect(result.fullText).toBe(SIGN_TEXT);
+  });
+
+  it('keeps the short words of a line Tesseract is sure of', () => {
+    // «г. Москва, ул. Тверская, д. 7» — in a line read at 80 or more, «г.», «д.» and «7» are words.
+    const address = line([
+      word('г.', 90, 100, 500, 40),
+      word('Москва', 93, 150, 500, 130),
+      word('д.', 88, 300, 500, 40),
+      word('7', 91, 350, 500, 30)
+    ]);
+    expect(buildResult(page([address]), 1, 1, CANVAS).fullText).toBe('г. Москва д. 7');
+  });
+
+  it('keeps the country code of a phone number', () => {
+    const phone = line([
+      word('+7', 86, 100, 500, 50),
+      word('916', 90, 160, 500, 60),
+      word('5550142', 91, 230, 500, 140)
+    ]);
+    expect(buildResult(page([phone]), 1, 1, CANVAS).fullText).toBe('+7 916 5550142');
   });
 
   it('drops a line whose only anchor is an abbreviation with < 3 alphanumerics', () => {
@@ -321,5 +360,47 @@ describe('extractRegions', () => {
     expect(cleanLines).toEqual(['ул. Навои 12', '+998 90 123 45 67']);
     expect(confidences).toEqual([88, 91, 86, 85, 84, 90, 83, 87]);
     expect(regions.map((r) => r.text)).toEqual(['ул.', 'Навои', '12', '+998', '90', '123', '45', '67']);
+  });
+});
+
+describe('two readings of one picture', () => {
+  const read = (lines: RecognizedLineLike[]) => extractPage(page(lines), 1, 1, CANVAS);
+  const first = [line([word('АПТЕКА', 93, 100, 100, 200), word('ОТКРЫТО', 91, 320, 100, 220)])];
+  const second = [
+    line([word('АПТЕКА', 90, 104, 102, 196)]), // the same sign, cut a little differently
+    line([word('COFFEE', 92, 900, 700, 200), word('HOUSE', 94, 1120, 700, 180)])
+  ];
+
+  it('withoutWordsOn drops the words whose centre is on a region already read', () => {
+    const rest = withoutWordsOn(page(second), read(first).regions, 1, 1);
+    expect(read(rest.blocks?.[0].paragraphs?.[0].lines ?? []).cleanLines).toEqual(['COFFEE HOUSE']);
+  });
+
+  it('withoutWordsOn maps the word boxes to the original image before comparing', () => {
+    // The regions are in the original image's pixels, the words in the OCR canvas's: at ×2 the
+    // word at 104 is at 208, off the region that ends at 300 only if nobody scaled it.
+    const taken = extractPage(page(first), 2, 2, CANVAS).regions;
+    const rest = withoutWordsOn(page(second), taken, 2, 2);
+    expect(extractPage(rest, 2, 2, CANVAS).cleanLines).toEqual(['COFFEE HOUSE']);
+  });
+
+  it('joinExtracted keeps both, the first reading first', () => {
+    const joined = joinExtracted(read(first), read([second[1]]));
+    expect(joined.cleanLines).toEqual(['АПТЕКА ОТКРЫТО', 'COFFEE HOUSE']);
+    expect(joined.confidences).toEqual([93, 91, 92, 94]);
+    expect(joined.regions.map((r) => r.text)).toEqual(['АПТЕКА', 'ОТКРЫТО', 'COFFEE', 'HOUSE']);
+  });
+
+  it('mergeReadings adds what the second reading found elsewhere and keeps the first on a tie or better', () => {
+    const merged = mergeReadings(page(first), page(second), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['АПТЕКА ОТКРЫТО', 'COFFEE HOUSE']);
+  });
+
+  it('mergeReadings lets a surer word of the second reading take the spot of a misread', () => {
+    // The plate of the bench: the `page` reading gave «tas 014», the `sparse` one «01 A123 BC».
+    const misread = [line([word('tashkent', 62, 300, 380, 200), word('014', 61, 300, 420, 200, 60)], 60)];
+    const plate = [line([word('01', 94, 300, 430, 50), word('A123', 94, 360, 430, 90), word('BC', 96, 460, 430, 50)])];
+    const merged = mergeReadings(page(misread), page(plate), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['tashkent', '01 A123 BC']);
   });
 });

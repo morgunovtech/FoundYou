@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateSceneNarrative } from '../sceneNarrative';
+import { generateSceneNarrative, withoutTheScreenItself } from '../sceneNarrative';
 import type { BoundingBox } from '../../types/detection';
 
 const IMG_W = 1000;
@@ -159,5 +159,17 @@ describe('generateSceneNarrative — face boxes', () => {
       lang: 'ru'
     });
     expect(result).toBe('Объекты не обнаружены.');
+  });
+});
+
+describe('withoutTheScreenItself', () => {
+  const found = [box('laptop', 100, 100, 800, 600), box('person', 400, 300, 100, 200), box('face', 420, 310, 40, 40)];
+
+  it('drops the device the detector makes of a screen capture and keeps people', () => {
+    expect(withoutTheScreenItself(found, true).map((d) => d.label)).toEqual(['person', 'face']);
+    expect(withoutTheScreenItself([box('tv', 0, 0, 10, 10), box('cell phone', 0, 0, 10, 10)], true)).toEqual([]);
+  });
+  it('leaves a photograph as it is', () => {
+    expect(withoutTheScreenItself(found, false)).toBe(found);
   });
 });

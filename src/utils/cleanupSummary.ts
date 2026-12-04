@@ -21,6 +21,8 @@ interface CleanupSummaryInput {
   /** Hash-distance target of the level and the distance the last preview reached. */
   antiSearchTargetBits?: number;
   antiSearchDistance?: number | null;
+  /** `false` while the «Поиск по картинке» card is hidden: no line about the pass at all. */
+  antiSearchAvailable?: boolean;
   renameSummary: string;
   watermarkEnabled: boolean;
   qualityMode: QualityMode;
@@ -47,6 +49,7 @@ export function buildCleanupSummary({
   antiSearchLevel,
   antiSearchTargetBits,
   antiSearchDistance = null,
+  antiSearchAvailable = true,
   renameSummary,
   watermarkEnabled,
   qualityMode,
@@ -75,10 +78,11 @@ export function buildCleanupSummary({
   if (blurActive && blurMode === 'pixelate') {
     items.push(t('privacyDiffBlurPixelate'));
   }
+  // With the card hidden (`ANTI_SEARCH_AVAILABLE`) the summary says nothing about a pass nobody can turn on.
   if (antiSearchEnabled) {
     items.push(t('privacyDiffAntiSearchOn', { level: antiSearchLevel, bits: antiSearchTargetBits ?? 10 }));
     if (antiSearchDistance != null) items.push(t('privacyDiffAntiSearchMeasured', { distance: antiSearchDistance }));
-  } else {
+  } else if (antiSearchAvailable) {
     items.push(t('privacyDiffAntiSearchNeutral'));
   }
   items.push(renameSummary);

@@ -90,13 +90,16 @@ try {
   page.on('pageerror', (error) => errors.push(String(error)));
   // console.error is where React, the hooks (`console.error('analysis', …)`) and the browser itself
   // report what never becomes a pageerror: a failed render, a model that did not load, a resource
-  // that did not arrive. Two lines are expected and allowed: the browser's own line for the /api
+  // that did not arrive. Three lines are expected and allowed: the browser's own line for the /api
   // stubs below, which answer 502 on purpose, and the MediaPipe runtime announcing its CPU delegate
   // — an INFO line the Emscripten build routes through `printErr`, once per detector (two face
   // models and the object model, so three per photo). Anything else is a finding.
   const ALLOWED_CONSOLE_ERRORS = [
     /^Failed to load resource: the server responded with a status of 502/,
-    /^INFO: Created TensorFlow Lite XNNPACK delegate for CPU\.$/
+    /^INFO: Created TensorFlow Lite XNNPACK delegate for CPU\.$/,
+    // Tesseract's layout analysis (the `page` and `sparse` readings) says what it took the print
+    // size for; like the line above it is the engine's note on stderr, not a failure.
+    /^Estimating resolution as \d+$/
   ];
   const consoleErrors = [];
   page.on('console', (message) => {
@@ -151,16 +154,16 @@ try {
   const text = (await verify.textContent()) ?? '';
   if (!/осталось 0|0 left|0 ta|0 qoldi/.test(text)) fail(`unexpected verification text: ${text}`);
 
-  // «Apply all» takes the other path: blur, PRNU, anti-search at level 3, a 1920 px cap and a new
+  // «Apply all» takes the other path: blur, the weakened camera trace, a 1920 px cap and a new
   // name, so the picture is re-encoded through the canvas. The source was a JPEG and the format is
-  // «original», so the export must be a JPEG again, with no Exif, new entropy data, a clean
-  // verification and the fingerprint-distance line the anti-search step is judged by. The buttons
-  // are found by their visible text, in whichever language the page is in.
+  // «original», so the export must be a JPEG again, with no Exif, new entropy data and a clean
+  // verification. «Apply all» is found by its visible text, in whichever language the page is in;
+  // the download button by its mark, because section 03 has two rows of actions.
   await page.getByRole('button', { name: /Применить всё|Apply all|Barchasini qo‘llash/ }).click();
   // The settings changed, so the page withdraws the previous verification until the next export.
   await verify.waitFor({ state: 'hidden' });
   const fullDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: /Очистить и скачать|Clean and download|Tozalash va yuklab olish/ }).click();
+  await page.locator('[data-smoke="download"]').click();
   const fullPath = await (await fullDownload).path();
   if (!fullPath) fail('no download path for the «apply all» export');
   const fullBytes = readFileSync(fullPath);
@@ -172,15 +175,11 @@ try {
   const fullText = (await verify.textContent()) ?? '';
   if (!/осталось 0|0 left|0 ta|0 qoldi/.test(fullText))
     fail(`unexpected verification text after «apply all»: ${fullText}`);
-  // The verification's own lines: the anti-search card carries a status hint about «64 bits» too.
-  const phashLine = page.locator('.fy-verify-extra', { hasText: /из 64 бит|of 64 bits|64 bitdan/ });
-  await phashLine.waitFor();
-  const phashText = (await phashLine.textContent()) ?? '';
 
   if (errors.length > 0) fail(`page errors: ${errors.join('; ')}`);
   if (consoleErrors.length > 0) fail(`console errors: ${consoleErrors.join(' | ')}`);
   console.log(
-    `SMOKE PASS: ${bytes.length} bytes (metadata only), ${fullBytes.length} bytes (apply all); "${text.trim()}" / "${fullText.trim()}" / "${phashText.trim()}"`
+    `SMOKE PASS: ${bytes.length} bytes (metadata only), ${fullBytes.length} bytes (apply all); "${text.trim()}" / "${fullText.trim()}"`
   );
 } finally {
   await browser.close();

@@ -6,6 +6,7 @@ import {
   rotateInPlace,
   unrotateRect,
   SKEW_WORTH_FIXING_DEGREES,
+  SMALL_PRINT_SKEW,
   type DrawableSource
 } from '../utils/ocrDeskew';
 
@@ -56,6 +57,22 @@ export type RecognizedPage = import('tesseract.js').RecognizeResult['data'];
 /* ── self-hosted runtime (see scripts/prepare-assets.mjs) ─── */
 
 const OCR_LANGS = 'rus+eng';
+
+/**
+ * How Tesseract is told to look for text (its page segmentation mode). tesseract.js starts a worker
+ * in mode 6, «the whole picture is one block of text»: right for a screenshot, wrong for a photo,
+ * where every stone and leaf is then read as a line — 300–470 words of noise in 7–10 s on the bench
+ * of 2026-12-04, with the real words lost among them. So the mode is always set here.
+ *
+ * - `page` (mode 3): Tesseract finds the blocks itself. Reads a screenshot as before and a photo
+ *   in about 0.4 s, and reports almost nothing where there is no text.
+ * - `sparse` (mode 11): «text anywhere, in no order». Finds the sign at an angle and the
+ *   light-on-dark sign that `page` passes over, at about 2.5 s and with more noise for the filters.
+ */
+export type OCRLayout = 'page' | 'sparse';
+const LAYOUT_MODES: Record<OCRLayout, string> = { page: '3', sparse: '11' };
+/** With fewer words than this from the `page` reading, the photo gets the `sparse` reading too. */
+export const SPARSE_PASS_BELOW_WORDS = 12;
 /** Tesseract.OEM.LSTM_ONLY — passed as the numeric value (as tesseract.js docs do) so we do not depend on the CJS→ESM interop exposing the `OEM` named export in production bundles. */
 const OEM_LSTM_ONLY = 1;
 
@@ -172,7 +189,12 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
  * job was cancelled before it started (a job already running cannot be aborted
  * without terminating the worker, so its result is simply dropped by the caller).
  */
-function recognizeImage(image: Blob, sink: ProgressSink, isCancelled: () => boolean): Promise<RecognizedPage | null> {
+function recognizeImage(
+  image: Blob,
+  sink: ProgressSink,
+  isCancelled: () => boolean,
+  layout: OCRLayout = 'page'
+): Promise<RecognizedPage | null> {
   return enqueue(async () => {
     if (isCancelled()) return null;
     // The sink is installed when this job starts, not when it was queued: until the previous
@@ -182,6 +204,7 @@ function recognizeImage(image: Blob, sink: ProgressSink, isCancelled: () => bool
     const worker = await getWorker();
     if (isCancelled()) return null;
     try {
+      await worker.setParameters({ tessedit_pageseg_mode: LAYOUT_MODES[layout] as import('tesseract.js').PSM });
       const { data } = await worker.recognize(image, undefined, { text: true, blocks: true });
       return data;
     } catch (err) {
@@ -317,7 +340,7 @@ async function preprocessImage(file: File, fallbackWidth: number, fallbackHeight
  * Filtering runs at four levels, each of which can only drop, never add:
  *   word   — confidence by length + lexical plausibility (`isGoodWord`)
  *   box    — specks and whole-image boxes are not text (`isSaneBox`)
- *   line   — low-confidence lines and lines made only of fragments (`extractRegions`)
+ *   line   — low-confidence lines and lines made only of scraps (`extractRegions`)
  *   result — a photo with fewer than two surviving words has no text (`buildResult`)
  */
 
@@ -356,16 +379,31 @@ export interface OCRCanvasSize {
 
 /** Minimum word confidence by token length (code points): ≤ 2 / 3–4 / ≥ 5. */
 export const WORD_MIN_CONFIDENCE = { short: 82, medium: 68, long: 58 } as const;
-/** Lines below this confidence are dropped wholesale, regardless of their words. */
+/** Lines below this confidence are dropped, unless a word of `LINE_RESCUE_WORD` stands in them. */
 export const LINE_MIN_CONFIDENCE = 45;
+/**
+ * A word this long (letters and digits) read this surely keeps its line whatever the line's own
+ * confidence: Tesseract averages a line with the noise it glued to it, and «Трек-номер
+ * RA123456789UZ» at 89 was dropped with a line confidence of 39 (bench of 2026-12-04).
+ */
+export const LINE_RESCUE_WORD = { alnum: 5, confidence: 85 } as const;
+/** In a line read at least this surely a short word needs no digits-or-capitals shape: `по`, `и`, `г.`. */
+export const TRUSTED_LINE_CONFIDENCE = 80;
+/** A line of fragments alone — digits and capitals, like a house number `27` or a plate cut into `01 A BC` — stands when each is read at least this surely. */
+export const FRAGMENT_LINE_MIN_CONFIDENCE = 90;
 /** A surviving line must keep at least one word with this many letters/digits. */
 export const LINE_MIN_WORD_ALNUM = 3;
 /** Fewer surviving words than this in the whole page → the photo has no text. */
 export const RESULT_MIN_GOOD_WORDS = 2;
 /** At least this share of a token's characters must be letters or digits. */
 export const TOKEN_MIN_ALNUM_RATIO = 0.6;
-/** Word boxes smaller than this share of the OCR canvas area are specks. */
-export const BOX_MIN_AREA_RATIO = 0.0002;
+/**
+ * Word boxes smaller than this share of the OCR canvas area are specks: 90 px² on a 2000×1500
+ * canvas. It was 0.02 % (600 px²) while every photo was read as one block of text and needed a
+ * coarse sieve; that floor also threw away the short words of small print — `по`, `18,`, `Анна`
+ * in a photographed contract, 31 of its 43 words (bench of 2026-12-04).
+ */
+export const BOX_MIN_AREA_RATIO = 0.00003;
 /** Word boxes shorter than this (OCR-canvas pixels) are specks. */
 export const BOX_MIN_HEIGHT_PX = 6;
 /** Word boxes wider than this share of the canvas are whole-image false hits. */
@@ -381,6 +419,12 @@ const WWW_RE = /^www\./iu;
 /** Uzbek Latin oʻ/gʻ in all the apostrophe spellings Tesseract emits; they count as the base letter. */
 const UZBEK_APOSTROPHE_RE = /['ʻʼ‘’`]/gu;
 const VOWEL_RE = /[aeiouyаеёиоуыэюя]/u;
+/** `+7`, `+998` standing apart from the number. */
+const PHONE_PREFIX_RE = /^\+\p{N}{1,3}$/u;
+/** `г.`, `д.`, `к.` — one letter and a full stop. */
+const LETTER_ABBREVIATION_RE = /^\p{L}\.$/u;
+/** Digits or capitals only: the shape real short text has. */
+const FRAGMENT_RE = /^(?:\p{N}+|\p{Lu}+)$/u;
 
 function alnumCount(text: string): number {
   return (text.match(ALNUM_RE) ?? []).length;
@@ -394,6 +438,8 @@ function alnumCount(text: string): number {
 export function isPlausibleToken(text: string): boolean {
   const token = text.trim();
   if (token.length === 0) return false;
+
+  if (PHONE_PREFIX_RE.test(token)) return true;
 
   const chars = [...token];
   const alnum = alnumCount(token);
@@ -421,16 +467,19 @@ export function isPlausibleToken(text: string): boolean {
 /**
  * Confidence gate by token length, on top of `isPlausibleToken`. Short tokens are
  * the easiest to hallucinate, so they need both high confidence and a shape that
- * real short text has: all digits (`01`, `12`) or all capitals (`BC`, `A`).
+ * real short text has: all digits (`01`, `12`), all capitals (`BC`, `A`) or a phone
+ * prefix (`+7`). In a line Tesseract read surely (`trustedLine`) the shape is not
+ * asked for — there `по`, `и` and `г.` are words of the sentence, not noise.
  */
-export function isGoodWord(word: WordInfo): boolean {
+export function isGoodWord(word: WordInfo, trustedLine = false): boolean {
   const token = (word.text ?? '').trim();
+  if (trustedLine && LETTER_ABBREVIATION_RE.test(token)) return word.confidence >= WORD_MIN_CONFIDENCE.short;
   if (!isPlausibleToken(token)) return false;
 
   const length = [...token].length;
   if (length <= 2) {
     if (word.confidence < WORD_MIN_CONFIDENCE.short) return false;
-    return /^\p{N}+$/u.test(token) || /^\p{Lu}+$/u.test(token);
+    return trustedLine || FRAGMENT_RE.test(token) || PHONE_PREFIX_RE.test(token);
   }
   if (length <= 4) return word.confidence >= WORD_MIN_CONFIDENCE.medium;
   return word.confidence >= WORD_MIN_CONFIDENCE.long;
@@ -472,10 +521,16 @@ function toRegion(word: WordInfo, scaleX: number, scaleY: number): OCRRegion {
 }
 
 /** Word + box gates for one line's words. A word without a bbox (legacy `words` list) is kept as text only. */
-function keepWords(words: WordInfo[], scaleX: number, scaleY: number, canvas?: OCRCanvasSize): KeptWord[] {
+function keepWords(
+  words: WordInfo[],
+  scaleX: number,
+  scaleY: number,
+  canvas?: OCRCanvasSize,
+  trustedLine = false
+): KeptWord[] {
   const kept: KeptWord[] = [];
   for (const word of words) {
-    if (!isGoodWord(word)) continue;
+    if (!isGoodWord(word, trustedLine)) continue;
     if (word.bbox && !isSaneBox(word.bbox, canvas)) continue;
     kept.push({
       text: word.text.trim(),
@@ -487,11 +542,25 @@ function keepWords(words: WordInfo[], scaleX: number, scaleY: number, canvas?: O
 }
 
 /**
- * Line gate: a line survives only if it keeps a word with ≥ 3 letters/digits — which
- * also rules out lines made solely of ≤ 2-character fragments (`3 p`, `7 w`).
+ * Line gate: a line survives if it keeps a word with ≥ 3 letters/digits — which rules out lines
+ * made of ≤ 2-character scraps (`3 p`, `7 w`) and of abbreviations alone (`ул. д.`) …
  */
 function hasAnchorWord(kept: KeptWord[]): boolean {
   return kept.some((word) => alnumCount(word.text) >= LINE_MIN_WORD_ALNUM);
+}
+
+/** … or if all of it is digits and capitals read surely, two characters at least: `27`, `01 A BC`. */
+function isFragmentLine(kept: KeptWord[]): boolean {
+  if (!kept.every((word) => FRAGMENT_RE.test(word.text) && word.confidence >= FRAGMENT_LINE_MIN_CONFIDENCE)) {
+    return false;
+  }
+  return kept.reduce((sum, word) => sum + alnumCount(word.text), 0) >= 2;
+}
+
+function hasRescueWord(kept: KeptWord[]): boolean {
+  return kept.some(
+    (word) => word.confidence >= LINE_RESCUE_WORD.confidence && alnumCount(word.text) >= LINE_RESCUE_WORD.alnum
+  );
 }
 
 export interface ExtractedRegions {
@@ -514,10 +583,11 @@ export function extractRegions(
   for (const block of data.blocks ?? []) {
     for (const paragraph of block.paragraphs ?? []) {
       for (const line of paragraph.lines ?? []) {
-        if (!(line.confidence >= LINE_MIN_CONFIDENCE)) continue;
-
-        const kept = keepWords(line.words ?? [], scaleX, scaleY, canvas);
-        if (kept.length === 0 || !hasAnchorWord(kept)) continue;
+        const trusted = line.confidence >= TRUSTED_LINE_CONFIDENCE;
+        const kept = keepWords(line.words ?? [], scaleX, scaleY, canvas, trusted);
+        if (kept.length === 0) continue;
+        if (!(line.confidence >= LINE_MIN_CONFIDENCE) && !hasRescueWord(kept)) continue;
+        if (!hasAnchorWord(kept) && !isFragmentLine(kept)) continue;
 
         cleanLines.push(kept.map((word) => word.text).join(' '));
         for (const word of kept) {
@@ -543,28 +613,109 @@ function extractFromWords(words: WordInfo[], scaleX: number, scaleY: number, can
 }
 
 /**
- * Turns a recognised page into the hook result. `scaleX/scaleY` map OCR-canvas pixels
- * back to the original image; `canvas` (the OCR bitmap size) enables the relative box
- * checks. The raw `data.text` is never used — it is exactly the unfiltered garbage
- * this pipeline exists to remove.
+ * The words of one recognised page that pass every gate, as regions in the original image's
+ * pixels. `scaleX/scaleY` map OCR-canvas pixels back to the original image; `canvas` (the OCR
+ * bitmap size) enables the relative box checks. The raw `data.text` is never used — it is exactly
+ * the unfiltered garbage this pipeline exists to remove.
  */
+export function extractPage(
+  data: RecognizedPageLike,
+  scaleX: number,
+  scaleY: number,
+  canvas?: OCRCanvasSize
+): ExtractedRegions {
+  const extracted = extractRegions(data, scaleX, scaleY, canvas);
+  if (extracted.cleanLines.length === 0 && data.words && data.words.length > 0) {
+    return extractFromWords(data.words, scaleX, scaleY, canvas);
+  }
+  return extracted;
+}
+
+/**
+ * The page without the words that sit on a region already read (`taken`, in the original image's
+ * pixels): what a second reading of the same picture may add. A word is «on» a region when its
+ * centre is inside it — the two readings cut the same sign into slightly different boxes.
+ */
+export function withoutWordsOn(
+  data: RecognizedPageLike,
+  taken: OCRRegion[],
+  scaleX: number,
+  scaleY: number,
+  /** Whether a word of this confidence gives way to a region of that one; by default it always does. */
+  yields: (wordConfidence: number, regionConfidence: number) => boolean = () => true
+): RecognizedPageLike {
+  if (taken.length === 0) return data;
+  const isNew = (word: WordInfo) => {
+    if (!word.bbox) return true;
+    const cx = ((word.bbox.x0 + word.bbox.x1) / 2) * scaleX;
+    const cy = ((word.bbox.y0 + word.bbox.y1) / 2) * scaleY;
+    return !taken.some(
+      (r) =>
+        cx >= r.x && cx <= r.x + r.width && cy >= r.y && cy <= r.y + r.height && yields(word.confidence, r.confidence)
+    );
+  };
+  return {
+    blocks: (data.blocks ?? []).map((block) => ({
+      paragraphs: (block.paragraphs ?? []).map((paragraph) => ({
+        lines: (paragraph.lines ?? []).map((line) => ({ ...line, words: (line.words ?? []).filter(isNew) }))
+      }))
+    }))
+  };
+}
+
+/**
+ * Two readings of one picture, word by word: where both put a word on the same spot the surer one
+ * stays, and a tie goes to the first. Without this a misread from the `page` reading held the
+ * spot against the `sparse` reading that had it right — a plate came back as «tas 014» with
+ * «01», «A123», «BC» at 94–96 thrown away (bench of 2026-12-04).
+ */
+export function mergeReadings(
+  first: RecognizedPageLike,
+  second: RecognizedPageLike,
+  scaleX: number,
+  scaleY: number,
+  canvas?: OCRCanvasSize
+): ExtractedRegions {
+  const challengers = extractPage(second, scaleX, scaleY, canvas).regions;
+  const kept = extractPage(
+    withoutWordsOn(first, challengers, scaleX, scaleY, (word, region) => region > word),
+    scaleX,
+    scaleY,
+    canvas
+  );
+  const added = extractPage(
+    withoutWordsOn(second, kept.regions, scaleX, scaleY, (word, region) => region >= word),
+    scaleX,
+    scaleY,
+    canvas
+  );
+  return joinExtracted(kept, added);
+}
+
+/** Two readings of one picture as one: the second is expected to hold only what the first has not (`withoutWordsOn`). */
+export function joinExtracted(first: ExtractedRegions, second: ExtractedRegions): ExtractedRegions {
+  return {
+    regions: [...first.regions, ...second.regions],
+    cleanLines: [...first.cleanLines, ...second.cleanLines],
+    confidences: [...first.confidences, ...second.confidences]
+  };
+}
+
+/** Result gate: a photo with fewer than two surviving words has no text. */
+export function toResult({ regions, cleanLines, confidences }: ExtractedRegions): OCRResult {
+  if (confidences.length < RESULT_MIN_GOOD_WORDS) return { fullText: '', regions: [], meanConfidence: 0 };
+  const meanConfidence = confidences.reduce((sum, c) => sum + c, 0) / confidences.length;
+  return { fullText: cleanLines.join('\n'), regions, meanConfidence };
+}
+
+/** Turns one recognised page into the hook result: `extractPage`, then the result gate. */
 export function buildResult(
   data: RecognizedPageLike,
   scaleX: number,
   scaleY: number,
   canvas?: OCRCanvasSize
 ): OCRResult {
-  let extracted = extractRegions(data, scaleX, scaleY, canvas);
-
-  if (extracted.cleanLines.length === 0 && data.words && data.words.length > 0) {
-    extracted = extractFromWords(data.words, scaleX, scaleY, canvas);
-  }
-
-  const { regions, cleanLines, confidences } = extracted;
-  if (confidences.length < RESULT_MIN_GOOD_WORDS) return { fullText: '', regions: [], meanConfidence: 0 };
-
-  const meanConfidence = confidences.reduce((sum, c) => sum + c, 0) / confidences.length;
-  return { fullText: cleanLines.join('\n'), regions, meanConfidence };
+  return toResult(extractPage(data, scaleX, scaleY, canvas));
 }
 
 /* ── main hook ───────────────────────────────────────────── */
@@ -612,36 +763,46 @@ export async function runOCR(
       const mapped = mapLoggerMessage(message);
       if (mapped) report(mapped);
     };
-    const data = await io.recognize(pre.blob, sink, () => session.cancelled);
-    if (session.cancelled || !data) return;
+    const cancelled = () => session.cancelled;
+    const first = await io.recognize(pre.blob, sink, cancelled, 'page');
+    if (session.cancelled || !first) return;
 
     // Regions map back to fileInfo.width/height coordinates (the preprocess canvas may be smaller);
     // the canvas size itself drives the relative speck / whole-image box checks.
     const scaleX = fileInfo.width / pre.width;
     const scaleY = fileInfo.height / pre.height;
     const canvasSize = { width: pre.width, height: pre.height };
-    let result = buildResult(data, scaleX, scaleY, canvasSize);
+    const original = { width: fileInfo.width, height: fileInfo.height };
+
+    // What has been read so far, and the picture it was read from: as shot (`angle` 0) or
+    // straightened by `angle`, in which case the regions are in the straightened frame until the end.
+    let found = extractPage(first, scaleX, scaleY, canvasSize);
+    let read: RecognizedPageLike = first;
+    let frame: { blob: Blob; angle: number } = { blob: pre.blob, angle: 0 };
+    // A tilt was measured but neither reading found a word: the `sparse` reading starts from the
+    // straightened copy and falls back to the picture as shot.
+    let unproven = false;
 
     /*
-     * Nothing survived, and the picture may simply be crooked. Tesseract reads level lines: the
-     * same label at 20° gives confidence 26 and no words where upright gives 92 and all of them.
-     * A second pass on a straightened copy is worth roughly 2.2 s here (7–10 s on a phone), so it
-     * is spent only when the first pass came back empty — a screenshot or a document, which is
-     * where the time would be noticed, never reaches this branch.
+     * Little or nothing was read, and the picture may simply be crooked. Tesseract reads level
+     * lines: the same label at 20° gives confidence 26 and no words where upright gives 92 and all
+     * of them. A reading of a straightened copy costs about 0.4 s, and it is spent only on a photo
+     * the first reading found few words in — a screenshot or a document never reaches this branch.
+     *
+     * Wrapped on its own: this pass is an extra chance, never a risk to the answer already in
+     * hand. A throw from the rotation, the re-encode or the recognition would otherwise escape to
+     * the outer handler and replace a truthful «текст не обнаружен» with an error.
      */
-    if (result.regions.length === 0 && pre.canvas) {
-      /*
-       * Wrapped on its own: this pass is an extra chance, never a risk to the answer already in
-       * hand. A throw from the rotation, the re-encode or the second recognition would otherwise
-       * escape to the outer handler and replace a truthful «текст не обнаружен» with an error.
-       */
+    if (found.confidences.length < SPARSE_PASS_BELOW_WORDS && pre.canvas) {
       try {
         const measuring = performance.now();
-        const skew = detectSkew(pre.canvas);
+        // Large writing first; a page of small print shows its angle only on the finer copy.
+        let skew = detectSkew(pre.canvas);
+        if (Math.abs(skew.angle) < SKEW_WORTH_FIXING_DEGREES) skew = detectSkew(pre.canvas, SMALL_PRINT_SKEW);
         if (session.cancelled) return;
         if (Math.abs(skew.angle) >= SKEW_WORTH_FIXING_DEGREES) {
           if (import.meta.env.DEV) {
-            console.info('[ocr] nothing found upright; trying a straightened pass', {
+            console.info('[ocr] few words upright; trying a straightened pass', {
               angle: skew.angle,
               measuredInMs: Math.round(performance.now() - measuring)
             });
@@ -651,24 +812,24 @@ export async function runOCR(
           const rotatedBlob = await new Promise<Blob | null>((resolve) => straightened.toBlob(resolve, 'image/png'));
           if (session.cancelled) return;
           if (rotatedBlob) {
-            const second = await io.recognize(rotatedBlob, sink, () => session.cancelled);
+            const second = await io.recognize(rotatedBlob, sink, cancelled, 'page');
             if (session.cancelled) return;
             if (second) {
-              // Built in the rotated frame first, then every box is carried back so the blur in
-              // section 03 lands on the words as they actually sit in the photo.
-              const rotatedResult = buildResult(second, scaleX, scaleY, canvasSize);
-              if (rotatedResult.regions.length > 0) {
-                const original = { width: fileInfo.width, height: fileInfo.height };
-                result = {
-                  ...rotatedResult,
-                  regions: rotatedResult.regions.map((region) => ({
-                    ...region,
-                    ...unrotateRect(region, skew.angle, original)
-                  }))
-                };
+              const straight = extractPage(second, scaleX, scaleY, canvasSize);
+              if (straight.confidences.length > found.confidences.length) {
+                found = straight;
+                read = second;
+                frame = { blob: rotatedBlob, angle: skew.angle };
                 if (import.meta.env.DEV) {
-                  console.info('[ocr] straightened pass found text', { words: result.regions.length });
+                  console.info('[ocr] straightened pass found text', { words: straight.regions.length });
                 }
+              } else if (found.confidences.length === 0) {
+                // Nothing either way. A tilted sign or plate is not a page, and the `page` reading
+                // of it finds nothing at any angle (bench: a sign at 15° — 0 words upright, 0
+                // straightened, 4 of 5 from the `sparse` reading of the straightened copy).
+                read = second;
+                frame = { blob: rotatedBlob, angle: skew.angle };
+                unproven = true;
               }
             }
           }
@@ -678,7 +839,50 @@ export async function runOCR(
       }
     }
 
-    // The catch above keeps the answer in hand when the straightened pass fails — and it can fail
+    /*
+     * Still few words: this is a photo, and its text is a sign, a plate or a label somewhere in the
+     * frame. The `sparse` reading looks for exactly that, and the two are merged word by word
+     * (`mergeReadings`). Wrapped for the same reason as the pass above.
+     */
+    if (found.confidences.length < SPARSE_PASS_BELOW_WORDS) {
+      try {
+        if (session.cancelled) return;
+        report({ stage: 'recognize', value: 0.6 });
+        const sparse = await io.recognize(frame.blob, sink, cancelled, 'sparse');
+        if (session.cancelled) return;
+        if (sparse) found = mergeReadings(read, sparse, scaleX, scaleY, canvasSize);
+        if (unproven) {
+          // The measured tilt may have been the room's or the perspective's, not the writing's: a
+          // sign shot from the side read 4 of 5 words as shot and 2 straightened. Both are read
+          // and the surer one is kept, by the sum of the words' confidences: a count alone ties
+          // five right words with two right and three misread. About 2.5 s more, on this branch only.
+          const upright = await io.recognize(pre.blob, sink, cancelled, 'sparse');
+          if (session.cancelled) return;
+          const asShot = upright ? extractPage(upright, scaleX, scaleY, canvasSize) : null;
+          const weight = (extracted: ExtractedRegions) => extracted.confidences.reduce((sum, c) => sum + c, 0);
+          if (asShot && weight(asShot) >= weight(found)) {
+            found = asShot;
+            frame = { blob: pre.blob, angle: 0 };
+          }
+        }
+      } catch (err) {
+        console.warn('ocr-sparse-pass', err);
+      }
+    }
+
+    // Every box of a straightened reading is carried back, so the blur in section 03 lands on the
+    // words as they actually sit in the photo.
+    const { angle } = frame;
+    const result = toResult(
+      angle === 0
+        ? found
+        : {
+            ...found,
+            regions: found.regions.map((region) => ({ ...region, ...unrotateRect(region, angle, original) }))
+          }
+    );
+
+    // The catches above keep the answer in hand when an extra pass fails — and one can fail
     // after the reader has opened another photo, whose state these setters now hold.
     if (session.cancelled) return;
 

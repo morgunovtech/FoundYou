@@ -10,7 +10,6 @@ import { InfoBlock } from './components/InfoBlock';
 import { SiteHeader } from './components/SiteHeader';
 import { SiteFooter } from './components/SiteFooter';
 import { UploadZone } from './components/UploadZone';
-import { StickyActions } from './components/StickyActions';
 import { VerifyBlock } from './components/VerifyBlock';
 import { SiteContent } from './components/SiteContent';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -39,7 +38,7 @@ import type {
   VerifyResult
 } from './types/cleanup';
 import type { BasicFileInfo } from './types/metadata';
-import { generateSceneNarrative } from './utils/sceneNarrative';
+import { generateSceneNarrative, withoutTheScreenItself } from './utils/sceneNarrative';
 import { analyzeFilename } from './utils/heuristics/filenameAnalyzer';
 import { useContainerSignals } from './hooks/useContainerSignals';
 import { useFrameStats } from './hooks/useFrameStats';
@@ -272,8 +271,6 @@ const App: React.FC = () => {
     }
   }, [t]);
   const reducedMotion = usePrefersReducedMotion();
-  /** «Open the picker» of the drop zone, for the sticky «new photo» button. */
-  const pickerRef = useRef<(() => void) | null>(null);
   const { fileInfo, error: fileError, warning: fileWarning, loading, processFile } = useImageFile();
   /** The photo on the page right now, for work that started under an earlier one. */
   const latestFileRef = useRef<BasicFileInfo | null>(null);
@@ -285,7 +282,7 @@ const App: React.FC = () => {
     latestFileRef.current = fileInfo;
   }, [fileInfo]);
   const inlineErrorLabels = useMemo(() => ({ inlineTitle: t('errorInlineTitle'), retry: t('errorRetry') }), [t]);
-  const { metadata } = useExifMetadata(fileInfo);
+  const { metadata, settledFile: metadataFile } = useExifMetadata(fileInfo);
   const credentials = useContentCredentials(fileInfo);
   const {
     loading: analysisLoading,
@@ -323,6 +320,9 @@ const App: React.FC = () => {
   }, []);
 
   const { codes: qrCodes, loading: qrLoading } = useQrCodes(fileInfo, getSourceImage);
+  // What is read off the pixels is still on its way: detection, then OCR (which starts once
+  // detection has settled for this file), and the code reader.
+  const pixelsPending = Boolean(fileInfo) && (analysisLoading || settledFile !== fileInfo || ocrLoading || qrLoading);
   // Plates are OCR tokens that read like a plate or sit on a detected vehicle; shared by the profile and the blur.
   // Names in a chat are only looked for on a screen capture; the flag comes from the file alone,
   // not from the profile, because the profile depends on these findings in turn.
@@ -346,8 +346,10 @@ const App: React.FC = () => {
   }, [ocrResult, piiFindings]);
   const plateCandidates = useMemo(
     () =>
-      fileInfo ? findPlateCandidates(ocrResult, detections, { width: fileInfo.width, height: fileInfo.height }) : [],
-    [fileInfo, ocrResult, detections]
+      fileInfo
+        ? findPlateCandidates(ocrResult, detections, { width: fileInfo.width, height: fileInfo.height }, { screenLike })
+        : [],
+    [fileInfo, ocrResult, detections, screenLike]
   );
 
   /**
@@ -393,10 +395,17 @@ const App: React.FC = () => {
   }, [fileInfo, getSourceImage]);
   const fileHash = hashEntry && hashEntry.file === fileInfo ? hashEntry : null;
 
-  // Compute digital profile when analysis completes
+  /*
+   * The profile is built as soon as the file's own records are read: the place, the time, the
+   * device and the origin need the tags and the hash, not the recognition model, and on a first
+   * visit that model is a download of tens of megabytes. People, text, plates, codes and
+   * documents join as they arrive — each is a section that exists only when something was found,
+   * so an early profile says nothing false about them, and `pixelsPending` tells the reader the
+   * list is still growing.
+   */
   useEffect(() => {
     if (!fileInfo) return;
-    if (analysisLoading) return; // OCR joins later: the profile is recomputed when ocrResult arrives
+    if (metadataFile !== fileInfo) return; // the tags of this very file, read or failed
     if (!fileHash) return; // the hashes arrive once per file (above); the profile follows them
 
     let cancelled = false;
@@ -443,8 +452,7 @@ const App: React.FC = () => {
     piiFindings,
     credentials.data,
     credentials.status,
-    analysisLoading,
-    ocrLoading,
+    metadataFile,
     lang,
     fileHash,
     jpeg,
@@ -453,7 +461,9 @@ const App: React.FC = () => {
 
   type NoticeState = { type: 'success' | 'error' | 'info'; message: string };
 
-  const [prnuCleanup, setPrnuCleanup] = useState(true);
+  // Off by default (owner's decision, 2026-12-04): weakening the sensor trace re-touches every
+  // pixel for a threat few readers have. It is a switch in the metadata card and part of «Применить всё».
+  const [prnuCleanup, setPrnuCleanup] = useState(false);
   const [blurFaces, setBlurFaces] = useState(false);
   const [blurStrength, setBlurStrength] = useState(blurDefault);
   const [qualityMode, setQualityMode] = useState<QualityMode>('medium');
@@ -624,8 +634,8 @@ const App: React.FC = () => {
     heading.focus({ preventScroll: true });
   }, [fileInfo, reducedMotion]);
 
-  // A rejected file: the picker may have been opened from the sticky button at the bottom of a
-  // long page, and the message lives in the drop zone at the top — bring it into view.
+  // A rejected file (dropped or pasted anywhere on a long page): the message lives in the drop
+  // zone at the top — bring it into view.
   useEffect(() => {
     if (!fileError) return;
     document
@@ -635,11 +645,10 @@ const App: React.FC = () => {
 
   const handleFile = useCallback(
     async (file: File) => {
-      // A screenshot or a PNG has no sensor noise to weaken and nothing to re-encode for: the
-      // defaults take the lossless path (container rewritten, pixels kept), the same as «Только
-      // метаданные». PRNU on a screenshot only added noise to interface pixels.
+      // A screenshot or a PNG has nothing to re-encode for: the defaults take the lossless path
+      // (container rewritten, pixels kept), the same as «Только метаданные».
       const screenLikeFile = isScreenLikeFile(file.name, file.type, lang);
-      setPrnuCleanup(!screenLikeFile);
+      setPrnuCleanup(false);
       setBlurFaces(false);
       setBlurStrength(blurDefault);
       setNotice(null);
@@ -1143,18 +1152,26 @@ const App: React.FC = () => {
     setManualMasks((current) => current.filter((mask) => mask.id !== id));
   }, []);
 
+  // Section 01 on a screen capture: the detector's «laptop» there is the screen, not a thing in
+  // the frame. The level comes from the profile, which is built from the file's tags and pixels
+  // and is usually ready before the recognition model has loaded.
+  const screenshotLevel = proData?.screenshot.level;
+  const sceneDetections = useMemo(
+    () => withoutTheScreenItself(detections, screenshotLevel === 'likely' || screenshotLevel === 'certain'),
+    [detections, screenshotLevel]
+  );
   const sceneDescription = useMemo(() => {
     if (analysisLoading) return t('sceneDescriptionLoading');
     // An unavailable model must never read as "nothing found".
     if (analysisError) return t(DETECTION_ERROR_KEYS[analysisError]);
-    if (!fileInfo || detections.length === 0) return t('sceneDescriptionEmpty');
+    if (!fileInfo || sceneDetections.length === 0) return t('sceneDescriptionEmpty');
     return generateSceneNarrative({
-      detections,
+      detections: sceneDetections,
       imageWidth: fileInfo.width,
       imageHeight: fileInfo.height,
       lang
     });
-  }, [analysisLoading, analysisError, fileInfo, detections, lang, t]);
+  }, [analysisLoading, analysisError, fileInfo, sceneDetections, lang, t]);
 
   return (
     <>
@@ -1171,7 +1188,6 @@ const App: React.FC = () => {
               onFile={handleFile}
               error={fileError ? t(FILE_ERROR_KEYS[fileError.code], fileError.params) : undefined}
               warning={fileWarning ? t(FILE_WARNING_KEYS[fileWarning]) : undefined}
-              pickerRef={pickerRef}
             />
           </section>
 
@@ -1179,7 +1195,7 @@ const App: React.FC = () => {
             <ErrorBoundary variant="inline" resetKey={fileInfo} labels={inlineErrorLabels}>
               <SceneBlock
                 fileInfo={fileInfo}
-                detections={detections}
+                detections={sceneDetections}
                 sceneDescription={sceneDescription}
                 focalLength35mm={metadata?.focalLength35mm}
                 detectionProgress={
@@ -1199,11 +1215,10 @@ const App: React.FC = () => {
                 profile={digitalProfile}
                 proData={proData}
                 profileFailed={profileFailed}
-                jpeg={jpeg}
-                frame={frame}
                 detections={detections}
                 ocrResult={ocrResult}
                 ocrLoading={ocrLoading}
+                pixelsPending={pixelsPending}
                 ocrError={ocrError ? t(OCR_ERROR_KEYS[ocrError]) : null}
                 ocrProgressLabel={ocrProgress ? t(OCR_STAGE_KEYS[ocrProgress.stage]) : null}
                 credentials={credentials}
@@ -1218,6 +1233,7 @@ const App: React.FC = () => {
               <CleanupDownloadBlock
                 fileInfo={fileInfo}
                 prnuCleanup={prnuCleanup}
+                screenLike={screenLike}
                 blurFaces={blurFaces}
                 blurStrength={blurStrength}
                 qualityMode={qualityMode}
@@ -1294,7 +1310,6 @@ const App: React.FC = () => {
           <SiteContent />
           <VerifyBlock />
         </main>
-        <StickyActions photoLoaded={Boolean(fileInfo)} onNewPhoto={() => pickerRef.current?.()} />
         <SiteFooter />
       </div>
     </>

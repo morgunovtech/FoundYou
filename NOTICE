@@ -11,5 +11,9 @@ public/images/og-card-ru.png and public/images/og-card-en.png — is © 2026
 Semyon Morgunov, all rights reserved. Re-use of personal content requires
 written permission.
 
+The second sample, public/images/demo-pass.png, is drawn by
+scripts/make-sample.mjs: everything on it is invented, and it is covered by
+the MIT licence like the code that draws it.
+
 The IBM Plex fonts in public/fonts/ are © IBM Corp. under the SIL Open Font
 License 1.1 — see public/fonts/OFL.txt.

@@ -209,7 +209,6 @@ describe('generateDigitalProfile: full EXIF + GPS', () => {
       'time',
       'people',
       'text',
-      'ai',
       'editing',
       'origin',
       'content',
@@ -259,8 +258,8 @@ describe('generateDigitalProfile: full EXIF + GPS', () => {
     expect(text.text).toContain('2');
   });
 
-  it('AI check negative: no points, low, no threat', () => {
-    expect(section(profile, 'ai')).toMatchObject({ leakPoints: 0, severity: 'low' });
+  it('no AI row without a mark in the file: the absence of a tag is not a finding', () => {
+    expect(profile.sections.some((item) => item.kind === 'ai')).toBe(false);
   });
 
   it('editing: lists software, first hint as subtext, 5 points', () => {
@@ -306,7 +305,7 @@ describe('generateDigitalProfile: stripped messenger file', () => {
   const profile = generateDigitalProfile(strippedInput());
 
   it('has no location/time/people/text/serial/hash sections', () => {
-    expect(kinds(profile)).toEqual(['device', 'ai', 'editing', 'origin', 'content']);
+    expect(kinds(profile)).toEqual(['device', 'editing', 'origin', 'content']);
   });
 
   it('scores low', () => {
@@ -383,7 +382,7 @@ describe('generateDigitalProfile: leak levels', () => {
 
   it('the always-on sections are present even for an empty input; the missing date is listed, not carded', () => {
     const empty = generateDigitalProfile(base());
-    expect(kinds(empty)).toEqual(['ai', 'editing', 'origin']);
+    expect(kinds(empty)).toEqual(['editing', 'origin']);
     expect(empty.missing).toEqual(['date', 'location', 'device']);
   });
 });

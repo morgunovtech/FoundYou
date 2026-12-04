@@ -21,7 +21,8 @@ npm test                 # vitest run — src/**/__tests__/*.test.ts
 npm run build            # prepare:assets + typecheck + vite build → dist/
 npm run smoke            # scripts/smoke.mjs: drives a running dev server (SMOKE_URL) in the local Chrome via playwright-core; /api/* is stubbed; CI runs it too (the `smoke` job, with the runner's Chrome)
 node scripts/ds-sync.mjs --check           # the vendored design system equals ds.json (CI); --write fetches it from the origin
-node scripts/frame-calibration.mjs <dir>   # «Проверка кадра» bench: runs frameBlockData from the dev server over <dir>/edited и <dir>/untouched and prints the separability table
+node scripts/funnel.mjs [--days N]         # the funnel from Cloudflare's request log (needs cf-api); requests, not people
+node scripts/make-sample.mjs               # redraws the second sample, public/images/demo-pass.png (local Chrome)
 node scripts/make-exif-fixture.mjs in.jpg out.jpg …   # writes an EXIF block into a JPEG; the flags: docs/testing.md
 ```
 
@@ -64,7 +65,7 @@ History is in `CHANGELOG.md` (in Russian). `docs/testing.md` («Measurements and
 
 **Frontend:** explanatory text goes in `Explainer` next to the data it explains and is always visible — never behind a toggle, badge or «Pro» switch (raw data tables may collapse, explanations may not); blob URLs are revoked when replaced; heavy libraries are `import()`-ed lazily; new sections go inside an `ErrorBoundary variant="inline"`; visible status text uses `role="status"`.
 
-**Facts without verdicts:** a `FactRow` carries data only — no severity, no verdict by colour; the leak index is arithmetic and says nothing about what to do. The time of a shot is facts only — no habit inferences. Removed, not to be brought back without the owner: the story paragraph, the «what to do» part, the verdict card, the «Как это использует злоумышленник» rows, the «Сделать безопасную копию» button, the «Люди на фото» card, the SHA-256 card, the «Загрузите» heading, the place-context opt-out switch, the watermark and the downscale inside «Применить всё». `Claim` (`fact` / `inference` / `hypothesis`) goes only where a reader could mistake one for another. Nothing invented is shown as a fact: the sample photo's `demoNotice` says its EXIF was written by a script; a code is named by its symbology (`format`), a PDF417 is not a «QR-код»; a generative edit is «Генеративная правка», never «создано нейросетью»; the face bands say «по биометрическому стандарту», never «узнать нельзя»; a place written in words in the metadata is never geocoded. → `docs/ui.md`, `docs/analysis.md`
+**Facts without verdicts:** a `FactRow` carries data only — no severity, no verdict by colour; the leak index is arithmetic and says nothing about what to do. The time of a shot is facts only — no habit inferences. Removed, not to be brought back without the owner: the story paragraph, the «what to do» part, the verdict card, the «Как это использует злоумышленник» rows, the «Сделать безопасную копию» button, the «Люди на фото» card, the SHA-256 card, the «Загрузите» heading, the place-context opt-out switch, the watermark and the downscale inside «Применить всё», the «Проверка кадра» card, the fixed corner buttons, the «признаков AI не обнаружено» row (an AI row only for a mark the file carries). `Claim` (`fact` / `inference` / `hypothesis`) goes only where a reader could mistake one for another. Nothing invented is shown as a fact: the sample photo's `demoNotice` says its EXIF was written by a script; a code is named by its symbology (`format`), a PDF417 is not a «QR-код»; a generative edit is «Генеративная правка», never «создано нейросетью»; the face bands say «по биометрическому стандарту», never «узнать нельзя»; a place written in words in the metadata is never geocoded. → `docs/ui.md`, `docs/analysis.md`
 
 ## Traps
 
@@ -73,7 +74,8 @@ Each was found the hard way; the measurement is in the file named.
 - A heuristic that throws must not leave section 02 on «factsPending»: `buildProfile` names the part in `profile.undetermined` and never fills in a neutral answer (`profileFailure.test.tsx`). `exportCleanFile` changes no state — the caller compares the photo with `latestFileRef` before applying the result. → `docs/ui.md`
 - The manual brush ends a stroke on `pointerup` or `pointercancel` only — never on `pointerleave`; a stroke of one point is a dab, not a discard. → `docs/ui.md`
 - `inferOrientation` takes the **decoded** dimensions only: never pass it `ExifImageWidth` or the EXIF `Orientation`. The OCR straightening pass must not grow the canvas. → `docs/analysis.md`
-- The frame checks are one-sided and blind to on-device generative editing: re-run `scripts/frame-calibration.mjs` on a real labelled set before adding a two-sided verdict or a «smooth» marking (`docs/frame-calibration-2026-09-19.md`).
+- An OCR pass or threshold changes only against the bench: `docs/ocr-bench-2026-12-04.md` (a skew search step of 1° answers 0° on every picture; plates are still read badly).
+- `ANTI_SEARCH_AVAILABLE` stays `false` until the pass is reworked and measured on real search engines (`docs/anti-search-2026-12-04.md`).
 - `messengerFootprint` lists every service sharing a size cap, never one; Instagram is deliberately absent (a test pins it). → `docs/analysis.md`
 - Runtime assets live in version-named directories served as `immutable`: a new package version is a new path, nothing else invalidates. → `docs/analysis.md`, «Runtime assets»
 - `public/manifest.json` keeps `display: browser` until a service worker exists (`docs/service-worker-2026-09-20.md`); returning `standalone` is the last step of that work.

@@ -231,6 +231,19 @@ export function isSceneObject(d: BoundingBox): boolean {
   return d.score >= (d.label === PERSON_LABEL ? CONFIDENT_SCORE : UNCERTAIN_SCORE);
 }
 
+/**
+ * On a screen capture the detector calls the screen itself a device: the drawn boarding pass of
+ * the second sample (`scripts/make-sample.mjs`) came back as a «laptop» in the middle of the
+ * frame. The three classes it has for a thing with a screen are left out there; people, faces
+ * and every other object stay, because a capture often holds a photograph.
+ */
+const SCREEN_DEVICE_LABELS = new Set(['laptop', 'tv', 'cell phone']);
+
+export function withoutTheScreenItself(detections: BoundingBox[], screenCapture: boolean): BoundingBox[] {
+  if (!screenCapture) return detections;
+  return detections.filter((d) => !SCREEN_DEVICE_LABELS.has(d.label));
+}
+
 function zoneLabel(zone: Zone, lang: Lang): string {
   return t(lang, `sceneZone_${zone}` as MessageKey);
 }

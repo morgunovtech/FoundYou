@@ -85,7 +85,7 @@ describe('buildProfile', () => {
     expect(build.profile.undetermined).toEqual([]);
     expect(build.proData).not.toBeNull();
     expect(kinds(build)).toEqual(
-      expect.arrayContaining(['device', 'location', 'time', 'ai', 'editing', 'origin', 'serial', 'hash'])
+      expect.arrayContaining(['device', 'location', 'time', 'editing', 'origin', 'serial', 'hash'])
     );
   });
 
