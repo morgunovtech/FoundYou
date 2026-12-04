@@ -3,10 +3,12 @@ import clsx from 'clsx';
 import { useT } from '../i18n';
 import { ErrorBanner } from './ErrorBanner';
 import { MAX_FILE_SIZE_MB } from '../hooks/useImageFile';
+import { MAX_BATCH_FILES, pickBatch } from '../utils/batchCommon';
 
 interface UploadZoneProps {
   loading: boolean;
-  onFile: (file: File) => void;
+  /** One photo, or a batch of up to `MAX_BATCH_FILES`: the zone has already left out what is not an image and what is over the limit. */
+  onFiles: (files: File[]) => void;
   error?: string | null;
   /** A file that was accepted but has something wrong with it (today: cut short). Never blocks. */
   warning?: string | null;
@@ -48,15 +50,16 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, warning }) => {
+export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFiles, error, warning }) => {
   const t = useT();
   const uploadInputId = `upload-input-${useId().replace(/[:]/g, '')}`;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragOver, setDragOver] = useState(false);
-  // Drop-side validation that never reaches useImageFile (non-image payloads,
-  // several files at once). The hook's own error arrives via the `error` prop.
+  // Drop-side validation that never reaches useImageFile (a selection with no image in it).
+  // The hook's own error arrives via the `error` prop. The hints say what of a selection was
+  // left out: images over the batch limit, files that are not images.
   const [localError, setLocalError] = useState<string | null>(null);
-  const [localHint, setLocalHint] = useState<string | null>(null);
+  const [localHints, setLocalHints] = useState<string[]>([]);
   // The sample is a file like any other once it is loaded; the flag only keeps the note on
   // screen that says so, and any file chosen afterwards clears it.
   const [demoLoading, setDemoLoading] = useState<SampleId | null>(null);
@@ -71,9 +74,9 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
     (file: File) => {
       setLocalError(null);
       setDemoActive(null);
-      onFile(file);
+      onFiles([file]);
     },
-    [onFile]
+    [onFiles]
   );
 
   /**
@@ -90,13 +93,13 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
       const sample = SAMPLES[id];
       setDemoLoading(id);
       setLocalError(null);
-      setLocalHint(null);
+      setLocalHints([]);
       try {
         const response = await fetch(sample.url);
         if (!response.ok) throw new Error(String(response.status));
         const blob = await response.blob();
         setDemoActive(id);
-        onFile(new File([blob], sample.name, { type: blob.type || sample.type }));
+        onFiles([new File([blob], sample.name, { type: blob.type || sample.type })]);
       } catch {
         setDemoActive(null);
         setLocalError(t('demoFailed'));
@@ -104,16 +107,41 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
         setDemoLoading(null);
       }
     },
-    [demoLoading, loading, onFile, t]
+    [demoLoading, loading, onFiles, t]
   );
 
+  /**
+   * The picker and the drop zone hand over whatever was selected. Up to `MAX_BATCH_FILES` images
+   * are taken, in the order given; the page says how many it took and how many it left out, and
+   * why. A selection with no image in it is refused here, before anything is opened.
+   */
   const handleFiles = useCallback(
     (files: FileList | null) => {
       if (!files?.length) return;
-      setLocalHint(files.length > 1 ? t('multipleFilesHint') : null);
-      acceptFile(files[0]);
+      const pick = pickBatch(Array.from(files), looksLikeImage);
+      if (pick.taken.length === 0) {
+        setLocalHints([]);
+        setLocalError(t('unsupportedFormat'));
+        return;
+      }
+      const hints: string[] = [];
+      if (pick.overLimit > 0) {
+        hints.push(
+          t('batchOverLimit', {
+            chosen: pick.taken.length + pick.overLimit,
+            taken: pick.taken.length,
+            skipped: pick.overLimit,
+            max: MAX_BATCH_FILES
+          })
+        );
+      }
+      if (pick.notImages > 0) hints.push(t('batchNotImages', { count: pick.notImages }));
+      setLocalHints(hints);
+      setLocalError(null);
+      setDemoActive(null);
+      onFiles(pick.taken);
     },
-    [acceptFile, t]
+    [onFiles, t]
   );
 
   const handleDrop = useCallback(
@@ -121,17 +149,9 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
       event.preventDefault();
       setDragOver(false);
       if (loading) return;
-      const files = event.dataTransfer.files;
-      if (files.length === 0) return;
-      const first = files[0];
-      if (!looksLikeImage(first)) {
-        setLocalHint(null);
-        setLocalError(t('unsupportedFormat'));
-        return;
-      }
-      handleFiles(files);
+      handleFiles(event.dataTransfer.files);
     },
-    [handleFiles, loading, t]
+    [handleFiles, loading]
   );
 
   // Clipboard paste anywhere on the page (except inside text fields) uploads
@@ -147,7 +167,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
           const file = item.getAsFile();
           if (file) {
             event.preventDefault();
-            setLocalHint(null);
+            setLocalHints([]);
             acceptFile(file);
           }
           return;
@@ -179,6 +199,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
           id={uploadInputId}
           ref={inputRef}
           type="file"
+          multiple
           accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/heic,image/heif,.heic,.heif"
           className="sr-only"
           tabIndex={-1}
@@ -204,6 +225,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
           </button>
           <p className="fy-drop-hint">{t('orDrop')}</p>
           <p className="fy-drop-meta">{t('uploadFormats', { limit: MAX_FILE_SIZE_MB })}</p>
+          <p className="fy-drop-meta">{t('uploadBatchLimit', { max: MAX_BATCH_FILES })}</p>
         </label>
       </div>
       <div className="fy-demo">
@@ -231,11 +253,11 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ loading, onFile, error, 
           {t(SAMPLES[demoActive].notice)}
         </p>
       ) : null}
-      {localHint ? (
-        <p className="fy-notice" role="status">
-          {localHint}
+      {localHints.map((hint) => (
+        <p key={hint} className="fy-notice" role="status" data-smoke="batch-hint">
+          {hint}
         </p>
-      ) : null}
+      ))}
       {bannerMessage ? <ErrorBanner message={bannerMessage} /> : null}
       {warning && !bannerMessage ? (
         <p className="fy-notice fy-notice--negative" role="status">

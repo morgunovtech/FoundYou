@@ -59,3 +59,27 @@ export interface VerifyResult {
   /** Whether the anti-search pass was on: the fingerprint line is a result only then, a neutral fact otherwise. */
   antiSearchApplied?: boolean;
 }
+
+/** What the export buttons of section 03 produce in a batch: a copy of every photo, or of the open one only. */
+export type BatchScope = 'all' | 'one';
+
+/** One photo's line in the result of a batch export. */
+export interface BatchExportEntry {
+  id: string;
+  /** 1-based position in the batch, the number its thumbnail carries. */
+  position: number;
+  /** The name of the uploaded file. */
+  sourceName: string;
+  /** The clean copy; null when it could not be made. */
+  file: File | null;
+  /** The re-parse of this very copy: «было N полей, осталось 0» is said per file, never for the batch. */
+  verify: VerifyResult | null;
+  /** `open`: the photo could not be opened here at all; `export`: the copy could not be made. */
+  failure: 'open' | 'export' | null;
+  /** Blurs that were on over a reading that failed for this photo (`utils/hideTargets.ts`). */
+  unread: Array<'faces' | 'text' | 'plates' | 'qr' | 'documents'>;
+  /** The browser wrote another format than the one asked for (Safari answers WebP with PNG). */
+  format: { requested: string; actual: string } | null;
+  /** The platform's canvas limit made this copy smaller than the settings asked for. */
+  platformCapped: boolean;
+}

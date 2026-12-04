@@ -28,10 +28,23 @@ export async function shareFile(
   title?: string,
   nav: Navigator | undefined = typeof navigator === 'undefined' ? undefined : navigator
 ): Promise<ShareOutcome> {
-  if (!canShareFiles(nav) || !nav) return 'unsupported';
+  return shareFiles([file], title, nav);
+}
+
+/**
+ * Shares several files in one sheet. The browser is asked about this very set first
+ * (`canShare({ files })`): a platform that takes one file may refuse five, and `unsupported` then
+ * means «hand them over one at a time», not «no sharing here».
+ */
+export async function shareFiles(
+  files: File[],
+  title?: string,
+  nav: Navigator | undefined = typeof navigator === 'undefined' ? undefined : navigator
+): Promise<ShareOutcome> {
+  if (files.length === 0 || !canShareFiles(nav) || !nav) return 'unsupported';
   try {
-    if (!nav.canShare({ files: [file] })) return 'unsupported';
-    await nav.share({ files: [file], title });
+    if (!nav.canShare({ files })) return 'unsupported';
+    await nav.share({ files, title });
     return 'shared';
   } catch (err) {
     const name = (err as { name?: string } | null)?.name;

@@ -86,6 +86,9 @@ export interface FileError {
   params?: Record<string, string | number>;
 }
 
+/** How one call of `processFile` ended: the photo is on the page, the file was refused, or a newer call took over. */
+export type FileOutcome = { status: 'opened' } | { status: 'refused'; error: FileError } | { status: 'superseded' };
+
 /** The file was accepted, but something about it has to be said before the reader trusts the frame. */
 export type FileWarningCode = 'jpeg-truncated' | 'png-truncated';
 
@@ -114,9 +117,14 @@ export function useImageFile() {
   useEffect(() => revokeObjectUrl, [revokeObjectUrl]);
 
   const processFile = useCallback(
-    async (file: File) => {
+    async (file: File): Promise<FileOutcome> => {
       const generation = ++generationRef.current;
       const isCurrent = () => generationRef.current === generation;
+      const superseded: FileOutcome = { status: 'superseded' };
+      const refuse = (refusal: FileError): FileOutcome => {
+        setError(refusal);
+        return { status: 'refused', error: refusal };
+      };
       setLoading(true);
       setError(null);
       setWarning(null);
@@ -134,21 +142,19 @@ export function useImageFile() {
             inferredType = 'image/heic';
           }
         }
-        if (!isCurrent()) return;
+        if (!isCurrent()) return superseded;
 
         if (file.size > MAX_SIZE_BYTES) {
-          setError({ code: 'file-too-large', params: { limit: MAX_FILE_SIZE_MB } });
-          return;
+          return refuse({ code: 'file-too-large', params: { limit: MAX_FILE_SIZE_MB } });
         }
         if (!SUPPORTED_TYPES.includes(inferredType)) {
-          setError({ code: 'unsupported-format' });
-          return;
+          return refuse({ code: 'unsupported-format' });
         }
 
         const needsHeicConversion = HEIC_TYPES.includes(inferredType);
         const sourceFile = file;
         const heicDecoded = needsHeicConversion ? await decodeHeicToJpegForPreview(file) : null;
-        if (!isCurrent()) return;
+        if (!isCurrent()) return superseded;
         const workingFile = heicDecoded?.file ?? file;
         const mimeType = workingFile.type || inferredType || 'image/jpeg';
         pendingObjectUrl = URL.createObjectURL(workingFile);
@@ -156,18 +162,17 @@ export function useImageFile() {
         if (!isCurrent()) {
           URL.revokeObjectURL(pendingObjectUrl);
           pendingObjectUrl = null;
-          return;
+          return superseded;
         }
         const pixelCount = width * height;
         if (pixelCount > maxUploadPixels()) {
           URL.revokeObjectURL(pendingObjectUrl);
           pendingObjectUrl = null;
           // Name both numbers: «слишком высокое» alone leaves no idea by how much or what to do.
-          setError({
+          return refuse({
             code: 'file-too-large-resolution',
             params: { actual: megapixels(pixelCount), limit: megapixels(maxUploadPixels()) }
           });
-          return;
         }
         const info: BasicFileInfo = {
           file: workingFile,
@@ -193,7 +198,7 @@ export function useImageFile() {
         if (!isCurrent()) {
           URL.revokeObjectURL(pendingObjectUrl);
           pendingObjectUrl = null;
-          return;
+          return superseded;
         }
         if (truncation === 'jpeg-truncated' || truncation === 'png-truncated') setWarning(truncation);
 
@@ -210,19 +215,16 @@ export function useImageFile() {
             converted: needsHeicConversion
           });
         }
+        return { status: 'opened' };
       } catch (err) {
         console.error('file-processing', err);
         if (pendingObjectUrl) {
           URL.revokeObjectURL(pendingObjectUrl);
         }
-        if (!isCurrent()) return;
-        if (HEIC_TYPES.includes(inferredType)) {
-          setError({ code: 'heic-conversion-failed' });
-        } else if (inferredType === 'image/avif') {
-          setError({ code: 'browser-format-unsupported' });
-        } else {
-          setError({ code: 'corrupted-file' });
-        }
+        if (!isCurrent()) return superseded;
+        if (HEIC_TYPES.includes(inferredType)) return refuse({ code: 'heic-conversion-failed' });
+        if (inferredType === 'image/avif') return refuse({ code: 'browser-format-unsupported' });
+        return refuse({ code: 'corrupted-file' });
       } finally {
         if (isCurrent()) {
           setLoading(false);

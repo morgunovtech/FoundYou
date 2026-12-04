@@ -1,0 +1,383 @@
+// @vitest-environment happy-dom
+import React from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { messages } from '../../i18n/messages';
+import type { ManualMask } from '../../types/cleanup';
+import type { BasicFileInfo, StructuredMetadata } from '../../types/metadata';
+import type { PhotoFacts } from '../../utils/batchCommon';
+
+/*
+ * A batch on the real App: the list of photos, the one of them the sections show, and what is
+ * kept per photo. The hooks that need a browser engine are replaced by settled answers, as in
+ * profileFailure.test.tsx; `useImageFile` is a small stand-in that «opens» whatever it is given,
+ * so the test can see which file each section was handed and in what order photos were opened.
+ */
+
+const jpeg = (name: string) => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], name, { type: 'image/jpeg' });
+
+const state = vi.hoisted(() => ({
+  /** Every file handed to `processFile`, in order. */
+  opened: [] as string[],
+  /** What the upload zone hands over when its stand-in button is pressed. */
+  upload: [] as File[]
+}));
+const EMPTY = vi.hoisted(() => ({ detections: [] as never[], codes: [] as never[] }));
+
+const METADATA: StructuredMetadata = {
+  groups: { exif: { Make: 'Apple', Model: 'iPhone 15 Pro' }, xmp: {}, iptc: {}, icc: {} },
+  cameraMake: 'Apple',
+  cameraModel: 'iPhone 15 Pro',
+  shotDate: '2024-06-15T02:30:00.000Z',
+  shotDateLocal: '2024-06-15T02:30:00',
+  completeness: 0.5
+};
+
+vi.mock('../../hooks/useImageFile', async () => {
+  const { useCallback, useState } = await import('react');
+  return {
+    MAX_FILE_SIZE_MB: 40,
+    useImageFile: () => {
+      const [fileInfo, setFileInfo] = useState<BasicFileInfo | null>(null);
+      const processFile = useCallback(async (file: File) => {
+        state.opened.push(file.name);
+        await Promise.resolve();
+        if (file.name.startsWith('broken')) {
+          return { status: 'refused', error: { code: 'unsupported-format' } };
+        }
+        setFileInfo({
+          file,
+          dataUrl: `blob:test/${file.name}`,
+          thumbnailUrl: `data:image/jpeg;base64,${file.name}`,
+          width: 4032,
+          height: 3024,
+          aspectRatio: 4 / 3,
+          sizeBytes: file.size,
+          mimeType: 'image/jpeg'
+        });
+        return { status: 'opened' };
+      }, []);
+      return { fileInfo, error: null, warning: null, loading: false, processFile };
+    }
+  };
+});
+vi.mock('../../hooks/useExifMetadata', async (original) => {
+  const actual = await original<typeof import('../../hooks/useExifMetadata')>();
+  return {
+    ...actual,
+    useExifMetadata: (fileInfo: BasicFileInfo | null) => ({
+      metadata: fileInfo ? METADATA : null,
+      loading: false,
+      error: null,
+      settledFile: fileInfo
+    })
+  };
+});
+vi.mock('../../utils/photoFacts', () => ({
+  readPhotoFacts: (file: File): Promise<PhotoFacts> =>
+    file.name.startsWith('unreadable')
+      ? Promise.reject(new Error('no tags'))
+      : Promise.resolve({
+          make: 'Apple',
+          model: 'iPhone 15 Pro',
+          serial: null,
+          gps: file.name.includes('gps') ? { lat: 41.3111, lon: 69.2797 } : null,
+          shotLocal: null,
+          utcOffset: null
+        })
+}));
+vi.mock('../../utils/heuristics/hashAnalyzer', () => ({
+  generateFileHash: () => Promise.resolve({ sha256: '0123456789abcdef'.repeat(4), phash: null })
+}));
+vi.mock('../../hooks/useContentCredentials', () => {
+  const none = { status: 'none', data: null };
+  return { useContentCredentials: () => none };
+});
+vi.mock('../../hooks/useImageAnalysis', () => ({
+  useImageAnalysis: (fileInfo: BasicFileInfo | null) => ({
+    loading: false,
+    error: null,
+    detectionStatus: null,
+    detections: EMPTY.detections,
+    modelUnavailable: false,
+    settledFile: fileInfo
+  })
+}));
+vi.mock('../../hooks/useOCR', () => ({
+  useOCR: () => ({ loading: false, error: null, result: null, progress: null })
+}));
+vi.mock('../../hooks/useQrCodes', () => ({ useQrCodes: () => ({ codes: EMPTY.codes, loading: false }) }));
+vi.mock('../../hooks/useContainerSignals', () => {
+  const read = { signals: null, settled: true };
+  return { useContainerRead: () => read };
+});
+vi.mock('../../hooks/useFrameStats', () => ({ useFrameStats: () => null }));
+
+// The sections say which photo they were handed; the rest of the page is not under test.
+vi.mock('../../components/SceneBlock', () => ({
+  SceneBlock: ({ fileInfo }: { fileInfo: BasicFileInfo }) => <p data-testid="scene">{fileInfo.file.name}</p>
+}));
+vi.mock('../../components/StoryBlock', () => ({
+  StoryBlock: ({ fileInfo }: { fileInfo: BasicFileInfo }) => <p data-testid="story">{fileInfo.file.name}</p>
+}));
+vi.mock('../../components/CleanupDownloadBlock', () => ({
+  CleanupDownloadBlock: (props: {
+    fileInfo: BasicFileInfo;
+    batch?: { total: number; scope: string; setScope: (scope: 'all' | 'one') => void };
+    manualMasks: ManualMask[];
+    onManualMaskAdd: (mask: ManualMask) => void;
+    blurText: boolean;
+    setBlurText: (value: boolean) => void;
+    onClean: () => void;
+  }) => (
+    <div data-testid="cleanup">
+      <p data-testid="cleanup-file">{props.fileInfo.file.name}</p>
+      <p data-testid="cleanup-batch">{props.batch ? `${props.batch.scope}:${props.batch.total}` : 'single'}</p>
+      <p data-testid="cleanup-masks">{props.manualMasks.length}</p>
+      <p data-testid="cleanup-blur-text">{String(props.blurText)}</p>
+      <button type="button" onClick={() => props.onManualMaskAdd({ id: `m-${Date.now()}` } as ManualMask)}>
+        add-mask
+      </button>
+      <button type="button" onClick={() => props.setBlurText(true)}>
+        blur-text
+      </button>
+      <button type="button" onClick={() => props.batch?.setScope('one')}>
+        scope-one
+      </button>
+      <button type="button" onClick={props.onClean}>
+        clean
+      </button>
+    </div>
+  )
+}));
+vi.mock('../../components/UploadZone', () => ({
+  UploadZone: ({ onFiles }: { onFiles: (files: File[]) => void }) => (
+    <button type="button" onClick={() => onFiles(state.upload)}>
+      upload
+    </button>
+  )
+}));
+vi.mock('../../components/SiteContent', () => ({ SiteContent: () => null }));
+vi.mock('../../components/VerifyBlock', () => ({ VerifyBlock: () => null }));
+vi.mock('../../components/InfoBlock', () => ({ InfoBlock: () => null }));
+vi.mock('../../components/SiteHeader', () => ({ SiteHeader: () => null }));
+vi.mock('../../components/SiteFooter', () => ({ SiteFooter: () => null }));
+
+import App from '../../App';
+import { I18nProvider } from '../../i18n';
+
+const ru = messages.ru;
+
+/** happy-dom never decodes a picture: answer every load with an error, as a broken image would. */
+class FailingImage {
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  set src(_value: string) {
+    queueMicrotask(() => this.onerror?.());
+  }
+}
+
+async function upload(files: File[]) {
+  state.upload = files;
+  await act(async () => {
+    fireEvent.click(screen.getByText('upload'));
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(screen.getByTestId('scene')).toBeTruthy());
+}
+
+const strip = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[data-smoke="batch-item"]'));
+const current = () => strip().map((button) => button.getAttribute('aria-current'));
+const text = (id: string) => screen.getByTestId(id).textContent;
+
+async function open(index: number) {
+  await act(async () => {
+    fireEvent.click(strip()[index]);
+    await Promise.resolve();
+  });
+}
+
+describe('a batch of photos on the page', () => {
+  beforeEach(() => {
+    state.opened = [];
+    state.upload = [];
+    vi.stubGlobal('Image', FailingImage);
+    window.history.replaceState(null, '', '/');
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('one photo: no strip, no «Общее в пакете», section 03 has no batch — the page is as it was', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('alone.jpg')]);
+
+    expect(strip()).toHaveLength(0);
+    expect(screen.queryByText(ru.batchCommonTitle)).toBeNull();
+    expect(text('scene')).toBe('alone.jpg');
+    expect(text('cleanup-batch')).toBe('single');
+    expect(state.opened).toEqual(['alone.jpg']);
+  });
+
+  it('three photos: a strip of three, the first is open and only it was opened', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one-gps.jpg'), jpeg('two.jpg'), jpeg('three.jpg')]);
+
+    expect(strip()).toHaveLength(3);
+    expect(current()).toEqual(['true', null, null]);
+    expect(text('scene')).toBe('one-gps.jpg');
+    expect(text('story')).toBe('one-gps.jpg');
+    expect(text('cleanup-file')).toBe('one-gps.jpg');
+    // The other two are in the strip by their tags alone; nothing opened or decoded them.
+    expect(state.opened).toEqual(['one-gps.jpg']);
+    expect(text('cleanup-batch')).toBe('all:3');
+    await waitFor(() => expect(strip()[0].textContent).toContain(ru.batchFactGps));
+    expect(strip()[1].textContent).not.toContain(ru.batchFactGps);
+  });
+
+  it('a click on a thumbnail hands that photo to sections 01, 02 and 03', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg'), jpeg('three.jpg')]);
+
+    await open(2);
+    await waitFor(() => expect(text('scene')).toBe('three.jpg'));
+    expect(text('story')).toBe('three.jpg');
+    expect(text('cleanup-file')).toBe('three.jpg');
+    expect(current()).toEqual([null, null, 'true']);
+
+    await open(0);
+    await waitFor(() => expect(text('scene')).toBe('one.jpg'));
+    expect(current()).toEqual(['true', null, null]);
+    expect(state.opened).toEqual(['one.jpg', 'three.jpg', 'one.jpg']);
+  });
+
+  it('a click on the open photo opens nothing again', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg')]);
+    await open(0);
+    expect(state.opened).toEqual(['one.jpg']);
+  });
+
+  it('the settings stay when the photo changes; the brush strokes belong to the photo they were drawn on', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg')]);
+
+    fireEvent.click(screen.getByText('add-mask'));
+    fireEvent.click(screen.getByText('blur-text'));
+    fireEvent.click(screen.getByText('scope-one'));
+    expect(text('cleanup-masks')).toBe('1');
+
+    await open(1);
+    await waitFor(() => expect(text('cleanup-file')).toBe('two.jpg'));
+    expect(text('cleanup-masks')).toBe('0');
+    expect(text('cleanup-blur-text')).toBe('true');
+    expect(text('cleanup-batch')).toBe('one:2');
+
+    await open(0);
+    await waitFor(() => expect(text('cleanup-file')).toBe('one.jpg'));
+    expect(text('cleanup-masks')).toBe('1');
+  });
+
+  it('«Общее в пакете» is on the page for a batch and counts what the files share', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg'), jpeg('unreadable.jpg')]);
+
+    expect(screen.getByText(ru.batchCommonTitle)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(ru.batchCommonDevice)).toBeTruthy());
+    expect(screen.getByText('Apple iPhone 15 Pro — в снимках 1, 2')).toBeTruthy();
+    // The file whose tags could not be read is named, not counted as «has nothing».
+    expect(screen.getByText('Метаданные не прочитаны в снимках: 3. В сравнение они не вошли.')).toBeTruthy();
+  });
+
+  it('a photo the browser refuses is marked in the strip and the next one is opened', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('broken.jpg'), jpeg('two.jpg')]);
+
+    expect(state.opened).toEqual(['broken.jpg', 'two.jpg']);
+    expect(text('scene')).toBe('two.jpg');
+    expect(current()).toEqual([null, 'true']);
+    expect(strip()[0].disabled).toBe(true);
+    expect(strip()[0].textContent).toContain(ru.batchItemRefused.split('{')[0]);
+  });
+
+  it('a new upload replaces the batch: the strip, the strokes and the scope start over', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg')]);
+    fireEvent.click(screen.getByText('add-mask'));
+    fireEvent.click(screen.getByText('scope-one'));
+
+    await upload([jpeg('next-1.jpg'), jpeg('next-2.jpg'), jpeg('next-3.jpg')]);
+    await waitFor(() => expect(text('scene')).toBe('next-1.jpg'));
+    expect(strip()).toHaveLength(3);
+    expect(text('cleanup-masks')).toBe('0');
+    expect(text('cleanup-batch')).toBe('all:3');
+
+    await upload([jpeg('alone.jpg')]);
+    await waitFor(() => expect(text('scene')).toBe('alone.jpg'));
+    expect(strip()).toHaveLength(0);
+    expect(text('cleanup-batch')).toBe('single');
+  });
+
+  it('«Все снимки»: the export walks the open photo first, then the others, and comes back to the open one', async () => {
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+    await upload([jpeg('one.jpg'), jpeg('two.jpg'), jpeg('three.jpg')]);
+    await open(1);
+    await waitFor(() => expect(text('scene')).toBe('two.jpg'));
+    state.opened = [];
+
+    await act(async () => {
+      fireEvent.click(screen.getByText('clean'));
+      await Promise.resolve();
+    });
+    // happy-dom cannot draw a copy, so every export fails — the walk itself is what is checked:
+    // it ends, the sections come back with the photo the reader had open, and the page says so.
+    await waitFor(() => expect(screen.getByText(ru.batchNothingReady)).toBeTruthy(), { timeout: 4000 });
+    expect(state.opened).toEqual(['one.jpg', 'three.jpg', 'two.jpg']);
+    expect(text('scene')).toBe('two.jpg');
+    expect(current()).toEqual([null, 'true', null]);
+    expect(document.getElementById('batch-walk')).toBeNull();
+    expect(strip().every((button) => !button.disabled)).toBe(true);
+  });
+});

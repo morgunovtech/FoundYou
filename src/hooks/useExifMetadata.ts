@@ -7,7 +7,7 @@ import { formatWallClock, parseWallClock, type WallClockParts } from '../utils/f
 import { parseAppleMakerNote } from '../utils/appleMakerNote';
 import { readSamsungTrailer } from '../utils/samsungTrailer';
 import { readEmbeddedThumbnail } from '../utils/heic';
-import { findShotDateFault } from '../utils/exifDateSanity';
+import { findShotDateFault, type DateFault } from '../utils/exifDateSanity';
 import type { EmbeddedThumbnail } from '../utils/fileHistory';
 
 /** The one way the parse fails as a whole; the components map it to a dictionary key. */
@@ -90,25 +90,12 @@ export function useExifMetadata(fileInfo: BasicFileInfo | null): UseExifMetadata
         }
         thumbnailUrl = thumbnail?.url ?? null;
 
-        /*
-         * The raw digits come first. When the tag the shot date would be read from is not a date —
-         * `2031:02:30 25:61:61`, `0000:00:00 00:00:00` — `resolveShotDate` is not asked at all:
-         * every consumer downstream (the headline, the weather and holiday lookups, the timestamp
-         * comparison) would otherwise work on the moment JavaScript invented by rolling the
-         * overflow forward, and print it as the time of the shot.
-         */
-        const dateFault = findShotDateFault(rawDates);
-        const shot = dateFault
-          ? undefined
-          : resolveShotDate(
-              pickFirstFromSources(
-                [exifRecord, xmpRecord],
-                ['DateTimeOriginal', 'dateTimeOriginal', 'CreateDate', 'createDate', 'DateTimeDigitized']
-              ),
-              pickFirst(exifRecord, ['OffsetTimeOriginal', 'offsetTimeOriginal', 'OffsetTime', 'OffsetTimeDigitized'])
-            );
-        const cameraMake = pickFirst<string>(exifRecord, ['Make', 'make']);
-        const cameraModel = pickFirst<string>(exifRecord, ['Model', 'model']);
+        const { dateFault, shot, cameraMake, cameraModel, gps } = readCoreTags(
+          exifRecord,
+          xmpRecord,
+          gpsRaw as Record<string, unknown> | undefined,
+          rawDates
+        );
         const lensModel = pickFirst<string>(exifRecord, ['LensModel', 'lensModel']);
         const software = pickFirstFromSources<string>(
           [exifRecord, xmpRecord, pngRecord],
@@ -120,7 +107,6 @@ export function useExifMetadata(fileInfo: BasicFileInfo | null): UseExifMetadata
         const iso = pickFirst<number>(exifRecord, ['ISO', 'iso']);
         const focalLength = pickFirst<number>(exifRecord, ['FocalLength', 'focalLength']);
         const focalLength35mm = pickFirst<number>(exifRecord, ['FocalLengthIn35mmFormat', 'focalLengthIn35MmFormat']);
-        const gps = normalizeGps(exifRecord, gpsRaw as Record<string, unknown> | undefined);
 
         const groups: MetadataGroups = {
           exif: exifRecord,
@@ -192,6 +178,52 @@ export function useExifMetadata(fileInfo: BasicFileInfo | null): UseExifMetadata
 
   const current = settledFile === fileInfo;
   return { metadata: current ? metadata : null, loading, error: current ? error : null, settledFile };
+}
+
+/** The tags every reader of a file needs first: when, on what, where. */
+export interface CoreTags {
+  dateFault: DateFault | null;
+  shot: ResolvedShotDate | undefined;
+  cameraMake: string | undefined;
+  cameraModel: string | undefined;
+  gps: StructuredMetadata['gps'] | undefined;
+}
+
+/**
+ * The date, the device and the coordinates out of the raw records. One function for the open photo
+ * (this hook) and for every file of a batch (`utils/photoFacts.ts`), so a thumbnail's «есть
+ * координаты» and section 02 of the same photo can never disagree.
+ */
+export function readCoreTags(
+  exifRecord: Record<string, unknown>,
+  xmpRecord: Record<string, unknown>,
+  gpsRaw: Record<string, unknown> | undefined,
+  rawDates: Record<string, unknown> | undefined
+): CoreTags {
+  /*
+   * The raw digits come first. When the tag the shot date would be read from is not a date —
+   * `2031:02:30 25:61:61`, `0000:00:00 00:00:00` — `resolveShotDate` is not asked at all:
+   * every consumer downstream (the headline, the weather and holiday lookups, the timestamp
+   * comparison) would otherwise work on the moment JavaScript invented by rolling the
+   * overflow forward, and print it as the time of the shot.
+   */
+  const dateFault = findShotDateFault(rawDates);
+  const shot = dateFault
+    ? undefined
+    : resolveShotDate(
+        pickFirstFromSources(
+          [exifRecord, xmpRecord],
+          ['DateTimeOriginal', 'dateTimeOriginal', 'CreateDate', 'createDate', 'DateTimeDigitized']
+        ),
+        pickFirst(exifRecord, ['OffsetTimeOriginal', 'offsetTimeOriginal', 'OffsetTime', 'OffsetTimeDigitized'])
+      );
+  return {
+    dateFault,
+    shot,
+    cameraMake: pickFirst<string>(exifRecord, ['Make', 'make']),
+    cameraModel: pickFirst<string>(exifRecord, ['Model', 'model']),
+    gps: normalizeGps(exifRecord, gpsRaw)
+  };
 }
 
 export interface ResolvedShotDate {
