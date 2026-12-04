@@ -72,12 +72,15 @@ vi.mock('../../utils/heuristics/hashAnalyzer', () => ({
 }));
 
 vi.mock('../../hooks/useImageFile', () => ({
+  MAX_FILE_SIZE_MB: 50,
+  exceedsFileSizeLimit: () => false,
   useImageFile: () => ({
     fileInfo: FILE,
     error: null,
     warning: null,
     loading: false,
-    processFile: () => Promise.resolve()
+    processFile: () => Promise.resolve({ status: 'opened' }),
+    clearFile: () => undefined
   })
 }));
 vi.mock('../../hooks/useExifMetadata', () => ({
@@ -101,7 +104,10 @@ vi.mock('../../hooks/useOCR', () => ({
   useOCR: () => ({ loading: false, error: null, result: null, progress: null })
 }));
 vi.mock('../../hooks/useQrCodes', () => ({ useQrCodes: () => ({ codes: EMPTY.codes, loading: false }) }));
-vi.mock('../../hooks/useContainerSignals', () => ({ useContainerSignals: () => null }));
+vi.mock('../../hooks/useContainerSignals', () => {
+  const read = { signals: null, settled: true };
+  return { useContainerRead: () => read };
+});
 vi.mock('../../hooks/useFrameStats', () => ({ useFrameStats: () => null }));
 
 // The rest of the page is not under test and needs a canvas, a map or the design-system chrome.

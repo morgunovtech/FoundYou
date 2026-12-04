@@ -72,6 +72,7 @@ History is in `CHANGELOG.md` (in Russian). `docs/testing.md` («Measurements and
 Each was found the hard way; the measurement is in the file named.
 
 - A heuristic that throws must not leave section 02 on «factsPending»: `buildProfile` names the part in `profile.undetermined` and never fills in a neutral answer (`profileFailure.test.tsx`). `exportCleanFile` changes no state — the caller compares the photo with `latestFileRef` before applying the result. → `docs/ui.md`
+- A batch (up to five photos; `usePhotoBatch`, `BatchStrip`, `BatchCommonBlock`, `BatchResults`) keeps one photo open: recognition, OCR, codes and every place request run for the open photo only, and only tags are read for the rest. While a batch export walks, sections 01–03 are off the page — section 02 would ask about the place of a photo the reader never opened. With a blur on, every photo is read in full before its copy; the «осталось 0» line is said per file, never once for the batch. → `docs/ui.md`, «A batch of photos»
 - The manual brush ends a stroke on `pointerup` or `pointercancel` only — never on `pointerleave`; a stroke of one point is a dab, not a discard. → `docs/ui.md`
 - `inferOrientation` takes the **decoded** dimensions only: never pass it `ExifImageWidth` or the EXIF `Orientation`. The OCR straightening pass must not grow the canvas. → `docs/analysis.md`
 - An OCR pass or threshold changes only against the bench: `docs/ocr-bench-2026-12-04.md` (a skew search step of 1° answers 0° on every picture; plates are still read badly).

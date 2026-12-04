@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CleanupDownloadBlock } from '../../components/CleanupDownloadBlock';
 import { I18nProvider } from '../../i18n';
 import { messages } from '../../i18n/messages';
+import type { BatchExportEntry, ManualMask } from '../../types/cleanup';
 import type { BasicFileInfo } from '../../types/metadata';
 
 /*
@@ -153,5 +154,64 @@ describe('the export buttons and a blur the page could not apply', () => {
       `Лица, QR-коды: ${ru.hideNone}`,
       `Текст, номера машин, документы и контакты: ${ru.hideFailed}`
     ]);
+  });
+
+  describe('a batch', () => {
+    const stroke = (id: string) => ({ id }) as ManualMask;
+    const copy = (position: number, unread: BatchExportEntry['unread']): BatchExportEntry => ({
+      id: `photo-${position}`,
+      position,
+      sourceName: `IMG_000${position}.jpg`,
+      file: new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], `photo-${position}-clean.jpg`, { type: 'image/jpeg' }),
+      verify: null,
+      failure: null,
+      unread,
+      format: null,
+      platformCapped: false
+    });
+    const batch = (over: Partial<NonNullable<Props['batch']>> = {}): NonNullable<Props['batch']> => ({
+      total: 3,
+      scope: 'all',
+      setScope: noop,
+      results: null,
+      onDownloadOne: noop,
+      onShareOne: noop,
+      clearAllStrokes: noop,
+      ...over
+    });
+    const metadataOnly = () => document.querySelector('[data-smoke="metadata-only"]') as HTMLButtonElement;
+
+    it('«Только метаданные» with «Все снимки» removes the strokes of every photo, not only of the open one', () => {
+      const clearAllStrokes = vi.fn();
+      const onManualMaskRemove = vi.fn();
+      renderBlock({ batch: batch({ clearAllStrokes }), manualMasks: [stroke('m1')], onManualMaskRemove });
+      fireEvent.click(metadataOnly());
+      expect(clearAllStrokes).toHaveBeenCalledTimes(1);
+      expect(onManualMaskRemove).not.toHaveBeenCalled();
+    });
+
+    it('«Только метаданные» with «Только открытый» leaves the other photos alone', () => {
+      const clearAllStrokes = vi.fn();
+      const onManualMaskRemove = vi.fn();
+      renderBlock({
+        batch: batch({ scope: 'one', clearAllStrokes }),
+        manualMasks: [stroke('m1'), stroke('m2')],
+        onManualMaskRemove
+      });
+      fireEvent.click(metadataOnly());
+      expect(clearAllStrokes).not.toHaveBeenCalled();
+      expect(onManualMaskRemove.mock.calls.map(([id]) => id)).toEqual(['m1', 'm2']);
+    });
+
+    it('the buttons count the copies they hand over: one whose blur is incomplete waits for its own button', () => {
+      renderBlock({ batch: batch({ results: [copy(1, []), copy(2, ['text']), copy(3, [])] }), blurText: true });
+      const download = document.querySelector('[data-smoke="download"]') as HTMLButtonElement;
+      expect(download.textContent).toBe(ru.batchDownloadReady.replace('{count}', '2'));
+      // The held copy is still in the list, with the line that says what was not read.
+      expect(document.querySelectorAll('[data-smoke="batch-results"] li')).toHaveLength(3);
+      expect(document.querySelector('[data-smoke="batch-results"]')?.textContent).toContain(
+        ru.cleanBlurUnread.split('{')[0]
+      );
+    });
   });
 });

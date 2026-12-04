@@ -13,7 +13,20 @@ import { UploadZone } from './components/UploadZone';
 import { VerifyBlock } from './components/VerifyBlock';
 import { SiteContent } from './components/SiteContent';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { useImageFile, type FileErrorCode, type FileWarningCode } from './hooks/useImageFile';
+import {
+  MAX_FILE_SIZE_MB,
+  exceedsFileSizeLimit,
+  useImageFile,
+  type FileError,
+  type FileErrorCode,
+  type FileOutcome,
+  type FileWarningCode
+} from './hooks/useImageFile';
+import { usePhotoBatch, type BatchItem } from './hooks/usePhotoBatch';
+import { splitHandover } from './utils/batchCommon';
+import { BatchStrip } from './components/BatchStrip';
+import { BatchCommonBlock } from './components/BatchCommonBlock';
+import { unreadBlurTargets, type HideTarget } from './utils/hideTargets';
 import { useExifMetadata } from './hooks/useExifMetadata';
 import { maxExportPixels, megapixels } from './utils/platform';
 import { StoryBlock } from './components/StoryBlock';
@@ -25,12 +38,14 @@ import { useContentCredentials } from './hooks/useContentCredentials';
 import { findPlateCandidates } from './utils/plates';
 import { findPii } from './utils/pii';
 import { useQrCodes } from './hooks/useQrCodes';
-import { canShareFiles, shareFile } from './utils/share';
+import { canShareFiles, shareFile, shareFiles } from './utils/share';
 import { useI18n, useT, type MessageKey } from './i18n';
 import { FACE_LABEL, type DetectionErrorCode, type DetectionStage } from './types/detection';
 import type { OCRErrorCode, OCRStage } from './hooks/useOCR';
 import type {
   AntiSearchParams,
+  BatchExportEntry,
+  BatchScope,
   CleanupPreviewDimensions,
   ManualMask,
   OutputFormat,
@@ -40,7 +55,7 @@ import type {
 import type { BasicFileInfo } from './types/metadata';
 import { generateSceneNarrative, withoutTheScreenItself } from './utils/sceneNarrative';
 import { analyzeFilename } from './utils/heuristics/filenameAnalyzer';
-import { useContainerSignals } from './hooks/useContainerSignals';
+import { useContainerRead } from './hooks/useContainerSignals';
 import { useFrameStats } from './hooks/useFrameStats';
 import { generateFileHash, type HashResult } from './utils/heuristics/hashAnalyzer';
 import { predictLeakAfter, type DigitalProfile } from './utils/heuristics/digitalProfile';
@@ -142,6 +157,12 @@ const MAX_EXPORT_MEGAPIXELS = megapixels(MAX_EXPORT_PIXELS);
 
 /** Nothing to blur: one shared empty list, so an option that is off never changes the pipeline's identity. */
 const NO_BOXES: never[] = [];
+/** A photo nobody has drawn on: one shared empty list for the same reason. */
+const NO_MASKS: ManualMask[] = [];
+/** Between two downloads of a batch: a browser that is handed several at one instant keeps the first and drops the rest. */
+const BATCH_DOWNLOAD_GAP_MS = 400;
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** The byte count of the «metadata only» export: the container rewrite is cheap enough to run for the summary. */
 async function losslessSize(info: BasicFileInfo): Promise<number> {
@@ -247,6 +268,29 @@ interface ProcessedResult {
 /** An identity for the settings a prepared share file was made with; a change in any of them makes a new one. */
 type ShareToken = Record<string, never>;
 
+/** The quality select: `auto` until the reader picks, so each photo of a batch gets the default its own file calls for. */
+type QualityChoice = QualityMode | 'auto';
+
+/** Where a batch export stands, for the progress card. */
+interface WalkProgress {
+  done: number;
+  total: number;
+  name: string;
+}
+
+/**
+ * What the batch export reads between its awaits: the page as the last render left it. A walk
+ * outlives many renders, so it cannot read any of this from the closure it started in.
+ */
+interface WalkSnapshot {
+  displayedId: string | null;
+  /** The open photo is read as far as an export of it needs. */
+  ready: boolean;
+  exportCleanFile: () => Promise<CleanExport>;
+  unread: HideTarget[];
+  settingsToken: object;
+}
+
 /** What `exportCleanFile` hands back; the caller decides whether the page still shows the photo it was made for. */
 interface CleanExport {
   file: File;
@@ -271,19 +315,55 @@ const App: React.FC = () => {
     }
   }, [t]);
   const reducedMotion = usePrefersReducedMotion();
-  const { fileInfo, error: fileError, warning: fileWarning, loading, processFile } = useImageFile();
+  const { fileInfo, error: fileError, warning: fileWarning, loading, processFile, clearFile } = useImageFile();
+  /*
+   * A batch: the files of one upload and the one of them the sections below show. A single file
+   * is a batch of one. Nothing is kept per photo but its tags, its strip thumbnail and its brush
+   * strokes: the page holds one object URL and one decoded picture at any moment, and opening
+   * another photo reads it afresh (an iPhone has no room for five decoded 48 MP frames).
+   */
+  const { items: batchItems, facts: batchFacts, thumbs: batchThumbs, load: loadBatch, adoptThumb } = usePhotoBatch();
+  const isBatch = batchItems.length > 1;
+  const displayedItem = useMemo(() => {
+    if (!fileInfo) return null;
+    const source = fileInfo.originalFile ?? fileInfo.file;
+    return batchItems.find((item) => item.file === source) ?? null;
+  }, [batchItems, fileInfo]);
+  const displayedId = displayedItem?.id ?? null;
+  /** The photo asked for last; while it is being opened the sections still show the previous one. */
+  const [wantedId, setWantedId] = useState<string | null>(null);
+  /** Photos of the batch this browser refused to open, with the reason. */
+  const [unopened, setUnopened] = useState<Record<string, FileError>>({});
+  const [batchScope, setBatchScope] = useState<BatchScope>('all');
+  /** A batch export in flight: the page opens the photos one after another and shows this instead of the sections. */
+  const [walk, setWalk] = useState<WalkProgress | null>(null);
+  const walking = walk !== null;
+  const [blurFaces, setBlurFaces] = useState(false);
+  const [blurText, setBlurText] = useState(false);
+  const [blurPlates, setBlurPlates] = useState(false);
+  const [blurQr, setBlurQr] = useState(false);
+  const [blurDocuments, setBlurDocuments] = useState(false);
+  const anyBlur = blurFaces || blurText || blurPlates || blurQr || blurDocuments;
+  /*
+   * What the passes below read during a batch export. The pixel passes (recognition, OCR, codes)
+   * run for a photo the export walks through only when a blur needs their answer; with no blur on
+   * a copy needs the tags and the JPEG tables alone. The passes that only feed section 02 (the
+   * flat-pixel share, Content Credentials) do not run during the walk at all.
+   */
+  const heavyFile = walking && !anyBlur ? null : fileInfo;
+  const sectionFile = walking ? null : fileInfo;
   /** The photo on the page right now, for work that started under an earlier one. */
   const latestFileRef = useRef<BasicFileInfo | null>(null);
   // Authenticity inputs read once per file: the JPEG tables from the bytes, the flat-pixel share
   // from the pixels. Both feed the origin judge in the profile below and the cards in section 02.
-  const jpeg = useContainerSignals(fileInfo);
-  const frame = useFrameStats(fileInfo);
+  const { signals: jpeg, settled: jpegSettled } = useContainerRead(fileInfo);
+  const frame = useFrameStats(sectionFile);
   useEffect(() => {
     latestFileRef.current = fileInfo;
   }, [fileInfo]);
   const inlineErrorLabels = useMemo(() => ({ inlineTitle: t('errorInlineTitle'), retry: t('errorRetry') }), [t]);
   const { metadata, settledFile: metadataFile } = useExifMetadata(fileInfo);
-  const credentials = useContentCredentials(fileInfo);
+  const credentials = useContentCredentials(sectionFile);
   const {
     loading: analysisLoading,
     error: analysisError,
@@ -291,7 +371,7 @@ const App: React.FC = () => {
     detections,
     modelUnavailable,
     settledFile
-  } = useImageAnalysis(fileInfo);
+  } = useImageAnalysis(heavyFile);
   // OCR starts only once detection has settled for this very file (success or failure):
   // both compete for the GPU/CPU and the network, and the profile needs detection first.
   const {
@@ -299,7 +379,7 @@ const App: React.FC = () => {
     error: ocrError,
     result: ocrResult,
     progress: ocrProgress
-  } = useOCR(fileInfo, {
+  } = useOCR(heavyFile, {
     enabled: settledFile === fileInfo
   });
 
@@ -319,7 +399,7 @@ const App: React.FC = () => {
     return promise;
   }, []);
 
-  const { codes: qrCodes, loading: qrLoading, failed: qrFailed } = useQrCodes(fileInfo, getSourceImage);
+  const { codes: qrCodes, loading: qrLoading, failed: qrFailed } = useQrCodes(heavyFile, getSourceImage);
   // What is read off the pixels is still on its way: detection, then OCR (which starts once
   // detection has settled for this file), and the code reader.
   const pixelsPending = Boolean(fileInfo) && (analysisLoading || settledFile !== fileInfo || ocrLoading || qrLoading);
@@ -377,7 +457,8 @@ const App: React.FC = () => {
    */
   const [hashEntry, setHashEntry] = useState<{ file: BasicFileInfo; hash: HashResult | null } | null>(null);
   useEffect(() => {
-    if (!fileInfo) return;
+    // A batch export reads no hash: it would decode and hash every photo it walks through.
+    if (!fileInfo || walking) return;
     let cancelled = false;
     void (async () => {
       let hash: HashResult | null = null;
@@ -392,7 +473,7 @@ const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [fileInfo, getSourceImage]);
+  }, [fileInfo, getSourceImage, walking]);
   const fileHash = hashEntry && hashEntry.file === fileInfo ? hashEntry : null;
 
   /*
@@ -404,7 +485,7 @@ const App: React.FC = () => {
    * list is still growing.
    */
   useEffect(() => {
-    if (!fileInfo) return;
+    if (!fileInfo || walking) return; // section 02 is not on the page during a batch export
     if (metadataFile !== fileInfo) return; // the tags of this very file, read or failed
     if (!fileHash) return; // the hashes arrive once per file (above); the profile follows them
 
@@ -456,7 +537,8 @@ const App: React.FC = () => {
     lang,
     fileHash,
     jpeg,
-    frame
+    frame,
+    walking
   ]);
 
   type NoticeState = { type: 'success' | 'error' | 'info'; message: string };
@@ -464,25 +546,23 @@ const App: React.FC = () => {
   // Off by default (owner's decision, 2026-12-04): weakening the sensor trace re-touches every
   // pixel for a threat few readers have. It is a switch in the metadata card and part of «Применить всё».
   const [prnuCleanup, setPrnuCleanup] = useState(false);
-  const [blurFaces, setBlurFaces] = useState(false);
   const [blurStrength, setBlurStrength] = useState(blurDefault);
-  const [qualityMode, setQualityMode] = useState<QualityMode>('medium');
+  const [qualityChoice, setQualityChoice] = useState<QualityChoice>('auto');
   // The original filename is itself a leak the profile heuristics flag, so neutral naming is on by default.
   const [renameFile, setRenameFile] = useState(true);
   const [manualMaskMode, setManualMaskMode] = useState(false);
-  const [manualMasks, setManualMasks] = useState<ManualMask[]>([]);
+  /** Brush strokes belong to the photo they were drawn on: keyed by the photo of the batch. */
+  const [masksByItem, setMasksByItem] = useState<Record<string, ManualMask[]>>({});
+  const maskKey = displayedId ?? 'none';
+  const manualMasks = masksByItem[maskKey] ?? NO_MASKS;
   const [antiSearchEnabled, setAntiSearchEnabled] = useState(false);
   const [antiSearchLevel, setAntiSearchLevel] = useState(2);
   const [watermarkEnabled, setWatermarkEnabled] = useState(false);
   const [watermarkText, setWatermarkText] = useState('');
-  const [blurText, setBlurText] = useState(false);
-  const [blurPlates, setBlurPlates] = useState(false);
-  const [blurQr, setBlurQr] = useState(false);
-  const [blurDocuments, setBlurDocuments] = useState(false);
   // A blur the reader switched on has nothing to cover until the pixels are read: an export started
   // now would leave without it and still be handed over as a clean copy. The metadata-only export
   // (no blur chosen) never waits.
-  const redactionPending = pixelsPending && (blurFaces || blurText || blurPlates || blurQr || blurDocuments);
+  const redactionPending = pixelsPending && anyBlur;
   // Text was not read to the end: the run failed, or its reading for scattered words did. The
   // boxes of the first reading are kept and blurred, and section 03 says the reading is not whole:
   // a plate or a label only that reading finds would otherwise leave as «не обнаружено».
@@ -506,17 +586,23 @@ const App: React.FC = () => {
   /** The quality the source JPEG was written with, from its tables; null for other containers or before they are read. */
   const sourceQuality = useMemo(() => (jpeg ? (jpeg.ijgQuality ?? jpeg.estimatedQuality) : null), [jpeg]);
   /*
-   * Defaults that depend on what the file is, once per file, when the tables have been read: a
-   * JPEG written below 90 % is re-encoded at its own quality rather than blown up to 90 %.
+   * The quality the copy is written with. Until the reader picks one it follows the file: a JPEG
+   * written below 90 % is re-encoded at its own quality rather than blown up to 90 %; a screenshot
+   * or a PNG has nothing to re-encode for and takes the lossless path (container rewritten, pixels
+   * kept), the same as «Только метаданные»; anything else gets «medium». Derived, not stored, so
+   * every photo of a batch gets the default its own file calls for. «match» picked by hand means
+   * «medium» for a file whose tables say nothing (a PNG, a HEIC).
    */
-  const defaultsAppliedFor = useRef<BasicFileInfo | null>(null);
-  useEffect(() => {
-    if (!fileInfo || defaultsAppliedFor.current === fileInfo) return;
-    const isJpeg = /jpe?g/i.test(fileInfo.originalMimeType ?? fileInfo.mimeType);
-    if (isJpeg && jpeg === null) return; // the tables are still being read
-    defaultsAppliedFor.current = fileInfo;
-    if (sourceQuality != null && sourceQuality < 90) setQualityMode('match');
-  }, [fileInfo, jpeg, sourceQuality]);
+  const qualityMode: QualityMode =
+    qualityChoice === 'auto'
+      ? sourceQuality != null && sourceQuality < 90
+        ? 'match'
+        : screenLike
+          ? 'original'
+          : 'medium'
+      : qualityChoice === 'match' && sourceQuality == null
+        ? 'medium'
+        : qualityChoice;
   /** The index the copy would have with the current settings: the same arithmetic as the index itself. */
   const predictedLeak = useMemo(
     () =>
@@ -633,41 +719,90 @@ const App: React.FC = () => {
     setVerifyResult(null);
   }, [fileInfo, replacePreviewUrl]);
 
-  // Once a file is accepted, bring the first results section (01, the scene) into view and focus.
+  // Once an upload is accepted, bring what it produced into view and focus: the first results
+  // section (01, the scene) for one photo, the strip for a batch. Only a new upload moves the
+  // page — opening another photo from the strip, or the export walking through the batch, leaves
+  // the reader where they are.
   const previousFileRef = useRef<BasicFileInfo | null>(null);
+  const scrollOnOpenRef = useRef(false);
   useEffect(() => {
     const previous = previousFileRef.current;
     previousFileRef.current = fileInfo;
     if (!fileInfo || fileInfo === previous) return;
-    const heading = document.getElementById('sec-scene');
+    if (!scrollOnOpenRef.current) return;
+    scrollOnOpenRef.current = false;
+    const heading = document.getElementById(isBatch ? 'batch-strip-title' : 'sec-scene');
     if (!heading) return;
     const reduceMotion = reducedMotion;
     heading.tabIndex = -1;
     heading.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
     heading.focus({ preventScroll: true });
-  }, [fileInfo, reducedMotion]);
+  }, [fileInfo, reducedMotion, isBatch]);
 
   // A rejected file (dropped or pasted anywhere on a long page): the message lives in the drop
-  // zone at the top — bring it into view.
+  // zone at the top — bring it into view. A photo of a batch that would not open says so in the
+  // strip, under its own thumbnail, and the page stays where it is.
   useEffect(() => {
-    if (!fileError) return;
+    if (!fileError || isBatch) return;
     document
       .getElementById('upload-zone')
       ?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
-  }, [fileError, reducedMotion]);
+  }, [fileError, reducedMotion, isBatch]);
 
-  const handleFile = useCallback(
-    async (file: File) => {
-      // A screenshot or a PNG has nothing to re-encode for: the defaults take the lossless path
-      // (container rewritten, pixels kept), the same as «Только метаданные».
-      const screenLikeFile = isScreenLikeFile(file.name, file.type, lang);
+  /**
+   * The photo asked for last that was not refused: the one displayed, or one whose opening is in
+   * flight. When it differs from the displayed photo, an open is pending — and whoever needs the
+   * displayed one to stay (a click on it, the export, «Остановить») opens it again, which is what
+   * supersedes the pending open in `useImageFile`.
+   */
+  const lastOpenRef = useRef<string | null>(null);
+  /** Opens one photo of the batch in the sections below. A refusal is kept with the photo, for the strip. */
+  const openItem = useCallback(
+    async (item: BatchItem): Promise<FileOutcome> => {
+      setWantedId(item.id);
+      const before = lastOpenRef.current;
+      lastOpenRef.current = item.id;
+      const outcome = await processFile(item.file);
+      if (outcome.status === 'refused') {
+        setUnopened((current) => ({ ...current, [item.id]: outcome.error }));
+        if (lastOpenRef.current === item.id) lastOpenRef.current = before;
+      }
+      return outcome;
+    },
+    [processFile]
+  );
+
+  /** Bumped by whatever ends a batch export: a new upload, «Остановить». A walk checks it after every await. */
+  const walkRunRef = useRef(0);
+  /** A batch export is on the page, as of the last render (`handleFiles` reads it before it ends the walk). */
+  const walkingRef = useRef(false);
+  const [batchResult, setBatchResult] = useState<{ token: object; entries: BatchExportEntry[] } | null>(null);
+
+  /**
+   * A new upload: one photo or a batch. Every setting goes back to its default, and the first
+   * photo that opens is shown; one that the browser refuses is marked in the strip and the next
+   * is tried.
+   */
+  const handleFiles = useCallback(
+    async (files: File[]) => {
+      walkRunRef.current += 1;
+      // An export in flight may have left on the page a photo the reader never opened. The
+      // sections come back the moment the walk ends, and `useImageFile` keeps the current photo
+      // while the new one decodes and when it is refused — section 02 would then ask about the
+      // place of that photo. So an upload during an export takes the photo off the page first.
+      // So does a batch: the photo on the page is not one of its photos, and section 03 would
+      // offer «все снимки» of the new batch from a photo outside it — an export with no photo of
+      // the reader's to come back to.
+      if (walkingRef.current || files.length > 1) clearFile();
+      lastOpenRef.current = null;
+      setWalk(null);
       setPrnuCleanup(false);
       setBlurFaces(false);
       setBlurStrength(blurDefault);
       setNotice(null);
-      setQualityMode(screenLikeFile ? 'original' : 'medium');
+      setQualityChoice('auto');
       setRenameFile(true);
-      setManualMasks([]);
+      setMasksByItem({});
       setManualMaskMode(false);
       setAntiSearchEnabled(false);
       setAntiSearchLevel(2);
@@ -680,10 +815,46 @@ const App: React.FC = () => {
       setMirrorEnabled(false);
       setDownscaleMax(0);
       setOutputFormat('original');
-      await processFile(file);
+      setBatchScope('all');
+      setBatchResult(null);
+      setUnopened({});
+      scrollOnOpenRef.current = true;
+      const items = loadBatch(files);
+      // A file over the size limit is refused before a byte of it is read (`usePhotoBatch` skips
+      // it too); the strip says so at once, not only when the reader clicks it.
+      if (items.length > 1) {
+        const tooLarge = items.filter((item) => exceedsFileSizeLimit(item.file));
+        if (tooLarge.length > 0) {
+          const refusal: FileError = { code: 'file-too-large', params: { limit: MAX_FILE_SIZE_MB } };
+          setUnopened(Object.fromEntries(tooLarge.map((item) => [item.id, refusal])));
+        }
+      }
+      for (const item of items) {
+        const outcome = await openItem(item);
+        if (outcome.status !== 'refused') break;
+      }
     },
-    [processFile, lang]
+    [loadBatch, openItem, clearFile]
   );
+
+  /** The strip: open another photo of the batch. The settings of section 03 stay as they are. */
+  const handleOpenItem = useCallback(
+    (id: string) => {
+      const item = batchItems.find((entry) => entry.id === id);
+      // The displayed photo is opened again only while another one is on its way: the last click wins.
+      if (!item || (id === displayedId && lastOpenRef.current === id)) return;
+      setNotice(null);
+      setManualMaskMode(false);
+      void openItem(item);
+    },
+    [batchItems, displayedId, openItem]
+  );
+
+  // A photo the browser could not decode for the strip (HEIC outside Safari) gets the preview
+  // made when it was opened.
+  useEffect(() => {
+    if (isBatch && displayedId && fileInfo?.thumbnailUrl) adoptThumb(displayedId, fileInfo.thumbnailUrl);
+  }, [isBatch, displayedId, fileInfo, adoptThumb]);
 
   // Only the inputs a switched-on option reads may re-run the pipeline: OCR, plates, QR codes and
   // document boxes arrive at different moments, and each used to cost a full preview (a per-pixel
@@ -1014,6 +1185,360 @@ const App: React.FC = () => {
 
   const shareSupported = useMemo(() => canShareFiles(), []);
 
+  /*
+   * ── Batch export ──
+   * «Все снимки»: the settings of section 03 are applied to every photo of the batch. The page
+   * has one photo open at a time, so the export walks: the open photo first (it is already read),
+   * then each of the others — open it, wait until it is read as far as its copy needs, export —
+   * and at the end the photo the reader had open comes back. «Read as far as its copy needs» is
+   * the tags and the JPEG tables always, and with a blur switched on also everything the blur
+   * covers (recognition, OCR, codes): a copy never leaves without the blur that was asked for.
+   * While it walks, sections 01–03 are off the page — section 02 would otherwise ask about the
+   * place of a photo the reader never opened.
+   */
+  /** An identity for the reader's settings: copies made under it are handed over again without a new export. */
+  const settingsToken = useMemo<object>(
+    () => ({}),
+    // The token's identity is the point, as with `shareToken`: nothing reads these values from it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      batchItems,
+      masksByItem,
+      prnuCleanup,
+      blurFaces,
+      blurText,
+      blurPlates,
+      blurQr,
+      blurDocuments,
+      blurStrength,
+      qualityChoice,
+      renameFile,
+      outputFormat,
+      downscaleMax,
+      mirrorEnabled,
+      watermarkEnabled,
+      watermarkText,
+      antiSearchEnabled,
+      antiSearchLevel,
+      t
+    ]
+  );
+  const batchReady = batchResult && batchResult.token === settingsToken ? batchResult.entries : null;
+
+  /** The blurs that are on over a reading that failed for the open photo; a batch line repeats them per file. */
+  const unreadTargets = useMemo(
+    () =>
+      unreadBlurTargets({
+        blurFaces,
+        blurText,
+        blurPlates,
+        blurQr,
+        blurDocuments,
+        detectionFailed: analysisError !== null,
+        detectionUnavailable: modelUnavailable,
+        ocrFailed: ocrUnread,
+        qrFailed,
+        plateCount: plateCandidates.length
+      }),
+    [
+      blurFaces,
+      blurText,
+      blurPlates,
+      blurQr,
+      blurDocuments,
+      analysisError,
+      modelUnavailable,
+      ocrUnread,
+      qrFailed,
+      plateCandidates.length
+    ]
+  );
+  /** The open photo is read as far as an export of it needs (see above). */
+  const exportReady = fileInfo !== null && !loading && metadataFile === fileInfo && jpegSettled && !redactionPending;
+
+  const walkStartRef = useRef<string | null>(null);
+  const walkPageRef = useRef<WalkSnapshot | null>(null);
+  const walkWaitersRef = useRef<Array<() => void>>([]);
+  // After every render: the page as it now stands, then whoever was waiting for it to change.
+  useEffect(() => {
+    walkPageRef.current = { displayedId, ready: exportReady, exportCleanFile, unread: unreadTargets, settingsToken };
+    walkingRef.current = walking;
+    const waiters = walkWaitersRef.current;
+    walkWaitersRef.current = [];
+    waiters.forEach((check) => check());
+  });
+
+  /** Resolves with the page once it passes `test`, or with null when the walk `run` was ended. */
+  const waitForPage = useCallback(
+    (run: number, test: (page: WalkSnapshot) => boolean) =>
+      new Promise<WalkSnapshot | null>((resolve) => {
+        const check = () => {
+          if (walkRunRef.current !== run) {
+            resolve(null);
+            return;
+          }
+          const page = walkPageRef.current;
+          if (page && test(page)) resolve(page);
+          else walkWaitersRef.current.push(check);
+        };
+        check();
+      }),
+    []
+  );
+
+  /**
+   * Brings back the photo the reader had open before the walk; the sections stay off the page
+   * until it is there. «Still displayed» is not enough to skip this: the walk may have asked for
+   * the next photo a moment ago, and that open would land after the sections are back — section
+   * 02 would then ask about the place of a photo the reader never opened. Opening the reader's
+   * photo again supersedes whatever is in flight (`useImageFile` keeps the newest call only).
+   */
+  const restoreStart = useCallback(
+    async (run: number, start: BatchItem | null): Promise<boolean> => {
+      // No photo of the reader's to come back to: whatever the walk left displayed goes.
+      if (!start) clearFile();
+      if (start && (walkPageRef.current?.displayedId !== start.id || lastOpenRef.current !== start.id)) {
+        setWalk((current) => (current ? { ...current, name: start.file.name } : current));
+        const outcome = await openItem(start);
+        if (walkRunRef.current !== run) return false;
+        if (outcome.status === 'opened') await waitForPage(run, (page) => page.displayedId === start.id);
+        // The reader's photo would not open again and the export's last one is still displayed:
+        // the page is left with no photo open rather than with one the reader did not choose.
+        else if (outcome.status === 'refused' && walkPageRef.current?.displayedId !== start.id) clearFile();
+      }
+      return walkRunRef.current === run;
+    },
+    [openItem, waitForPage, clearFile]
+  );
+
+  const runBatchExport = useCallback(async (): Promise<{ token: object; entries: BatchExportEntry[] } | null> => {
+    const run = (walkRunRef.current += 1);
+    const startId = walkPageRef.current?.displayedId ?? null;
+    const start = batchItems.find((item) => item.id === startId) ?? null;
+    const order = start ? [start, ...batchItems.filter((item) => item !== start)] : batchItems;
+    walkStartRef.current = startId;
+    const entries: BatchExportEntry[] = [];
+    const entryFor = (item: BatchItem, rest: Partial<BatchExportEntry>): BatchExportEntry => ({
+      id: item.id,
+      position: batchItems.indexOf(item) + 1,
+      sourceName: item.file.name,
+      file: null,
+      verify: null,
+      failure: null,
+      unread: [],
+      format: null,
+      platformCapped: false,
+      ...rest
+    });
+
+    for (const [index, item] of order.entries()) {
+      setWalk({ done: index, total: order.length, name: item.file.name });
+      // «Displayed» is not enough for the photo the walk starts from: a thumbnail the reader
+      // clicked a moment ago may still be opening, and once it lands this photo never comes back
+      // — the walk would wait for it for ever. Opening it again supersedes that open.
+      if (walkPageRef.current?.displayedId !== item.id || lastOpenRef.current !== item.id) {
+        if (unopened[item.id]) {
+          entries.push(entryFor(item, { failure: 'open' }));
+          continue;
+        }
+        const outcome = await openItem(item);
+        if (walkRunRef.current !== run || outcome.status === 'superseded') return null;
+        if (outcome.status === 'refused') {
+          entries.push(entryFor(item, { failure: 'open' }));
+          continue;
+        }
+      }
+      const page = await waitForPage(run, (now) => now.displayedId === item.id && now.ready);
+      if (!page) return null;
+      try {
+        const made = await page.exportCleanFile();
+        if (walkRunRef.current !== run) return null;
+        entries.push(
+          entryFor(item, {
+            file: made.file,
+            // The index is whole only when the pixels of a photo were read, which a walk does for
+            // a blur alone: a batch line says the field counts, the same for every file.
+            verify: { ...made.verify, leakBefore: null, leakAfter: null },
+            unread: page.unread,
+            format: made.actualMime !== made.requested ? { requested: made.requested, actual: made.actualMime } : null,
+            platformCapped: made.platformCapped
+          })
+        );
+      } catch (err) {
+        console.error('batch-export', err);
+        if (walkRunRef.current !== run) return null;
+        entries.push(entryFor(item, { failure: 'export' }));
+      }
+    }
+
+    const token = walkPageRef.current?.settingsToken ?? settingsToken;
+    setWalk({ done: order.length, total: order.length, name: start?.file.name ?? '' });
+    if (!(await restoreStart(run, start))) return null;
+    setWalk(null);
+    return { token, entries: entries.sort((a, b) => a.position - b.position) };
+  }, [batchItems, unopened, openItem, waitForPage, restoreStart, settingsToken]);
+
+  const stopWalk = useCallback(async () => {
+    const run = (walkRunRef.current += 1);
+    const start = batchItems.find((item) => item.id === walkStartRef.current) ?? null;
+    if (!(await restoreStart(run, start))) return;
+    setWalk(null);
+    setNotice({ type: 'info', message: t('batchWalkStopped') });
+  }, [batchItems, restoreStart, t]);
+
+  /** The copies of the batch: the ones already made under these settings, or a walk that makes them. */
+  const prepareBatch = useCallback(async (): Promise<BatchExportEntry[] | null> => {
+    // A list with no copy in it (every photo failed) is not kept as the answer: the next tap tries again.
+    if (batchReady && batchReady.some((entry) => entry.file !== null)) return batchReady;
+    setProcessing(true);
+    try {
+      const made = await runBatchExport();
+      if (!made) return null;
+      setBatchResult(made);
+      return made.entries;
+    } finally {
+      setProcessing(false);
+    }
+  }, [batchReady, runBatchExport]);
+
+  const handleBatchDownload = useCallback(async () => {
+    setNotice(null);
+    const entries = await prepareBatch();
+    if (!entries) return;
+    const { files, held } = splitHandover(entries);
+    if (files.length === 0) {
+      setNotice(
+        held > 0
+          ? { type: 'info', message: t('batchHeldBack', { count: held }) }
+          : { type: 'error', message: t('batchNothingReady') }
+      );
+      return;
+    }
+    // One file after another, no archive: a ZIP would be a new dependency. A browser may ask
+    // before it takes several downloads from one page; the list has a button per file for that.
+    // A new upload in the gap ends it: the files not yet handed over belong to a batch that is gone.
+    // The buttons stay busy until the last file is handed over, so a second tap cannot start a
+    // second queue of the same copies.
+    const run = walkRunRef.current;
+    setProcessing(true);
+    try {
+      for (const [index, file] of files.entries()) {
+        if (index > 0) await pause(BATCH_DOWNLOAD_GAP_MS);
+        if (walkRunRef.current !== run) return;
+        triggerDownload(file);
+      }
+    } finally {
+      setProcessing(false);
+    }
+    const started = t('batchDownloadStarted', { count: files.length });
+    setNotice(
+      held > 0
+        ? { type: 'info', message: `${started} ${t('batchHeldBack', { count: held })}` }
+        : { type: 'success', message: started }
+    );
+  }, [prepareBatch, triggerDownload, t]);
+
+  const handleBatchShare = useCallback(async () => {
+    setNotice(null);
+    const entries = await prepareBatch();
+    if (!entries) return;
+    const { files, held } = splitHandover(entries);
+    if (files.length === 0) {
+      setNotice(
+        held > 0
+          ? { type: 'info', message: t('batchHeldBack', { count: held }) }
+          : { type: 'error', message: t('batchNothingReady') }
+      );
+      return;
+    }
+    const heldNote = held > 0 ? ` ${t('batchHeldBack', { count: held })}` : '';
+    // All of them in one sheet where the browser takes this very set; the copies stay in the list
+    // either way, so a sheet that needs a fresh tap or refuses the set loses nothing.
+    const run = walkRunRef.current;
+    const outcome = await shareFiles(files);
+    if (walkRunRef.current !== run) return; // the batch was replaced while the sheet was open
+    switch (outcome) {
+      case 'shared':
+        setNotice({
+          type: held > 0 ? 'info' : 'success',
+          message: `${t('batchShareDone', { count: files.length })}${heldNote}`
+        });
+        break;
+      case 'cancelled':
+        if (held > 0) setNotice({ type: 'info', message: t('batchHeldBack', { count: held }) });
+        break;
+      case 'needs-gesture':
+        setNotice({ type: 'info', message: `${t('batchShareTapAgain')}${heldNote}` });
+        break;
+      default:
+        setNotice({ type: 'info', message: `${t('batchShareOneByOne')}${heldNote}` });
+    }
+  }, [prepareBatch, t]);
+
+  const handleEntryDownload = useCallback(
+    (entry: BatchExportEntry) => {
+      if (entry.file) triggerDownload(entry.file);
+    },
+    [triggerDownload]
+  );
+
+  const handleEntryShare = useCallback(
+    async (entry: BatchExportEntry) => {
+      const file = entry.file;
+      if (!file) return;
+      const outcome = await shareFile(file, file.name);
+      if (outcome === 'shared') {
+        setNotice({ type: 'success', message: t('shareDone') });
+      } else if (outcome === 'unsupported' || outcome === 'failed') {
+        triggerDownload(file);
+        setNotice({ type: 'info', message: t('shareFallbackDownload') });
+      }
+    },
+    [triggerDownload, t]
+  );
+
+  const batchAll = isBatch && batchScope === 'all';
+  const clearAllStrokes = useCallback(() => setMasksByItem({}), []);
+  const cleanupBatch = useMemo(
+    () =>
+      isBatch
+        ? {
+            total: batchItems.length,
+            scope: batchScope,
+            setScope: setBatchScope,
+            results: batchReady,
+            onDownloadOne: handleEntryDownload,
+            onShareOne: handleEntryShare,
+            clearAllStrokes
+          }
+        : undefined,
+    [isBatch, batchItems.length, batchScope, batchReady, handleEntryDownload, handleEntryShare, clearAllStrokes]
+  );
+  const refusedReasons = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(unopened).map(([id, refusal]) => [id, t(FILE_ERROR_KEYS[refusal.code], refusal.params)])
+      ),
+    [unopened, t]
+  );
+
+  // The walk card when a batch export starts, the list of copies when it ends: both appear far
+  // from the button that was pressed, so the page brings them into view.
+  useEffect(() => {
+    if (!walking) return;
+    document
+      .getElementById('batch-walk')
+      ?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [walking, reducedMotion]);
+  const shownResultRef = useRef<object | null>(null);
+  useEffect(() => {
+    if (!batchResult || walking || shownResultRef.current === batchResult) return;
+    const list = document.getElementById('batch-results');
+    if (!list) return;
+    shownResultRef.current = batchResult;
+    list.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [batchResult, walking, fileInfo, reducedMotion]);
+
   /**
    * Bytes per pixel measured where they will apply: `SIZE_SAMPLE_GRID`² windows of the picture,
    * drawn straight from the source at the scale the export will use and encoded with the export
@@ -1053,7 +1578,8 @@ const App: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!fileInfo) {
+    // During a batch export section 03 is not on the page: no preview is drawn for the photos it walks through.
+    if (!fileInfo || walking) {
       setPreviewLoading(false);
       return;
     }
@@ -1151,19 +1677,29 @@ const App: React.FC = () => {
     losslessExport,
     replacePreviewUrl,
     sampledExportSize,
+    walking,
     t
   ]);
 
-  const handleManualMaskAdd = useCallback((mask: Omit<ManualMask, 'id'>) => {
-    setManualMasks((current) => {
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      return [...current, { id, ...mask }];
-    });
-  }, []);
+  const handleManualMaskAdd = useCallback(
+    (mask: Omit<ManualMask, 'id'>) => {
+      setMasksByItem((current) => {
+        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        return { ...current, [maskKey]: [...(current[maskKey] ?? NO_MASKS), { id, ...mask }] };
+      });
+    },
+    [maskKey]
+  );
 
-  const handleManualMaskRemove = useCallback((id: string) => {
-    setManualMasks((current) => current.filter((mask) => mask.id !== id));
-  }, []);
+  const handleManualMaskRemove = useCallback(
+    (id: string) => {
+      setMasksByItem((current) => ({
+        ...current,
+        [maskKey]: (current[maskKey] ?? NO_MASKS).filter((mask) => mask.id !== id)
+      }));
+    },
+    [maskKey]
+  );
 
   // Section 01 on a screen capture: the detector's «laptop» there is the screen, not a thing in
   // the frame. The level comes from the profile, which is built from the file's tags and pixels
@@ -1197,14 +1733,46 @@ const App: React.FC = () => {
           <section className="fy-hero" aria-labelledby="hero-title">
             <InfoBlock scenariosActive={!fileInfo} />
             <UploadZone
-              loading={loading}
-              onFile={handleFile}
-              error={fileError ? t(FILE_ERROR_KEYS[fileError.code], fileError.params) : undefined}
+              loading={loading && !walking}
+              onFiles={handleFiles}
+              error={fileError && !isBatch ? t(FILE_ERROR_KEYS[fileError.code], fileError.params) : undefined}
               warning={fileWarning ? t(FILE_WARNING_KEYS[fileWarning]) : undefined}
             />
           </section>
 
-          {fileInfo ? (
+          {isBatch ? (
+            <ErrorBoundary variant="inline" resetKey={batchItems} labels={inlineErrorLabels}>
+              <BatchStrip
+                items={batchItems}
+                facts={batchFacts}
+                thumbs={batchThumbs}
+                openId={displayedId}
+                openingId={loading ? wantedId : null}
+                refused={refusedReasons}
+                disabled={walking || processing}
+                onOpen={handleOpenItem}
+              />
+            </ErrorBoundary>
+          ) : null}
+
+          {walk ? (
+            <section className="fy-card fy-batch-walk" id="batch-walk" aria-labelledby="batch-walk-title">
+              <h2 className="v4-h3" id="batch-walk-title">
+                {t('batchWalkTitle')}
+              </h2>
+              <p className="fy-notice" role="status" data-smoke="batch-walk">
+                {t('batchWalkProgress', { done: walk.done, total: walk.total, name: walk.name })}
+              </p>
+              <p className="fy-hint">{t('batchWalkHint')}</p>
+              <div className="fy-toolbar-actions">
+                <button type="button" className="v4-btn v4-btn--sm" onClick={() => void stopWalk()}>
+                  {t('batchWalkStop')}
+                </button>
+              </div>
+            </section>
+          ) : null}
+
+          {fileInfo && !walking ? (
             <ErrorBoundary variant="inline" resetKey={fileInfo} labels={inlineErrorLabels}>
               <SceneBlock
                 fileInfo={fileInfo}
@@ -1220,7 +1788,7 @@ const App: React.FC = () => {
             </ErrorBoundary>
           ) : null}
 
-          {fileInfo ? (
+          {fileInfo && !walking ? (
             <ErrorBoundary variant="inline" resetKey={fileInfo} labels={inlineErrorLabels}>
               <StoryBlock
                 fileInfo={fileInfo}
@@ -1241,9 +1809,16 @@ const App: React.FC = () => {
             </ErrorBoundary>
           ) : null}
 
-          {fileInfo ? (
+          {isBatch ? (
+            <ErrorBoundary variant="inline" resetKey={batchItems} labels={inlineErrorLabels}>
+              <BatchCommonBlock items={batchItems} facts={batchFacts} />
+            </ErrorBoundary>
+          ) : null}
+
+          {fileInfo && !walking ? (
             <ErrorBoundary variant="inline" resetKey={fileInfo} labels={inlineErrorLabels}>
               <CleanupDownloadBlock
+                batch={cleanupBatch}
                 fileInfo={fileInfo}
                 prnuCleanup={prnuCleanup}
                 screenLike={screenLike}
@@ -1258,7 +1833,7 @@ const App: React.FC = () => {
                 setPrnuCleanup={setPrnuCleanup}
                 setBlurFaces={setBlurFaces}
                 setBlurStrength={setBlurStrength}
-                setQualityMode={setQualityMode}
+                setQualityMode={setQualityChoice}
                 setRenameFile={setRenameFile}
                 setManualMaskMode={setManualMaskMode}
                 onManualMaskAdd={handleManualMaskAdd}
@@ -1289,9 +1864,9 @@ const App: React.FC = () => {
                 blurDocuments={blurDocuments}
                 setBlurDocuments={setBlurDocuments}
                 shareSupported={shareSupported}
-                shareReady={shareReady !== null}
-                onShare={handleShare}
-                onClean={handleDownload}
+                shareReady={!batchAll && shareReady !== null}
+                onShare={batchAll ? handleBatchShare : handleShare}
+                onClean={batchAll ? handleBatchDownload : handleDownload}
                 processing={processing}
                 redactionPending={redactionPending}
                 previewDataUrl={previewDataUrl}

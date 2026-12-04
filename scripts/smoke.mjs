@@ -5,7 +5,9 @@
  * sections appear, the facts are gathered, the «metadata only» export produces a file the
  * page verifies as «0 fields left» and that carries neither an Exif segment nor the Samsung
  * trailer the fixture had, and the «apply all» export re-encodes the picture into a JPEG with
- * no Exif and a verification that names the fingerprint distance. A page error or a
+ * no Exif and a verification that names the fingerprint distance. Then a batch: two files go
+ * through the same input, the strip shows two photos, a click opens the second, and «all photos»
+ * downloads one clean copy per file, each with its own verification line. A page error or a
  * console.error the allowlist below does not name fails the run.
  *
  * Runs against an already running server (the Vite dev server by default):
@@ -119,7 +121,8 @@ try {
 
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.locator('#hero-title').waitFor();
-  const fixture = buildFixture(await drawBaseJpeg(page));
+  const baseJpeg = await drawBaseJpeg(page);
+  const fixture = buildFixture(baseJpeg);
 
   await page
     .locator('input[type="file"]')
@@ -176,10 +179,58 @@ try {
   if (!/осталось 0|0 left|0 ta|0 qoldi/.test(fullText))
     fail(`unexpected verification text after «apply all»: ${fullText}`);
 
+  // A batch: the photo with EXIF and the bare JPEG it was made from. The strip appears, the first
+  // photo is open, a click opens the second. «Metadata only» with «all photos» then walks both
+  // files: two downloads, neither with an Exif segment, and one verification line per file.
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: 'IMG_0042.jpg', mimeType: 'image/jpeg', buffer: fixture },
+    { name: 'bare.jpg', mimeType: 'image/jpeg', buffer: baseJpeg }
+  ]);
+  const items = page.locator('[data-smoke="batch-item"]');
+  await items.nth(1).waitFor();
+  if ((await items.count()) !== 2) fail(`the strip shows ${await items.count()} photos instead of 2`);
+  await page.locator('[data-smoke="batch-item"][aria-current="true"]').first().waitFor();
+  if ((await items.nth(0).getAttribute('aria-current')) !== 'true')
+    fail('the first photo of the batch is not the open one');
+  await page.locator('#sec-batch-common').waitFor();
+  await items.nth(1).click();
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-smoke="batch-item"]')[1]?.getAttribute('aria-current') === 'true'
+  );
+  if ((await page.locator('[data-smoke="scope-all"]').getAttribute('aria-pressed')) !== 'true')
+    fail('a batch does not start with «all photos»');
+  const batchDownloads = [];
+  page.on('download', (item) => batchDownloads.push(item));
+  await page.locator('[data-smoke="metadata-only"]').click();
+  await page.locator('[data-smoke="download"]').click();
+  const results = page.locator('[data-smoke="batch-results"]');
+  await results.waitFor();
+  const started = Date.now();
+  while (batchDownloads.length < 2) {
+    if (Date.now() - started > timeout) fail(`the batch gave ${batchDownloads.length} downloads instead of 2`);
+    await page.waitForTimeout(100);
+  }
+  for (const item of batchDownloads) {
+    const itemPath = await item.path();
+    if (!itemPath) fail('no download path for a copy of the batch');
+    const copy = readFileSync(itemPath);
+    if (copy[0] !== 0xff || copy[1] !== 0xd8) fail(`${item.suggestedFilename()} of the batch is not a JPEG`);
+    if (copy.includes(Buffer.from('Exif\0\0', 'latin1')))
+      fail(`an Exif segment survived in ${item.suggestedFilename()}`);
+  }
+  const lines = await results.locator('.fy-verify').allTextContents();
+  if (lines.length !== 2) fail(`the batch shows ${lines.length} verification lines instead of 2`);
+  if (!lines.every((line) => /осталось 0|0 left|0 ta|0 qoldi/.test(line)))
+    fail(`unexpected verification of the batch: ${lines.join(' | ')}`);
+  // The walk ends on the photo the reader had open, with its sections back on the page.
+  await page.locator('#sec-cleanup').waitFor();
+  if ((await items.nth(1).getAttribute('aria-current')) !== 'true')
+    fail('after the batch export the open photo is not the one the reader had open');
+
   if (errors.length > 0) fail(`page errors: ${errors.join('; ')}`);
   if (consoleErrors.length > 0) fail(`console errors: ${consoleErrors.join(' | ')}`);
   console.log(
-    `SMOKE PASS: ${bytes.length} bytes (metadata only), ${fullBytes.length} bytes (apply all); "${text.trim()}" / "${fullText.trim()}"`
+    `SMOKE PASS: ${bytes.length} bytes (metadata only), ${fullBytes.length} bytes (apply all), ${batchDownloads.length} copies of a batch; "${text.trim()}" / "${fullText.trim()}"`
   );
 } finally {
   await browser.close();

@@ -1,15 +1,42 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BasicFileInfo } from '../types/metadata';
-import type { CleanupPreviewDimensions, ManualMask, OutputFormat, QualityMode, VerifyResult } from '../types/cleanup';
+import type {
+  BatchExportEntry,
+  BatchScope,
+  CleanupPreviewDimensions,
+  ManualMask,
+  OutputFormat,
+  QualityMode,
+  VerifyResult
+} from '../types/cleanup';
 import { useI18n, useT } from '../i18n';
-import { extensionForMime, formatBytes, formatBytesPrecise } from '../utils/format';
-import { PHASH_SAME_PICTURE } from '../utils/phash';
+import { extensionForMime, formatBytesPrecise } from '../utils/format';
 import { buildCleanupSummary } from '../utils/cleanupSummary';
 import { ANTI_SEARCH_AVAILABLE, antiSearchTargetBits, canvasBlurMode } from '../utils/cleanup';
+import { isHandoverReady } from '../utils/batchCommon';
+import { hideTargetList, uncapitalizeWord, unreadBlurTargets } from '../utils/hideTargets';
+import { describeVerify } from '../utils/verifyMessage';
+import { BatchResults } from './BatchResults';
 import { SectionHead } from './SectionHead';
+
+/** Section 03 of a batch: what the export buttons cover and, once copies are made, the line of each. */
+export interface CleanupBatch {
+  /** Photos in the batch. */
+  total: number;
+  scope: BatchScope;
+  setScope: (scope: BatchScope) => void;
+  /** The copies made under the current settings; null before an export and after any setting changes. */
+  results: BatchExportEntry[] | null;
+  onDownloadOne: (entry: BatchExportEntry) => void;
+  onShareOne: (entry: BatchExportEntry) => void;
+  /** Removes the brush strokes of every photo of the batch, not only of the open one. */
+  clearAllStrokes: () => void;
+}
 
 interface CleanupDownloadBlockProps {
   fileInfo: BasicFileInfo | null;
+  /** Present when several photos were uploaded; one photo has no batch and the section is as it was. */
+  batch?: CleanupBatch;
   /** Sensor-noise (PRNU) softening. Metadata is always stripped by the canvas re-encode. */
   prnuCleanup: boolean;
   /** A screenshot or a PNG: no sensor trace to weaken, so «Применить всё» leaves that pass off. */
@@ -131,6 +158,7 @@ function tokenRgba(name: string, alpha: number, fallback: string): string {
 
 const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
   fileInfo,
+  batch,
   prnuCleanup,
   screenLike,
   blurFaces,
@@ -266,28 +294,37 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
    * its metadata go, what was found is blurred, the brush works — but the reading behind these is
    * not whole, and «nothing found» or a count alone would hide that.
    */
-  const unreadBlurs = useMemo(() => {
-    const labels = [
-      blurFaces && (detectionFailed || detectionUnavailable) ? t('hideFacesLabel') : null,
-      blurText && ocrFailed ? t('hideTextLabel') : null,
-      blurPlates && (ocrFailed || (plateCount === 0 && detectionFailed)) ? t('hidePlatesLabel') : null,
-      blurQr && qrFailed ? t('hideQrLabel') : null,
-      blurDocuments && ocrFailed ? t('hideDocumentsLabel') : null
-    ].filter((label): label is string => label !== null);
-    return labels.map(uncapitalizeWord).join(', ');
-  }, [
-    blurFaces,
-    blurText,
-    blurPlates,
-    blurQr,
-    blurDocuments,
-    detectionFailed,
-    detectionUnavailable,
-    ocrFailed,
-    qrFailed,
-    plateCount,
-    t
-  ]);
+  const unreadBlurs = useMemo(
+    () =>
+      hideTargetList(
+        unreadBlurTargets({
+          blurFaces,
+          blurText,
+          blurPlates,
+          blurQr,
+          blurDocuments,
+          detectionFailed,
+          detectionUnavailable,
+          ocrFailed,
+          qrFailed,
+          plateCount
+        }),
+        t
+      ),
+    [
+      blurFaces,
+      blurText,
+      blurPlates,
+      blurQr,
+      blurDocuments,
+      detectionFailed,
+      detectionUnavailable,
+      ocrFailed,
+      qrFailed,
+      plateCount,
+      t
+    ]
+  );
 
   /** The copy is written as PNG (asked for, or the source is PNG): no quality knob applies. */
   const outputLossless =
@@ -427,7 +464,10 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     setBlurQr(false);
     setBlurDocuments(false);
     setManualMaskMode(false);
-    manualMasks.forEach((mask) => onManualMaskRemove(mask.id));
+    // «No pixel operation» is said for whatever the buttons cover: with «Все снимки» a stroke left
+    // on another photo would make its copy a re-encoded, blurred one under a preset that says otherwise.
+    if (batch && batch.scope === 'all') batch.clearAllStrokes();
+    else manualMasks.forEach((mask) => onManualMaskRemove(mask.id));
     setAntiSearchEnabled(false);
     setWatermarkEnabled(false);
     setMirrorEnabled(false);
@@ -435,6 +475,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     setQualityMode('original');
     setOutputFormat('original');
   }, [
+    batch,
     manualMasks,
     onManualMaskRemove,
     setAntiSearchEnabled,
@@ -716,43 +757,48 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
 
   const showBlurStrength = blurFaces || blurText || blurPlates || blurQr || blurDocuments || manualMaskMode;
 
-  const verifyMessage = useMemo(() => {
-    if (!verifyResult) return null;
-    // Beyond the metadata count: the perceptual fingerprint and any vendor trailer.
-    const extra: string[] = [];
-    // The index of the copy next to the field count: the arithmetic the cleanup was aimed at.
-    if (verifyResult.leakBefore != null && verifyResult.leakAfter != null) {
-      extra.push(t('verifyLeakIndex', { before: verifyResult.leakBefore, after: verifyResult.leakAfter }));
-    }
-    if (ANTI_SEARCH_AVAILABLE && verifyResult.phashDistance != null) {
-      // «поиск найдёт копию» a second after «файл готов» read as a failure of an export that had
-      // not asked for the anti-search pass; with it off the distance is a plain fact.
-      extra.push(
-        !verifyResult.antiSearchApplied
-          ? t('verifyPhashNeutral', { distance: verifyResult.phashDistance })
-          : verifyResult.phashDistance >= PHASH_SAME_PICTURE
-            ? t('verifyPhashChanged', { distance: verifyResult.phashDistance })
-            : t('verifyPhashSame', { distance: verifyResult.phashDistance })
-      );
-    }
-    if (verifyResult.trailingBytesBefore) {
-      extra.push(t('verifyTrailer', { size: formatBytes(verifyResult.trailingBytesBefore, lang) }));
-    }
-    if (verifyResult.thumbnailBytesBefore) {
-      extra.push(t('verifyThumbnail', { size: formatBytes(verifyResult.thumbnailBytesBefore, lang) }));
-    }
-    if (verifyResult.after == null) {
-      return { tone: 'neutral' as const, text: t('verifyUnavailable', { before: verifyResult.before }), extra };
-    }
-    if (verifyResult.after > 0) {
-      return {
-        tone: 'negative' as const,
-        text: t('verifyResultWarning', { before: verifyResult.before, after: verifyResult.after }),
-        extra
-      };
-    }
-    return { tone: 'positive' as const, text: t('verifyResult', { before: verifyResult.before }), extra };
-  }, [t, lang, verifyResult]);
+  /*
+   * A batch with «Все снимки»: the buttons cover every photo, each copy has its own line in the
+   * list of results, and the five blurs are offered whatever the open photo holds — another photo
+   * of the batch may hold what this one does not.
+   */
+  const batchAll = batch?.scope === 'all';
+  const batchResults = batchAll ? (batch?.results ?? null) : null;
+  // What the two buttons hand over again: a copy whose blur is incomplete waits for its own button.
+  const batchReadyCount = batchResults ? batchResults.filter(isHandoverReady).length : 0;
+  const anyBlur = blurFaces || blurText || blurPlates || blurQr || blurDocuments;
+  /** What the open photo holds for each blur: a count, or the word for why there is none. */
+  const hideStates = useMemo(() => {
+    const fromText = ocrPending ? t('hideScanning') : ocrFailed ? t('hideFailed') : t('hideNone');
+    const count = (found: number, none: string) => (found > 0 ? String(found) : none);
+    return {
+      faces: detectionUnavailable
+        ? t('hideUnavailable')
+        : count(blurTargetCount, detectionFailed ? t('hideFailed') : t('hideNone')),
+      text: count(ocrRegionCount, fromText),
+      plates: count(plateCount, ocrFailed || detectionFailed ? t('hideFailed') : t('hideNone')),
+      qr: count(qrCount, qrPending ? t('hideScanning') : qrFailed ? t('hideFailed') : t('hideNone')),
+      documents: count(documentCount, fromText)
+    };
+  }, [
+    blurTargetCount,
+    detectionUnavailable,
+    detectionFailed,
+    ocrRegionCount,
+    ocrPending,
+    ocrFailed,
+    plateCount,
+    qrCount,
+    qrPending,
+    qrFailed,
+    documentCount,
+    t
+  ]);
+
+  const verifyMessage = useMemo(
+    () => (verifyResult && !batchAll ? describeVerify(verifyResult, t, lang) : null),
+    [t, lang, verifyResult, batchAll]
+  );
 
   /**
    * The download and share buttons with the verification of the last export. Drawn twice: at the
@@ -772,18 +818,30 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
           }}
           disabled={!fileInfo || processing || redactionPending}
         >
-          {processing ? t('processing') : t('downloadClean')}
+          {processing
+            ? t('processing')
+            : !batchAll
+              ? t('downloadClean')
+              : batchReadyCount > 0
+                ? t('batchDownloadReady', { count: batchReadyCount })
+                : t('batchDownloadAll', { count: batch?.total ?? 0 })}
         </button>
         {shareSupported ? (
           <button
             type="button"
-            className={shareReady ? 'v4-btn v4-btn-primary' : 'v4-btn'}
+            className={shareReady || batchReadyCount > 0 ? 'v4-btn v4-btn-primary' : 'v4-btn'}
             onClick={() => {
               void onShare();
             }}
             disabled={!fileInfo || processing || redactionPending}
           >
-            {shareReady ? t('shareReady') : t('shareClean')}
+            {!batchAll
+              ? shareReady
+                ? t('shareReady')
+                : t('shareClean')
+              : batchReadyCount > 0
+                ? t('batchShareReady', { count: batchReadyCount })
+                : t('batchShareAll', { count: batch?.total ?? 0 })}
           </button>
         ) : null}
         {!fileInfo ? <p className="fy-notice">{t('cleanUnavailable')}</p> : null}
@@ -798,6 +856,17 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
         ) : null}
       </div>
       {first && shareSupported ? <p className="fy-hint">{t('shareHint')}</p> : null}
+      {first && batchAll && anyBlur ? <p className="fy-hint">{t('batchBlurAllNote')}</p> : null}
+      {first && batch && batchResults ? (
+        <BatchResults
+          entries={batchResults}
+          platformCapMegapixels={platformCapMegapixels}
+          shareSupported={shareSupported}
+          busy={processing}
+          onDownload={batch.onDownloadOne}
+          onShare={batch.onShareOne}
+        />
+      ) : null}
       {verifyMessage ? (
         <p
           className={`fy-notice ${first ? 'fy-verify' : 'fy-verify-repeat'}${
@@ -827,6 +896,35 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
   return (
     <section className="v4-section" aria-labelledby="sec-cleanup">
       <SectionHead num="03" title={t('cleanupTitle')} id="sec-cleanup" />
+      {batch ? (
+        // What the export buttons cover, said before any setting: every photo of the batch, or the open one.
+        <div className="fy-scope" role="group" aria-labelledby="batch-scope-label">
+          <p className="fy-field-label" id="batch-scope-label">
+            {t('batchScopeLabel')}
+          </p>
+          <div className="fy-toolbar-actions">
+            <button
+              type="button"
+              className="v4-btn v4-btn--sm"
+              data-smoke="scope-all"
+              aria-pressed={batchAll}
+              onClick={() => batch.setScope('all')}
+            >
+              {t('batchScopeAll', { count: batch.total })}
+            </button>
+            <button
+              type="button"
+              className="v4-btn v4-btn--sm"
+              data-smoke="scope-one"
+              aria-pressed={!batchAll}
+              onClick={() => batch.setScope('one')}
+            >
+              {t('batchScopeOne')}
+            </button>
+          </div>
+          <p className="fy-hint">{t(batchAll ? 'batchScopeAllHint' : 'batchScopeOneHint')}</p>
+        </div>
+      ) : null}
       <div className="fy-toolbar">
         <p className="fy-hint">{t('cleanupHint')}</p>
         <div className="fy-toolbar-actions">
@@ -940,47 +1038,96 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
           {/* Card 3: hide faces, text, plates, manual masks. A row without a find is a plain line, not a dead toggle. */}
           <div className="fy-card">
             <h3 className="v4-h3">{t('hideGroupTitle')}</h3>
-            {blurTargetCount > 0 && !detectionUnavailable ? (
-              <label className="fy-check">
-                <input type="checkbox" checked={blurFaces} onChange={(event) => setBlurFaces(event.target.checked)} />
-                <span>{t('blurFaces', { count: blurTargetCount })}</span>
-              </label>
-            ) : null}
-            {ocrRegionCount > 0 ? (
-              <label className="fy-check">
-                <input type="checkbox" checked={blurText} onChange={(event) => setBlurText(event.target.checked)} />
-                <span>{t('textWithCount', { count: ocrRegionCount })}</span>
-              </label>
-            ) : null}
-            {plateCount > 0 ? (
-              <label className="fy-check">
-                <input type="checkbox" checked={blurPlates} onChange={(event) => setBlurPlates(event.target.checked)} />
-                <span>{t('blurPlates', { count: plateCount })}</span>
-              </label>
-            ) : null}
-            {qrCount > 0 ? (
-              <label className="fy-check">
-                <input type="checkbox" checked={blurQr} onChange={(event) => setBlurQr(event.target.checked)} />
-                <span>{t('blurQr', { count: qrCount })}</span>
-              </label>
-            ) : null}
-            {documentCount > 0 ? (
-              <label className="fy-check">
-                <input
-                  type="checkbox"
-                  checked={blurDocuments}
-                  onChange={(event) => setBlurDocuments(event.target.checked)}
-                />
-                <span>{t('blurDocuments', { count: documentCount })}</span>
-              </label>
-            ) : null}
-            {/* One line per state instead of five «не обнаружено» rows under one another. */}
-            {emptyTargetLines.map((line) => (
-              <p key={line.state} className="fy-check fy-check--none">
-                <span>{t('hideRowNone', { label: line.labels, state: line.state })}</span>
-              </p>
-            ))}
-            {emptyTargetLines.length > 0 ? <p className="fy-hint">{t('hideNoneHint')}</p> : null}
+            {batchAll ? (
+              <>
+                <label className="fy-check">
+                  <input
+                    type="checkbox"
+                    checked={blurFaces}
+                    disabled={detectionUnavailable}
+                    onChange={(event) => setBlurFaces(event.target.checked)}
+                  />
+                  <span>{t('batchHideRow', { label: t('hideFacesLabel'), state: hideStates.faces })}</span>
+                </label>
+                <label className="fy-check">
+                  <input type="checkbox" checked={blurText} onChange={(event) => setBlurText(event.target.checked)} />
+                  <span>{t('batchHideRow', { label: t('hideTextLabel'), state: hideStates.text })}</span>
+                </label>
+                <label className="fy-check">
+                  <input
+                    type="checkbox"
+                    checked={blurPlates}
+                    onChange={(event) => setBlurPlates(event.target.checked)}
+                  />
+                  <span>{t('batchHideRow', { label: t('hidePlatesLabel'), state: hideStates.plates })}</span>
+                </label>
+                <label className="fy-check">
+                  <input type="checkbox" checked={blurQr} onChange={(event) => setBlurQr(event.target.checked)} />
+                  <span>{t('batchHideRow', { label: t('hideQrLabel'), state: hideStates.qr })}</span>
+                </label>
+                <label className="fy-check">
+                  <input
+                    type="checkbox"
+                    checked={blurDocuments}
+                    onChange={(event) => setBlurDocuments(event.target.checked)}
+                  />
+                  <span>{t('batchHideRow', { label: t('hideDocumentsLabel'), state: hideStates.documents })}</span>
+                </label>
+                <p className="fy-hint">{t('batchHideHint')}</p>
+              </>
+            ) : (
+              <>
+                {blurTargetCount > 0 && !detectionUnavailable ? (
+                  <label className="fy-check">
+                    <input
+                      type="checkbox"
+                      checked={blurFaces}
+                      onChange={(event) => setBlurFaces(event.target.checked)}
+                    />
+                    <span>{t('blurFaces', { count: blurTargetCount })}</span>
+                  </label>
+                ) : null}
+                {ocrRegionCount > 0 ? (
+                  <label className="fy-check">
+                    <input type="checkbox" checked={blurText} onChange={(event) => setBlurText(event.target.checked)} />
+                    <span>{t('textWithCount', { count: ocrRegionCount })}</span>
+                  </label>
+                ) : null}
+                {plateCount > 0 ? (
+                  <label className="fy-check">
+                    <input
+                      type="checkbox"
+                      checked={blurPlates}
+                      onChange={(event) => setBlurPlates(event.target.checked)}
+                    />
+                    <span>{t('blurPlates', { count: plateCount })}</span>
+                  </label>
+                ) : null}
+                {qrCount > 0 ? (
+                  <label className="fy-check">
+                    <input type="checkbox" checked={blurQr} onChange={(event) => setBlurQr(event.target.checked)} />
+                    <span>{t('blurQr', { count: qrCount })}</span>
+                  </label>
+                ) : null}
+                {documentCount > 0 ? (
+                  <label className="fy-check">
+                    <input
+                      type="checkbox"
+                      checked={blurDocuments}
+                      onChange={(event) => setBlurDocuments(event.target.checked)}
+                    />
+                    <span>{t('blurDocuments', { count: documentCount })}</span>
+                  </label>
+                ) : null}
+                {/* One line per state instead of five «не обнаружено» rows under one another. */}
+                {emptyTargetLines.map((line) => (
+                  <p key={line.state} className="fy-check fy-check--none">
+                    <span>{t('hideRowNone', { label: line.labels, state: line.state })}</span>
+                  </p>
+                ))}
+                {emptyTargetLines.length > 0 ? <p className="fy-hint">{t('hideNoneHint')}</p> : null}
+              </>
+            )}
             <label className="fy-check">
               <input
                 type="checkbox"
@@ -1168,13 +1315,6 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     </section>
   );
 };
-
-/** Lowercases a label's first letter unless it opens an acronym («QR-коды» stays as it is). */
-function uncapitalizeWord(label: string): string {
-  const second = label[1] ?? '';
-  if (second && second === second.toLocaleUpperCase() && second !== second.toLocaleLowerCase()) return label;
-  return label.charAt(0).toLocaleLowerCase() + label.slice(1);
-}
 
 export const CleanupDownloadBlock = React.memo(CleanupDownloadBlockInner);
 CleanupDownloadBlock.displayName = 'CleanupDownloadBlock';
