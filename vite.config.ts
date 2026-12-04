@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react-swc';
@@ -19,36 +19,35 @@ import type { Language } from './src/i18n/messages.ts';
 import { readVersions } from './scripts/asset-versions.mjs';
 
 /**
+ * What git answers to a fixed command on the build machine; '' without git or a repository.
+ * git is found through PATH, at build time only, with no input from outside (Sonar S4036 is
+ * about a PATH someone else can write to — the owner accepted it on 2026-11-25; the mark keeps
+ * that decision next to the line, where a reformat cannot lose it).
+ */
+function git(...args: string[]): string {
+  try {
+    const out = execFileSync('git', args, { stdio: ['ignore', 'pipe', 'ignore'] }); // NOSONAR
+    return out.toString().trim();
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Short commit hash for the footer «build» line. Cloudflare Pages exposes the
  * commit as CF_PAGES_COMMIT_SHA; locally we ask git; anything else is `dev`.
  */
 function buildId(): string {
   const fromCi = process.env.CF_PAGES_COMMIT_SHA;
   if (fromCi) return fromCi.slice(0, 7);
-  try {
-    return (
-      execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
-        .toString()
-        .trim() || 'dev'
-    );
-  } catch {
-    return 'dev';
-  }
+  return git('rev-parse', '--short=7', 'HEAD') || 'dev';
 }
 
 /** The date of the commit being built, `YYYY-MM-DD`: the footer's «обновлено» and the JSON-LD `dateModified`. */
 function buildDate(): string {
   const today = new Date().toISOString().slice(0, 10);
   if (process.env.CF_PAGES_COMMIT_SHA) return today;
-  try {
-    return (
-      execSync('git log -1 --format=%cs', { stdio: ['ignore', 'pipe', 'ignore'] })
-        .toString()
-        .trim() || today
-    );
-  } catch {
-    return today;
-  }
+  return git('log', '-1', '--format=%cs') || today;
 }
 
 const PACKAGE_VERSION: string = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')).version;
