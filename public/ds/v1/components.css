@@ -108,7 +108,7 @@
 
 /* A group of the site menu: a toggle that reads as a menu link, and a .v4-menu
    panel under it — the dropdown the language and theme menus use. On the
-   phone the group's items sit in the menu panel under a caption instead. */
+   phone the group's items sit in the menu panel between two hairlines instead. */
 .v4-nav-group-btn {
   display: inline-flex;
   align-items: center;
@@ -193,10 +193,6 @@
   margin-top: -3px;
   border-radius: 50%;
   background: var(--v4-orange);
-}
-
-.v4-nav-group-cap {
-  display: none;
 }
 
 /* The page's sections, under its hero: a quiet line of contents. Sentence
@@ -717,9 +713,11 @@ html:not([data-js]) .v4-bar-mid::before {
     text-decoration: none;
   }
   /* The menu panel marks the current page as every menu does — the round
-     mark, no underline. The group's items follow its caption with no toggle of
-     their own, and the group is set off by hairlines, not by an indent: every
-     label of the panel starts on one edge and every mark sits in one gutter. */
+     mark, no underline. The group's items stand in the list with no toggle and
+     no caption of their own (v4.16.0 of s.morgunov.tech: a caption among the
+     links read as a link that does not work), and the group is set off by
+     hairlines, not by an indent: every label of the panel starts on one edge
+     and every mark sits in one gutter. */
   .v4-bar-mid a[aria-current="page"] {
     text-decoration: none;
   }
@@ -752,12 +750,12 @@ html:not([data-js]) .v4-bar-mid::before {
     border: 0;
     background: transparent;
   }
-  /* 29px: an item's 28px and its 1px border — the caption stands on the labels' edge. */
-  .v4-nav-group-cap {
-    display: block;
-    padding: 8px 12px 4px 29px;
-    color: var(--v4-dim);
-    font-weight: var(--v4-label-weight);
+  /* The group that ends the panel needs no line under it: the panel's own
+     edge is there. */
+  .v4-nav-group:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 }
 
