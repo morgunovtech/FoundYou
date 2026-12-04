@@ -441,6 +441,8 @@ export const messages = {
     watermarkGroupHint:
       'Пометка для снимков, которые вы выкладываете, — например, в объявлении: ваш текст в правом нижнем углу копии. Пустое поле — подпись «cleaned by morgunov.tech». Угол можно обрезать, поэтому это пометка, а не защита.',
     cleanUnavailable: 'Загрузите фото, чтобы очистить и скачать.',
+    cleanWaitsForPixels:
+      'Выбрано размытие, а фото ещё читается. Кнопки включатся, когда чтение закончится: иначе копия ушла бы без размытия.',
     themeLight: 'Светлая',
     themeDark: 'Тёмная',
     themeAuto: 'Авто',
@@ -1409,6 +1411,8 @@ export const messages = {
     watermarkGroupHint:
       'A mark for pictures you post — in a listing, for example: your text in the bottom right corner of the copy. An empty field means “cleaned by morgunov.tech”. A corner can be cropped off, so this is a mark, not a protection.',
     cleanUnavailable: 'Upload a photo to start cleaning.',
+    cleanWaitsForPixels:
+      'A blur is selected and the photo is still being read. The buttons come back when the reading is done: otherwise the copy would leave without the blur.',
     themeLight: 'Light',
     themeDark: 'Dark',
     themeAuto: 'Auto',
@@ -2383,6 +2387,8 @@ export const messages = {
     watermarkGroupHint:
       'Joylashtiradigan suratlaringiz uchun belgi — masalan, e’londa: nusxaning o‘ng pastki burchagida sizning matningiz. Bo‘sh maydon — «cleaned by morgunov.tech» yozuvi. Burchakni kesib tashlash mumkin, shuning uchun bu himoya emas, belgi.',
     cleanUnavailable: 'Tozalash uchun rasm yuklang.',
+    cleanWaitsForPixels:
+      'Xiralashtirish tanlangan, rasm esa hali o‘qilmoqda. O‘qish tugagach tugmalar yoqiladi: aks holda nusxa xiralashtirilmasdan chiqib ketardi.',
     themeLight: 'Yorug‘',
     themeDark: 'Qorong‘i',
     themeAuto: 'Avto',

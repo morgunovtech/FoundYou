@@ -147,6 +147,17 @@ describe('findPlateCandidates — a screenshot', () => {
     expect(findPlateCandidates(ocr(region('QX7M4P')), [], image)).toHaveLength(1);
   });
 
+  it('still finds a token with the layout of a real plate when no vehicle was detected', () => {
+    // A listing's screenshot with the car cropped out, or a photo saved as PNG: the blur must still reach it.
+    for (const text of ['А123ВС77', '01A123BC', '01123ABC', '123ABC01', 'AA1234BB', '1234AB7']) {
+      const found = findPlateCandidates(ocr(region(text)), [], image, { screenLike: true });
+      expect(found.map((plate) => plate.source)).toEqual(['pattern']);
+    }
+    for (const text of ['QX7M4P', 'R7TQ4N', 'XX204', 'AB12345']) {
+      expect(findPlateCandidates(ocr(region(text)), [], image, { screenLike: true })).toEqual([]);
+    }
+  });
+
   it('still offers a token that sits on a vehicle', () => {
     const [plate] = findPlateCandidates(ocr(region('А123ВС77', { x: 120, y: 200 })), [car()], image, {
       screenLike: true

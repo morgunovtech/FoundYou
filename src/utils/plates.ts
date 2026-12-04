@@ -142,25 +142,46 @@ export function joinPlatePieces(regions: OCRRegion[]): OCRRegion[] {
   return joined;
 }
 
+/**
+ * The layouts of the registration plates of Russia, Uzbekistan, Kazakhstan, Kyrgyzstan, Ukraine
+ * and Belarus, on the normalised text: where each letter and each digit stands. Narrower than
+ * `looksLikePlate` on purpose — a booking reference («QX7M4P», «R7TQ4N») fits none of them.
+ */
+const PLATE_LAYOUTS = [
+  /^[ABEKMHOPCTYX]\d{3}[ABEKMHOPCTYX]{2}\d{2,3}$/, // RU: A123BC77
+  /^\d{2}[A-Z]\d{3}[A-Z]{2}$/, // UZ, a person's: 01A123BC
+  /^\d{5}[A-Z]{3}$/, // UZ, a company's, and KG: 01123ABC
+  /^\d{3}[A-Z]{2,3}\d{2}$/, // KZ: 123ABC01
+  /^[A-Z]{2}\d{4}[A-Z]{2}$/, // UA: AA1234BB
+  /^\d{4}[A-Z]{2}\d$/ // BY: 1234AB7
+];
+
+export function hasPlateLayout(text: string): boolean {
+  const normalized = normalizePlateText(text);
+  return PLATE_LAYOUTS.some((layout) => layout.test(normalized));
+}
+
 export function findPlateCandidates(
   ocr: OCRResult | null | undefined,
   detections: BoundingBox[],
   image?: { width: number; height: number },
   /**
-   * On a screenshot a token of letters and digits is a booking reference, a promo code or an
-   * order number, so the text pattern alone says nothing there: only a token on a detected
-   * vehicle counts. On the bench the booking code «QX7M4P» of a drawn screen came back a plate.
+   * On a screen capture (a PNG or a file named like a screenshot) a token of letters and digits
+   * is as likely a booking reference, a promo code or an order number: on the bench the booking
+   * code «QX7M4P» of a drawn screen came back a plate. Off a detected vehicle the loose pattern
+   * is therefore not enough there and the token must have the layout of a real plate
+   * (`PLATE_LAYOUTS`) — so a plate in a screenshot of a listing, or in a photo saved as PNG, is
+   * still found and still blurred when the vehicle itself is cropped out or missed.
    */
   options: { screenLike?: boolean } = {}
 ): PlateCandidate[] {
   if (!ocr || ocr.regions.length === 0) return [];
   const vehicles = detections.filter((d) => VEHICLE_LABELS.has(d.label) && d.score >= MIN_VEHICLE_SCORE);
-  if (options.screenLike && vehicles.length === 0) return [];
   const out: PlateCandidate[] = [];
   for (const region of [...ocr.regions, ...joinPlatePieces(ocr.regions)]) {
     if (!isPlateShaped(region, image)) continue;
     const text = normalizePlateText(region.text);
-    const pattern = looksLikePlate(region.text);
+    const pattern = looksLikePlate(region.text) && (!options.screenLike || hasPlateLayout(region.text));
     // On a vehicle Tesseract often misreads the plate, so any short alphanumeric token counts there.
     const vehicle =
       vehicles.length > 0 &&
@@ -168,7 +189,7 @@ export function findPlateCandidates(
       text.length >= 3 &&
       /\d/.test(text) &&
       /^[A-Z0-9]+$/.test(text);
-    if (!vehicle && (!pattern || options.screenLike)) continue;
+    if (!vehicle && !pattern) continue;
     out.push({
       x: region.x,
       y: region.y,

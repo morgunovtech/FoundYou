@@ -570,16 +570,9 @@ export interface ExtractedRegions {
   confidences: number[];
 }
 
-export function extractRegions(
-  data: RecognizedPageLike,
-  scaleX: number,
-  scaleY: number,
-  canvas?: OCRCanvasSize
-): ExtractedRegions {
-  const regions: OCRRegion[] = [];
-  const cleanLines: string[] = [];
-  const confidences: number[] = [];
-
+/** The words of every line that passes the line gates, line by line. */
+function keptLines(data: RecognizedPageLike, scaleX: number, scaleY: number, canvas?: OCRCanvasSize): KeptWord[][] {
+  const lines: KeptWord[][] = [];
   for (const block of data.blocks ?? []) {
     for (const paragraph of block.paragraphs ?? []) {
       for (const line of paragraph.lines ?? []) {
@@ -588,28 +581,42 @@ export function extractRegions(
         if (kept.length === 0) continue;
         if (!(line.confidence >= LINE_MIN_CONFIDENCE) && !hasRescueWord(kept)) continue;
         if (!hasAnchorWord(kept) && !isFragmentLine(kept)) continue;
-
-        cleanLines.push(kept.map((word) => word.text).join(' '));
-        for (const word of kept) {
-          confidences.push(word.confidence);
-          if (word.region) regions.push(word.region);
-        }
+        lines.push(kept);
       }
     }
   }
-
-  return { regions, cleanLines, confidences };
+  return lines;
 }
 
-/** Legacy flat `data.words` (no line structure): the whole list is treated as one line and passes the same gates. */
-function extractFromWords(words: WordInfo[], scaleX: number, scaleY: number, canvas?: OCRCanvasSize): ExtractedRegions {
-  const kept = keepWords(words, scaleX, scaleY, canvas);
-  if (kept.length === 0 || !hasAnchorWord(kept)) return { regions: [], cleanLines: [], confidences: [] };
+function fromLines(lines: KeptWord[][]): ExtractedRegions {
+  const filled = lines.filter((line) => line.length > 0);
+  const words = filled.flat();
   return {
-    regions: kept.flatMap((word) => (word.region ? [word.region] : [])),
-    cleanLines: [kept.map((word) => word.text).join(' ')],
-    confidences: kept.map((word) => word.confidence)
+    regions: words.flatMap((word) => (word.region ? [word.region] : [])),
+    cleanLines: filled.map((line) => line.map((word) => word.text).join(' ')),
+    confidences: words.map((word) => word.confidence)
   };
+}
+
+export function extractRegions(
+  data: RecognizedPageLike,
+  scaleX: number,
+  scaleY: number,
+  canvas?: OCRCanvasSize
+): ExtractedRegions {
+  return fromLines(keptLines(data, scaleX, scaleY, canvas));
+}
+
+/**
+ * The accepted words of one recognised page, line by line. The legacy flat `data.words` (no line
+ * structure) is read only when the blocks gave nothing: the whole list is one line and passes the
+ * same gates.
+ */
+function pageLines(data: RecognizedPageLike, scaleX: number, scaleY: number, canvas?: OCRCanvasSize): KeptWord[][] {
+  const lines = keptLines(data, scaleX, scaleY, canvas);
+  if (lines.length > 0 || !data.words || data.words.length === 0) return lines;
+  const kept = keepWords(data.words, scaleX, scaleY, canvas);
+  return kept.length > 0 && hasAnchorWord(kept) ? [kept] : [];
 }
 
 /**
@@ -624,43 +631,36 @@ export function extractPage(
   scaleY: number,
   canvas?: OCRCanvasSize
 ): ExtractedRegions {
-  const extracted = extractRegions(data, scaleX, scaleY, canvas);
-  if (extracted.cleanLines.length === 0 && data.words && data.words.length > 0) {
-    return extractFromWords(data.words, scaleX, scaleY, canvas);
-  }
-  return extracted;
+  return fromLines(pageLines(data, scaleX, scaleY, canvas));
+}
+
+/** Whether the centre of `word` lies on `spot` — the two readings cut the same sign into slightly different boxes. */
+function centreOn(word: OCRRegion, spot: OCRRegion): boolean {
+  const cx = word.x + word.width / 2;
+  const cy = word.y + word.height / 2;
+  return cx >= spot.x && cx <= spot.x + spot.width && cy >= spot.y && cy <= spot.y + spot.height;
 }
 
 /**
- * The page without the words that sit on a region already read (`taken`, in the original image's
- * pixels): what a second reading of the same picture may add. A word is «on» a region when its
- * centre is inside it — the two readings cut the same sign into slightly different boxes.
+ * Words of two readings that ended up in one line, in reading order: rows from the top, each row
+ * from the left. A word is in a row when its centre is within the height of the row's first word —
+ * a misread of the first reading can span two rows («tashkent» above «014»).
  */
-export function withoutWordsOn(
-  data: RecognizedPageLike,
-  taken: OCRRegion[],
-  scaleX: number,
-  scaleY: number,
-  /** Whether a word of this confidence gives way to a region of that one; by default it always does. */
-  yields: (wordConfidence: number, regionConfidence: number) => boolean = () => true
-): RecognizedPageLike {
-  if (taken.length === 0) return data;
-  const isNew = (word: WordInfo) => {
-    if (!word.bbox) return true;
-    const cx = ((word.bbox.x0 + word.bbox.x1) / 2) * scaleX;
-    const cy = ((word.bbox.y0 + word.bbox.y1) / 2) * scaleY;
-    return !taken.some(
-      (r) =>
-        cx >= r.x && cx <= r.x + r.width && cy >= r.y && cy <= r.y + r.height && yields(word.confidence, r.confidence)
-    );
-  };
-  return {
-    blocks: (data.blocks ?? []).map((block) => ({
-      paragraphs: (block.paragraphs ?? []).map((paragraph) => ({
-        lines: (paragraph.lines ?? []).map((line) => ({ ...line, words: (line.words ?? []).filter(isNew) }))
-      }))
-    }))
-  };
+function inReadingOrder(words: KeptWord[]): KeptWord[][] {
+  const placed = words.filter((word) => word.region);
+  const rows: KeptWord[][] = [];
+  for (const word of [...placed].sort((a, b) => a.region!.y - b.region!.y)) {
+    const centre = word.region!.y + word.region!.height / 2;
+    const row = rows.find((candidate) => {
+      const head = candidate[0].region!;
+      return centre >= head.y && centre <= head.y + head.height;
+    });
+    if (row) row.push(word);
+    else rows.push([word]);
+  }
+  for (const row of rows) row.sort((a, b) => a.region!.x - b.region!.x);
+  const unplaced = words.filter((word) => !word.region);
+  return unplaced.length > 0 ? [unplaced, ...rows] : rows;
 }
 
 /**
@@ -668,6 +668,11 @@ export function withoutWordsOn(
  * stays, and a tie goes to the first. Without this a misread from the `page` reading held the
  * spot against the `sparse` reading that had it right — a plate came back as «tas 014» with
  * «01», «A123», «BC» at 94–96 thrown away (bench of 2026-12-04).
+ *
+ * Each reading is filtered by its own gates first and only then compared: a word that passed in
+ * its line stays even when its neighbour gives way. A word that takes a spot brings the rest of
+ * its line into the line it entered, in reading order, so «+7 916 5550142» with a surer «916»
+ * stays one number and does not become «+7 5550142» and «916» on a line of its own.
  */
 export function mergeReadings(
   first: RecognizedPageLike,
@@ -676,29 +681,56 @@ export function mergeReadings(
   scaleY: number,
   canvas?: OCRCanvasSize
 ): ExtractedRegions {
-  const challengers = extractPage(second, scaleX, scaleY, canvas).regions;
-  const kept = extractPage(
-    withoutWordsOn(first, challengers, scaleX, scaleY, (word, region) => region > word),
-    scaleX,
-    scaleY,
-    canvas
-  );
-  const added = extractPage(
-    withoutWordsOn(second, kept.regions, scaleX, scaleY, (word, region) => region >= word),
-    scaleX,
-    scaleY,
-    canvas
-  );
-  return joinExtracted(kept, added);
-}
+  const firstLines = pageLines(first, scaleX, scaleY, canvas);
+  const secondLines = pageLines(second, scaleX, scaleY, canvas);
 
-/** Two readings of one picture as one: the second is expected to hold only what the first has not (`withoutWordsOn`). */
-export function joinExtracted(first: ExtractedRegions, second: ExtractedRegions): ExtractedRegions {
-  return {
-    regions: [...first.regions, ...second.regions],
-    cleanLines: [...first.cleanLines, ...second.cleanLines],
-    confidences: [...first.confidences, ...second.confidences]
-  };
+  // Every word of the first reading that a surer word of the second sits on gives way to it.
+  const beaten = new Set<KeptWord>();
+  const winners = new Set<KeptWord>();
+  /** Line of the second reading → the line of the first it entered. */
+  const entered = new Map<number, number>();
+  firstLines.forEach((line, at) => {
+    for (const word of line) {
+      const region = word.region;
+      if (!region) continue;
+      let taker: KeptWord | null = null;
+      let from = -1;
+      for (const [index, challengers] of secondLines.entries()) {
+        for (const challenger of challengers) {
+          if (!challenger.region || challenger.confidence <= word.confidence) continue;
+          if (!centreOn(region, challenger.region)) continue;
+          if (taker && challenger.confidence <= taker.confidence) continue;
+          taker = challenger;
+          from = index;
+        }
+      }
+      if (!taker) continue;
+      beaten.add(word);
+      winners.add(taker);
+      if (!entered.has(from)) entered.set(from, at);
+    }
+  });
+
+  // What the second reading adds: the words that took a spot, and the words on no spot the first
+  // reading still holds with the same or a better confidence.
+  const held = firstLines.flat().flatMap((word) => (word.region && !beaten.has(word) ? [word.region] : []));
+  const adds = (word: KeptWord) =>
+    winners.has(word) ||
+    !word.region ||
+    !held.some((spot) => centreOn(word.region!, spot) && spot.confidence >= word.confidence);
+  const added = secondLines.map((line) => line.filter(adds));
+
+  const lines: KeptWord[][] = [];
+  firstLines.forEach((line, at) => {
+    const kept = line.filter((word) => !beaten.has(word));
+    const guests = added.filter((_, from) => entered.get(from) === at).flat();
+    if (guests.length === 0) lines.push(kept);
+    else lines.push(...inReadingOrder([...kept, ...guests]));
+  });
+  added.forEach((line, from) => {
+    if (!entered.has(from)) lines.push(line);
+  });
+  return fromLines(lines);
 }
 
 /** Result gate: a photo with fewer than two surviving words has no text. */

@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,7 +77,9 @@ const aztec = code.svg
     `<svg viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">`
   );
 
-const font = (file) => pathToFileURL(join(root, 'public/fonts', file)).href;
+// The faces go in as data: a page written with `setContent` has no file origin, and Chrome refuses
+// it a `file:` font without a word — the sample then comes out in the machine's fallback face.
+const font = (file) => `data:font/woff2;base64,${readFileSync(join(root, 'public/fonts', file)).toString('base64')}`;
 const face = (weight, range) =>
   `@font-face{font-family:Plex;font-weight:${weight};src:url("${font(`plex-sans-${range}-${weight}.woff2`)}") format("woff2")}`;
 
@@ -132,7 +134,11 @@ const browser = await chromium.launch(
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
 const page = await context.newPage();
 await page.setContent(html, { waitUntil: 'networkidle' });
-await page.evaluate(() => document.fonts.ready);
+const faces = await page.evaluate(async () => {
+  await document.fonts.ready;
+  return [...document.fonts].filter((face) => face.status === 'error').length;
+});
+if (faces > 0) throw new Error(`${faces} font faces did not load: the sample would be drawn in a fallback face`);
 await page.screenshot({ path: OUT, type: 'png' });
 await browser.close();
 console.log(`${OUT}\n${bcbp}`);

@@ -479,6 +479,10 @@ const App: React.FC = () => {
   const [blurPlates, setBlurPlates] = useState(false);
   const [blurQr, setBlurQr] = useState(false);
   const [blurDocuments, setBlurDocuments] = useState(false);
+  // A blur the reader switched on has nothing to cover until the pixels are read: an export started
+  // now would leave without it and still be handed over as a clean copy. The metadata-only export
+  // (no blur chosen) never waits.
+  const redactionPending = pixelsPending && (blurFaces || blurText || blurPlates || blurQr || blurDocuments);
   /**
    * Cleaned file kept for a second tap when the share sheet needs a fresh user gesture. It is
    * stored with the settings it was made for, so any change simply makes it stale.
@@ -1280,6 +1284,7 @@ const App: React.FC = () => {
                 onShare={handleShare}
                 onClean={handleDownload}
                 processing={processing}
+                redactionPending={redactionPending}
                 previewDataUrl={previewDataUrl}
                 previewLoading={previewLoading}
                 estimatedSize={estimatedSize}

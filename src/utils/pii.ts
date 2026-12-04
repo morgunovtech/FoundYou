@@ -102,7 +102,8 @@ function regionsWith(ocr: OCRResult, fragment: string): number[] {
  * A capture whose text names a document (`DOCUMENT_WORDS`) is read as that document and not as a
  * conversation: a boarding pass or a bank receipt prints clock times too, and its «Ташкент»,
  * «Посадка» and «Получатель» are not people. The price is a chat that mentions a receipt — its
- * names go unlisted, which is a miss and not an invention.
+ * names go unlisted, which is a miss and not an invention. Unlisted is not unhidden: those lines
+ * are added to the regions of the `document` finding, so the blur of documents still covers them.
  */
 const CLOCK_RE = /(?<!\d)\d{1,2}:\d{2}(?!\d)/g;
 const NAME_LINE_RE = /^\p{Lu}\p{Ll}{1,19}(?:[ \t-]\p{Lu}\p{Ll}{1,19}){0,2}$/u;
@@ -211,13 +212,15 @@ const maskName = (value: string) =>
     .map((part, index) => (index % 2 === 1 ? part : `${part.slice(0, 2)}${'•'.repeat(Math.max(1, part.length - 2))}`))
     .join('');
 
-/** Names of the people in a conversation screenshot, one finding per distinct name. */
-export function findChatNames(ocr: OCRResult | null | undefined, screenLike: boolean): PiiFinding[] {
+/**
+ * The lines of a screen capture that read like a person's name next to at least two clock times:
+ * the shape of a conversation. Index into `ocr.regions` with the text, one per distinct name.
+ */
+function nameLines(ocr: OCRResult | null | undefined, screenLike: boolean): { text: string; index: number }[] {
   if (!screenLike || !ocr) return [];
-  if (DOCUMENT_WORDS.test(ocr.fullText)) return [];
   const clocks = ocr.fullText.match(CLOCK_RE) ?? [];
   if (clocks.length < MIN_CLOCKS_FOR_CHAT) return [];
-  const findings: PiiFinding[] = [];
+  const names: { text: string; index: number }[] = [];
   const seen = new Set<string>();
   ocr.regions.forEach((region, index) => {
     const text = region.text.trim();
@@ -226,9 +229,19 @@ export function findChatNames(ocr: OCRResult | null | undefined, screenLike: boo
     const key = text.toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
-    findings.push({ kind: 'name', sample: maskName(text), regions: [index] });
+    names.push({ text, index });
   });
-  return findings.slice(0, MAX_NAMES);
+  return names.slice(0, MAX_NAMES);
+}
+
+/** Names of the people in a conversation screenshot, one finding per distinct name. */
+export function findChatNames(ocr: OCRResult | null | undefined, screenLike: boolean): PiiFinding[] {
+  if (!ocr || DOCUMENT_WORDS.test(ocr.fullText)) return [];
+  return nameLines(ocr, screenLike).map(({ text, index }) => ({
+    kind: 'name',
+    sample: maskName(text),
+    regions: [index]
+  }));
 }
 
 export function findPii(ocr: OCRResult | null | undefined, options: { screenLike?: boolean } = {}): PiiFinding[] {
@@ -275,7 +288,15 @@ export function findPii(ocr: OCRResult | null | undefined, options: { screenLike
   for (const match of text.match(HANDLE_RE) ?? []) add('handle', `${match.slice(0, 3)}•••`, match);
   // Document words.
   const word = DOCUMENT_WORDS.exec(text);
-  if (word) add('document', word[0], word[0]);
+  if (word) {
+    add('document', word[0], word[0]);
+    // On a capture that names a document the name-like lines are not listed as people in a
+    // conversation, but they are the holder's name all the same: they go under the document, so
+    // «Скрыть документы» covers them as it did when they were listed.
+    const document = findings.find((finding) => finding.kind === 'document');
+    const names = nameLines(ocr, options.screenLike ?? false).map((name) => name.index);
+    if (document) document.regions = [...new Set([...document.regions, ...names])];
+  }
   // Names in a chat screenshot.
   findings.push(...findChatNames(ocr, options.screenLike ?? false));
 

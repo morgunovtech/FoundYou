@@ -4,13 +4,15 @@
 //   node scripts/funnel.mjs                 the last 14 days
 //   node scripts/funnel.mjs --days 7 --own NL   and a second column without the requests from NL
 //
-// It needs `cf-api` on PATH (the owner's read-only Cloudflare token). The numbers are requests, not
+// It needs `cf-api` in ~/.local/bin (the owner's read-only Cloudflare token). The numbers are requests, not
 // people: nothing on the page identifies a reader, so a person cannot be counted. A stage is the
 // request only that step of the page makes; what a browser already holds in its cache (the engines
 // are `immutable`) is not requested again, so «photo opened» counts first runs. The export leaves
 // no request at all and is not in the table. Keep the window short: over about two weeks Cloudflare
 // answers from a 10 % sample and a stage of a few requests rounds to nothing.
 import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
 const HOST = 'foundyou.morgunov.tech';
 const ZONE_NAME = 'morgunov.tech';
@@ -45,10 +47,16 @@ const STAGES = [
   ['map', 'Открыта карта (запросы плиток)', 'clientRequestPath_like:"/api/tiles/%"']
 ];
 
+/**
+ * The owner's tool by its full path, so the command is not looked up on PATH (Sonar S4036): a
+ * directory earlier on PATH that someone else can write to cannot stand in for it.
+ */
+const CF_API = join(homedir(), '.local/bin/cf-api');
+
 /** `cf-api` exits 1 on an answer without `"success": true`, and a GraphQL answer has no such key: its text is still the answer. */
 function cfApi(...params) {
   try {
-    return execFileSync('cf-api', params, {
+    return execFileSync(CF_API, params, {
       encoding: 'utf8',
       maxBuffer: 16 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe']
@@ -86,7 +94,8 @@ if (answer.errors?.length) {
 }
 const data = answer.data.viewer.zones[0];
 const count = (id) => data[id]?.[0]?.count ?? 0;
-const sampled = Object.values(data).some((rows) => (rows[0]?.avg?.sampleInterval ?? 1) > 2);
+// An interval of 1 is every request counted; anything above it is an estimate from a sample.
+const sampled = Object.values(data).some((rows) => (rows[0]?.avg?.sampleInterval ?? 1) > 1);
 
 console.log(`${HOST}, запросы за ${days} дн. (до ${until.toISOString().slice(0, 10)})\n`);
 for (const [id, label] of STAGES) {

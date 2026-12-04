@@ -65,6 +65,8 @@ interface CleanupDownloadBlockProps {
   onShare: () => Promise<void>;
   onClean: () => Promise<void>;
   processing: boolean;
+  /** A blur is switched on while the pixels are still being read: an export now would leave without it. */
+  redactionPending: boolean;
   previewDataUrl: string | null;
   previewLoading: boolean;
   /** Approximate output size, extrapolated from the preview encode. */
@@ -158,6 +160,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
   ocrRegionCount,
   onClean,
   processing,
+  redactionPending,
   previewDataUrl,
   previewLoading,
   estimatedSize,
@@ -716,7 +719,7 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
           onClick={() => {
             void onClean();
           }}
-          disabled={!fileInfo || processing}
+          disabled={!fileInfo || processing || redactionPending}
         >
           {processing ? t('processing') : t('downloadClean')}
         </button>
@@ -727,12 +730,17 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
             onClick={() => {
               void onShare();
             }}
-            disabled={!fileInfo || processing}
+            disabled={!fileInfo || processing || redactionPending}
           >
             {shareReady ? t('shareReady') : t('shareClean')}
           </button>
         ) : null}
         {!fileInfo ? <p className="fy-notice">{t('cleanUnavailable')}</p> : null}
+        {redactionPending ? (
+          <p className="fy-notice" role={first ? 'status' : undefined}>
+            {t('cleanWaitsForPixels')}
+          </p>
+        ) : null}
       </div>
       {first && shareSupported ? <p className="fy-hint">{t('shareHint')}</p> : null}
       {verifyMessage ? (

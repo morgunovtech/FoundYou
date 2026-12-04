@@ -2,13 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildResult,
-  extractPage,
   extractRegions,
   isGoodWord,
   isPlausibleToken,
-  joinExtracted,
   mergeReadings,
-  withoutWordsOn,
   type RecognizedLineLike,
   type RecognizedPageLike,
   type WordInfo
@@ -364,32 +361,11 @@ describe('extractRegions', () => {
 });
 
 describe('two readings of one picture', () => {
-  const read = (lines: RecognizedLineLike[]) => extractPage(page(lines), 1, 1, CANVAS);
   const first = [line([word('АПТЕКА', 93, 100, 100, 200), word('ОТКРЫТО', 91, 320, 100, 220)])];
   const second = [
     line([word('АПТЕКА', 90, 104, 102, 196)]), // the same sign, cut a little differently
     line([word('COFFEE', 92, 900, 700, 200), word('HOUSE', 94, 1120, 700, 180)])
   ];
-
-  it('withoutWordsOn drops the words whose centre is on a region already read', () => {
-    const rest = withoutWordsOn(page(second), read(first).regions, 1, 1);
-    expect(read(rest.blocks?.[0].paragraphs?.[0].lines ?? []).cleanLines).toEqual(['COFFEE HOUSE']);
-  });
-
-  it('withoutWordsOn maps the word boxes to the original image before comparing', () => {
-    // The regions are in the original image's pixels, the words in the OCR canvas's: at ×2 the
-    // word at 104 is at 208, off the region that ends at 300 only if nobody scaled it.
-    const taken = extractPage(page(first), 2, 2, CANVAS).regions;
-    const rest = withoutWordsOn(page(second), taken, 2, 2);
-    expect(extractPage(rest, 2, 2, CANVAS).cleanLines).toEqual(['COFFEE HOUSE']);
-  });
-
-  it('joinExtracted keeps both, the first reading first', () => {
-    const joined = joinExtracted(read(first), read([second[1]]));
-    expect(joined.cleanLines).toEqual(['АПТЕКА ОТКРЫТО', 'COFFEE HOUSE']);
-    expect(joined.confidences).toEqual([93, 91, 92, 94]);
-    expect(joined.regions.map((r) => r.text)).toEqual(['АПТЕКА', 'ОТКРЫТО', 'COFFEE', 'HOUSE']);
-  });
 
   it('mergeReadings adds what the second reading found elsewhere and keeps the first on a tie or better', () => {
     const merged = mergeReadings(page(first), page(second), 1, 1, CANVAS);
@@ -402,5 +378,32 @@ describe('two readings of one picture', () => {
     const plate = [line([word('01', 94, 300, 430, 50), word('A123', 94, 360, 430, 90), word('BC', 96, 460, 430, 50)])];
     const merged = mergeReadings(page(misread), page(plate), 1, 1, CANVAS);
     expect(merged.cleanLines).toEqual(['tashkent', '01 A123 BC']);
+  });
+
+  it('mergeReadings puts the word that took a spot and its line where they are in the picture', () => {
+    // The misread spans two rows; the plate enters its line and comes out as a row of its own.
+    const misread = [line([word('tashkent', 70, 300, 380, 200), word('O14', 70, 300, 420, 200, 60)])];
+    const plate = [line([word('01', 94, 300, 430, 50), word('A123', 94, 360, 430, 90), word('BC', 96, 460, 430, 50)])];
+    const merged = mergeReadings(page(misread), page(plate), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['tashkent', '01 A123 BC']);
+  });
+
+  it('mergeReadings keeps the accepted neighbour of a word that gave way', () => {
+    // Alone, «12» at 86 is a fragment below the fragment-line bar: it passed as a word of its line.
+    const street = [line([word('Навои', 91, 100, 100, 200), word('12', 86, 320, 100, 60)])];
+    const surer = [line([word('Навои', 95, 104, 102, 196)])];
+    const merged = mergeReadings(page(street), page(surer), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['Навои 12']);
+    expect(merged.confidences).toEqual([95, 86]);
+  });
+
+  it('mergeReadings leaves a number whole when one part of it is read better the second time', () => {
+    const phone = [
+      line([word('+7', 90, 100, 100, 60), word('916', 70, 180, 100, 90), word('5550142', 88, 290, 100, 220)])
+    ];
+    const part = [line([word('916', 96, 182, 101, 88)])];
+    const merged = mergeReadings(page(phone), page(part), 1, 1, CANVAS);
+    expect(merged.cleanLines).toEqual(['+7 916 5550142']);
+    expect(merged.regions.map((r) => r.confidence)).toEqual([90, 96, 88]);
   });
 });

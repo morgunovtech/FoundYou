@@ -123,6 +123,15 @@ describe('names in a conversation screenshot', () => {
     expect(names(pass, true)).toEqual([]);
     expect(findPii(ocr(pass.join('\n'), pass), { screenLike: true }).map((f) => f.kind)).toEqual(['document']);
   });
+  it('still hides those lines with the document: unlisted is not unhidden', () => {
+    const pass = ['21:14', 'Посадочный', 'талон', 'Петрова', 'Анна', 'Ташкент', 'Посадка', '06:40', '07:20'];
+    const [document] = findPii(ocr(pass.join('\n'), pass), { screenLike: true });
+    // «Петрова» and «Анна» are regions 3 and 4: what «Скрыть документы» blurs must include them.
+    expect(document.regions).toEqual(expect.arrayContaining([3, 4]));
+    // On a photograph of the same paper nothing is added: the name lines are looked for on a capture only.
+    const [onPhoto] = findPii(ocr(pass.join('\n'), pass), { screenLike: false });
+    expect(onPhoto.regions).not.toContain(3);
+  });
 });
 
 describe('matchSceneText', () => {
