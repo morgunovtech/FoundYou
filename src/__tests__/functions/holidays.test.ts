@@ -345,19 +345,36 @@ describe('holidays: the movable holidays of Uzbekistan', () => {
     expect(body.data!.holidays[0].approximate).toBe(true);
   });
 
-  it('the announced date wins over the computed one when they differ', async () => {
-    // The table computes 2027-03-10; the Muslim Board announced 2027-03-09.
+  it('a neighbour’s date is not an announcement: Ramazon hayit 2027 stays computed', async () => {
+    // Uzbekistan had announced nothing for 2027 on 2026-12-07. 9 March 2027 is the expected date
+    // of the Muslim Board of Kazakhstan, so it is not listed; the table computes 10 March, flagged.
     noCoverage();
-    const announced = await callJson<ApiResponse<HolidaysResult>>(
-      onRequest,
-      urlOf(PATH, { country: 'UZ', date: '2027-03-09' })
-    );
-    expect(announced.body.data!.isHoliday).toBe(true);
     const computed = await callJson<ApiResponse<HolidaysResult>>(
       onRequest,
       urlOf(PATH, { country: 'UZ', date: '2027-03-10' })
     );
-    expect(computed.body.data!.isHoliday).toBe(false);
+    expect(computed.body.data!.isHoliday).toBe(true);
+    expect(computed.body.data!.holidays[0].localName).toBe('Ramazon hayit');
+    expect(computed.body.data!.holidays[0].approximate).toBe(true);
+    const neighbour = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '2027-03-09' })
+    );
+    expect(neighbour.body.data!.isHoliday).toBe(false);
+  });
+
+  it('the built-in table is cached under its version; a Nager list keeps its own key', async () => {
+    // A change to the table must not wait out a 30-day edge copy, and bumping its version must not
+    // throw away the lists Nager answered for every other country.
+    const caches = installCaches();
+    noCoverage();
+    await call(onRequest, urlOf(PATH, { country: 'UZ', date: '2027-03-10' }));
+    mockFetch(async () => jsonResponse(NAGER_DE_2024));
+    await call(onRequest, urlOf(PATH, { country: 'DE', date: '2024-10-03' }));
+    expect([...caches.store.keys()].sort()).toEqual([
+      'https://cache.foundyou.internal/holidays-table-v2/UZ/2027',
+      'https://cache.foundyou.internal/holidays/DE/2024'
+    ]);
   });
 
   it('an ordinary day is still not a holiday', async () => {
