@@ -13,11 +13,12 @@ export const onRequest = defineHandler(async ({ url, context }) => {
   }
   const country = countryRaw.toUpperCase();
 
-  // The version suffix changes whenever the built-in table does, so a list cached under the old one
-  // is not served. v2: Ramazon hayit 2027 is no longer listed as announced on 9 March (2026-12-07);
-  // a v1 list cached at the edge for 30 days would keep it as a fact.
-  const key = cacheKey('holidays-v2', country, year);
-  const raw = await withCache(context, key, RAW_TTL, () => produce(country, year));
+  // A country with a built-in table is cached under the table's version, which changes whenever the
+  // table does, so a list cached for 30 days under the old one is not served; Nager's lists for the
+  // other countries keep their key and their edge copies. v2 (2026-12-07): Ramazon hayit 2027 is no
+  // longer listed as announced on 9 March — a v1 list would keep it as a fact.
+  const name = STATIC_HOLIDAYS[country] ? 'holidays-table-v2' : 'holidays';
+  const raw = await withCache(context, cacheKey(name, country, year), RAW_TTL, () => produce(country, year));
   if (!raw.ok) return raw;
   const cache = raw.headers.get('X-Cache') ?? 'MISS';
 
