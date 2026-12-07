@@ -23,8 +23,14 @@ jobs:
     name: lint · typecheck · test · build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Empty for Dependabot and fork PRs (no secrets): the SonarCloud step skips there.
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # SonarCloud needs the full history for blame and new-code detection.
+          fetch-depth: 0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -49,7 +55,13 @@ jobs:
 
       - run: npm run typecheck
 
+      # vitest with coverage: writes coverage/lcov.info for the SonarCloud step.
       - run: npm test
+
+      # Settings in sonar-project.properties. Not a required check.
+      - name: SonarCloud scan
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
 
       # `prepare:assets` copies the Tesseract and MediaPipe runtimes and downloads the
       # .tflite models (network access is fine on GitHub-hosted runners), then `vite build`.
