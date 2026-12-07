@@ -17,3 +17,4 @@ public/theme-init.js
 docs/*-20[0-9][0-9]-[0-9][0-9]-[0-9][0-9].md
 docs/adr
 docs/chronoscope-diff.md
+coverage

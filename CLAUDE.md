@@ -17,7 +17,7 @@ npm run dev              # http://localhost:5173, /api/* served by functions/ vi
 npm run lint
 npm run format           # Prettier over the repo; CI runs format:check (.prettierignore keeps the page templates and the dated records as written)
 npm run typecheck        # tsc --noEmit over src, functions, vite.config.ts
-npm test                 # vitest run — src/**/__tests__/*.test.ts
+npm test                 # vitest run --coverage — src/**/__tests__/*.test.ts; writes coverage/lcov.info (CI sends it to SonarCloud)
 npm run build            # prepare:assets + typecheck + vite build → dist/
 npm run smoke            # scripts/smoke.mjs: drives a running dev server (SMOKE_URL) in the local Chrome via playwright-core; /api/* is stubbed; CI runs it too (the `smoke` job, with the runner's Chrome)
 node scripts/ds-sync.mjs --check           # the vendored design system equals ds.json (CI); --write fetches it from the origin

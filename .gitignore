@@ -35,3 +35,6 @@ public/zxing/
 
 # Local browser-smoke fixtures (HEIC/JPEG samples) — never commit
 public/test/
+
+# Test coverage (`npm test`)
+coverage/

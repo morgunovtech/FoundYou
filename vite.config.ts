@@ -228,6 +228,13 @@ export default defineConfig({
   test: {
     include: ['src/**/__tests__/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
     // Replaces globalThis.fetch with a guard that throws: no test reaches the network.
-    setupFiles: ['src/__tests__/setup.ts']
+    setupFiles: ['src/__tests__/setup.ts'],
+    // `npm test` writes coverage/lcov.info for SonarCloud (sonar-project.properties).
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'lcov'],
+      include: ['src/**/*.{ts,tsx}', 'functions/**/*.ts'],
+      exclude: ['src/**/__tests__/**', 'src/**/*.test.{ts,tsx}', 'src/**/*.d.ts']
+    }
   }
 });
