@@ -104,10 +104,11 @@ const MEDIAPIPE_WASM_FILES = ['vision_wasm_internal.js', 'vision_wasm_internal.w
 
 /**
  * Up to 1.2.0 the resolver probed for WebAssembly SIMD and asked for this pair on a browser
- * without it. 1.2.3 dropped both the probe and the pair from the package (every current engine has
- * SIMD; Safari since 16.4), so there the SIMD build is the only one and a browser without SIMD
- * ends in «detection unavailable». The pair is copied when the installed package ships it and
- * skipped when it does not; half a pair is a broken install and fails.
+ * without it. 1.2.2, the next stable release, dropped both the probe and the pair from the package
+ * (its release notes: «Remove non-SIMD WebAssembly builds from the MediaPipe Tasks Web SDK»; every
+ * current engine has SIMD, Safari since 16.4), so from there the SIMD build is the only one and a
+ * browser without SIMD ends in «detection unavailable». The pair is copied when the installed
+ * package ships it and skipped when it does not; half a pair is a broken install and fails.
  */
 const MEDIAPIPE_WASM_NOSIMD_FILES = ['vision_wasm_nosimd_internal.js', 'vision_wasm_nosimd_internal.wasm'];
 

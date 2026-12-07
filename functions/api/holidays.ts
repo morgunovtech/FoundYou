@@ -13,7 +13,11 @@ export const onRequest = defineHandler(async ({ url, context }) => {
   }
   const country = countryRaw.toUpperCase();
 
-  const raw = await withCache(context, cacheKey('holidays', country, year), RAW_TTL, () => produce(country, year));
+  // The version suffix changes whenever the built-in table does, so a list cached under the old one
+  // is not served. v2: Ramazon hayit 2027 is no longer listed as announced on 9 March (2026-12-07);
+  // a v1 list cached at the edge for 30 days would keep it as a fact.
+  const key = cacheKey('holidays-v2', country, year);
+  const raw = await withCache(context, key, RAW_TTL, () => produce(country, year));
   if (!raw.ok) return raw;
   const cache = raw.headers.get('X-Cache') ?? 'MISS';
 
@@ -75,22 +79,26 @@ const STATIC_HOLIDAYS: Record<string, Array<{ md: string; localName: string; nam
  * Ramazon hayit and Qurbon hayit, the two movable holidays of Uzbekistan.
  *
  * They follow the lunar calendar, and the calendar alone does not decide them: the exact day is
- * announced by the Muslim Board of Uzbekistan, and a public holiday exists because it was
- * announced, not because a formula produced it. So announced dates are listed here verbatim and
- * anything else is computed from the tabular (Kuwaiti) Islamic calendar and marked `approximate`,
- * which the card then says out loud. Measured against the announcements: the table reproduces
- * 2026 exactly (Ramazon 20 March, Qurbon 27 May) and misses Ramazon 2027 by one day (it computes
- * 10 March against the announced 9 March) — which is the error to expect, and why a computed date
- * is never presented as a fact.
+ * announced by the Muslim Board of Uzbekistan and set by a presidential decree days before the
+ * holiday, and a public holiday exists because it was announced, not because a formula produced
+ * it. So announced dates are listed here verbatim and anything else is computed from the tabular
+ * (Kuwaiti) Islamic calendar and marked `approximate`, which the card then says out loud. Measured
+ * against the announcements: the table reproduces 2026 exactly (Ramazon 20 March, Qurbon 27 May);
+ * a day off either way is the error to expect, and why a computed date is never presented as a fact.
+ *
+ * A date goes in only once Uzbekistan has announced it; a neighbour's calendar is not an
+ * announcement. Checked on 2026-12-07: nothing announced for 2027. The 9 March 2027 once listed
+ * here is the expected Oraza ait of the Muslim Board of Kazakhstan (azattyq-ruhy.kz, 2026-10-19);
+ * the table computes 10 March, flagged.
  *
  * Sources for the announced entries: kun.uz, «Официально: Рамазан хайит будет отмечаться 20 марта»
- * (2026-03-18); gazeta.uz, «Какие дни будут выходными в Узбекистане в 2026 году» (2025-12-25).
+ * (2026-03-18); president.uz, «О праздновании священного Курбан хайита», presidential decree of
+ * 2026-05-20 (https://president.uz/ru/lists/view/9233).
  */
 const ANNOUNCED_UZ: Record<string, string> = {
   // <year>-<eid>: the announced Gregorian date.
   '2026-fitr': '2026-03-20',
-  '2026-adha': '2026-05-27',
-  '2027-fitr': '2027-03-09'
+  '2026-adha': '2026-05-27'
 };
 
 const MOVABLE_UZ = {

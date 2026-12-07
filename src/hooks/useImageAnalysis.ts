@@ -24,7 +24,7 @@ import { rotateCanvas, unrotateBox, unrotatePoint, type Quarter } from '../utils
 /**
  * Directory with `vision_wasm_internal.{js,wasm}`, which FilesetResolver names itself. Up to
  * tasks-vision 1.2.0 it also held the `_nosimd_` pair the resolver chose on a browser without
- * WebAssembly SIMD; from 1.2.3 the package ships the SIMD build only (see prepare-assets).
+ * WebAssembly SIMD; from 1.2.2 the package ships the SIMD build only (see prepare-assets).
  */
 const WASM_BASE_PATH = `${MEDIAPIPE_BASE}/wasm`;
 /*
