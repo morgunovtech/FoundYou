@@ -89,7 +89,7 @@ public/         _headers, _routes.json, robots.txt, llms.txt, manifest.json, the
                 дизайн-система (ds/) и шрифты, images/ (два примера и OG-карточки);
                 ocr/, mediapipe/, c2pa/, zxing/ генерирует prepare:assets
 scripts/        prepare-assets.mjs, smoke.mjs и вспомогательные скрипты
-docs/           аудит, ADR и заметки по ревью
+docs/           справка по частям, ADR и датированные замеры
 ```
 
 Раньше проект назывался Meta Data Insight; npm-пакет по-прежнему называется `meta-data`.
@@ -142,7 +142,6 @@ Cloudflare Pages собирает и выкладывает `main` через и
 ## Что почитать
 
 - [docs/adr/0001-heic-decoding-and-metadata-extraction.md](docs/adr/0001-heic-decoding-and-metadata-extraction.md) — почему HEIC декодируется и разбирается в браузере.
-- [docs/audit-2026-09-15.md](docs/audit-2026-09-15.md) — аудит безопасности, производительности, зависимостей, качества кода и отказоустойчивости с планом работ.
 - [CHANGELOG.md](CHANGELOG.md) — история изменений.
 - [CLAUDE.md](CLAUDE.md) — правила работы с кодом (на английском).
 - Справка по частям, с замерами за каждым порогом (на английском): [страницы](docs/pages.md), [дизайн-система](docs/design.md), [Functions](docs/server.md), [разбор фото](docs/analysis.md), [разделы приложения](docs/ui.md), [инварианты приватности](docs/privacy.md), [тесты и отчёты](docs/testing.md).

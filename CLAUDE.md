@@ -98,7 +98,6 @@ Which suite covers what, the fixture flags and the dated reports: `docs/testing.
 - All tests run with `npm test` (vitest; `include` pattern in the `test` block of `vite.config.ts`). `src/__tests__/setup.ts` replaces `fetch` with one that throws `network-disabled-in-tests`: a Functions test must call `mockFetch()`.
 - Utility tests live next to the code in `src/utils/__tests__/*.test.ts`; hook-level pure functions in `src/__tests__/hooks/`; Functions tests in `src/__tests__/functions/*.test.ts`, one file per endpoint plus `_geo.test.ts`, sharing `_harness.ts`. Add a test there for every new endpoint or guard; remember a request without `Sec-Fetch-Site`/`Origin`/`Referer` answers 403 by design.
 - Fixtures live in git-ignored `public/test/` (a fresh clone has none): make one with `scripts/make-exif-fixture.mjs` and inject it on the dev server via in-page `fetch` → `File` → `input.files`. A fixture drawn with bwip-js needs an opaque background.
-- `docs/handoff-2026-09-16.md` is frozen as written; its ledger is in `docs/testing.md`.
 - This file is rules and pointers (`src/__tests__/docs/claudeMd.test.ts` caps it at 20 KB): a description, a reason or a «was → is» goes to `docs/` or `CHANGELOG.md`.
 
 ## Do not
@@ -108,4 +107,3 @@ Which suite covers what, the fixture flags and the dated reports: `docs/testing.
 - Add `--space-*` (or any parallel) design tokens; use literal sizes.
 - Hard-code library versions in documentation; point to `package.json`.
 - Commit `.env*`, `.dev.vars`, or `.wrangler/`.
-- Edit `docs/audit-2026-09-15.md` to mark items done without verifying them in code.
