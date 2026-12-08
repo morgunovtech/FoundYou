@@ -23,6 +23,10 @@ describe('_middleware: the technical host sends its pages to the site', () => {
 
   it('leaves previews, the site, the API and anything but GET and HEAD alone', () => {
     expect(technicalHostRedirect(new Request('https://abc123.meta-data-2o8.pages.dev/')), 'previews stay').toBeNull();
+    expect(
+      technicalHostRedirect(new Request('https://my-copy.pages.dev/')),
+      'a copy on its own pages.dev host stays'
+    ).toBeNull();
     expect(technicalHostRedirect(new Request(`${SITE}/en/`)), 'the site stays').toBeNull();
     expect(technicalHostRedirect(new Request(`${TECHNICAL}/`, { method: 'POST' })), 'only GET and HEAD').toBeNull();
     expect(technicalHostRedirect(new Request(`${TECHNICAL}/api/holidays?country=UZ&date=2026-03-20`))).toBeNull();

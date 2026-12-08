@@ -11,14 +11,15 @@ import type { PagesEventContext } from './api/_types';
  * has one more label (`<hash|branch>.meta-data-2o8.pages.dev`) and stays reachable for checking a
  * branch. `/api/*` is not moved: a Function answers only its own origin (`isSameSite`), so a page
  * left open on the technical host keeps its requests, and every API answer already carries
- * noindex. Static files on the technical host keep the noindex of `public/_headers`.
+ * noindex. Static files on the technical host keep the noindex of `public/_headers`. The host is
+ * matched exactly (since 1.10.4): a copy someone deploys from this repo keeps its own pages.dev address.
  */
 export const SITE = 'https://foundyou.morgunov.tech';
-const TECHNICAL_HOST = /^[a-z0-9-]+\.pages\.dev$/i;
+const TECHNICAL_HOST = 'meta-data-2o8.pages.dev';
 
 export function technicalHostRedirect(request: Request): Response | null {
   const url = new URL(request.url);
-  if (!TECHNICAL_HOST.test(url.hostname)) return null;
+  if (url.hostname !== TECHNICAL_HOST) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   if (url.pathname.startsWith('/api/')) return null;
   return new Response(null, {
