@@ -76,13 +76,14 @@
 
 - **Приложение:** React, TypeScript, Vite; одностраничное приложение без бэкенда и базы данных.
 - **В браузере:** `exifr` (метаданные), `libheif-js` (HEIC), `@mediapipe/tasks-vision` (лица и объекты), `tesseract.js` (OCR), `c2pa` (Content Credentials), `jsqr` и `zxing-wasm` (коды), `maplibre-gl` (карта), `@photostructure/tz-lookup` (часовой пояс места).
-- **Серверная часть:** Cloudflare Pages Functions на TypeScript (`functions/api/`) с общими помощниками в `functions/api/_geo.ts` и одним запросом Overpass в `functions/api/_overpass.ts`. На Functions направляется только `/api/*` (`public/_routes.json`).
+- **Серверная часть:** Cloudflare Pages Functions на TypeScript (`functions/api/`) с общими помощниками в `functions/api/_geo.ts` и одним запросом Overpass в `functions/api/_overpass.ts`. Functions запускаются только на `/api/*` и на трёх страницах (`public/_routes.json`); на страницах это одна функция, `functions/_middleware.ts`: страницу на техническом адресе она отправляет на сайт, остальное пропускает дальше.
 - **Качество:** Vitest, ESLint, Prettier, браузерный smoke-тест на `playwright-core`. GitHub Actions запускает линтер, проверку типов, тесты, сборку и smoke-тест на каждый пул-реквест и пуш в `main`.
 - **Дизайн:** дизайн-система morgunov.tech v1, скопированная в `public/ds/v1/` и синхронизируемая с https://s.morgunov.tech автоматически (`ds.json` перечисляет каждый файл с его хешем, `scripts/ds-sync.mjs --check` работает в CI, `.github/workflows/ds-sync.yml` раз в неделю открывает PR, когда источник изменился). Шапка и подвал — общие для семейства (`public/ds/v1/USAGE.md`, «Service chrome»): знак «MORGUNOV.TECH / FOUND YOU», меню языка и темы, подвал «название · год · версия»; `src/__tests__/site/chrome.test.tsx` держит по этому контракту и статические страницы, и шапку на React. Шрифты — IBM Plex Sans и Mono (© IBM Corp.) под SIL Open Font License 1.1 (`public/fonts/OFL.txt`); лицензия MIT на них не распространяется.
 
 ```
 src/            приложение: App.tsx, components/, hooks/, utils/ (анализ и очистка), i18n/,
                 site/ (статический текст страницы, head, JSON-LD, sitemap.xml, llms-full.txt)
+functions/      _middleware.ts: страница на техническом адресе перенаправляется на сайт
 functions/api/  Pages Functions, по файлу на эндпоинт; общие помощники в _geo.ts и _overpass.ts
 public/         _headers, _routes.json, robots.txt, llms.txt, manifest.json, theme-init.js,
                 дизайн-система (ds/) и шрифты, images/ (два примера и OG-карточки);
@@ -130,7 +131,7 @@ Cloudflare Pages собирает и выкладывает `main` через и
 
 ## Что проект создаёт снаружи
 
-- Проект Cloudflare Pages (`exifcleaner` в адресах проверки «Cloudflare Pages»; интеграция с Git собирает `main`) с собственным доменом `foundyou.morgunov.tech` — DNS-запись в зоне morgunov.tech, которая живёт в Cloudflare. Технический адрес проекта `meta-data-2o8.pages.dev` продолжает отвечать, а `public/_headers` отдаёт на нём `X-Robots-Tag: noindex`, чтобы поисковики индексировали только опубликованный адрес. Снос: убрать домен и удалить проект в панели Cloudflare.
+- Проект Cloudflare Pages (`exifcleaner` в адресах проверки «Cloudflare Pages»; интеграция с Git собирает `main`) с собственным доменом `foundyou.morgunov.tech` — DNS-запись в зоне morgunov.tech, которая живёт в Cloudflare. Технический адрес проекта `meta-data-2o8.pages.dev` на `GET` или `HEAD` страницы (`/`, `/en/`, `/uz/`) отвечает 301 на тот же путь на foundyou.morgunov.tech (`functions/_middleware.ts`, с версии 1.10.3); `/api/*` там отвечает как раньше, а на статические файлы `public/_headers` отдаёт `X-Robots-Tag: noindex`, чтобы поисковики индексировали только опубликованный адрес. Превью (`<hash>.meta-data-2o8.pages.dev`) не перенаправляются. Снос: убрать домен и удалить проект в панели Cloudflare.
 - На GitHub: защита ветки `main` с двумя обязательными проверками (`lint · typecheck · test · build` и `browser smoke`), «Allow auto-merge» (им пользуется workflow Dependabot: `gh pr merge --auto`) и Dependabot (`.github/dependabot.yml`).
 - Ключей API нет: все апстримы (Nominatim, Open-Meteo, Overpass, Nager.Date, Википедия, тайл-сервер OSM) работают без ключей. Общий `User-Agent` в `functions/api/_geo.ts` несёт адрес сайта и контактный e-mail, как требует политика Nominatim; при смене контакта его нужно обновить.
 - **Яндекс Вебмастер:** сайт добавлен и подтверждён мета-тегом `yandex-verification` в `index.html` (сам по себе тег ничего не создаёт). Снос: удалить сайт в Яндекс Вебмастере.
