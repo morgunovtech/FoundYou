@@ -76,13 +76,14 @@ The image, the file name and the rest of the metadata are not sent.
 
 - **App:** React, TypeScript, Vite; a single-page app with no backend and no database.
 - **In the browser:** `exifr` (metadata), `libheif-js` (HEIC), `@mediapipe/tasks-vision` (faces and objects), `tesseract.js` (OCR), `c2pa` (Content Credentials), `jsqr` and `zxing-wasm` (codes), `maplibre-gl` (map), `@photostructure/tz-lookup` (time zone of the place).
-- **Server side:** Cloudflare Pages Functions in TypeScript (`functions/api/`), sharing helpers in `functions/api/_geo.ts` and one Overpass query in `functions/api/_overpass.ts`. Only `/api/*` is routed to Functions (`public/_routes.json`).
+- **Server side:** Cloudflare Pages Functions in TypeScript (`functions/api/`), sharing helpers in `functions/api/_geo.ts` and one Overpass query in `functions/api/_overpass.ts`. Functions run on `/api/*` and on the three pages only (`public/_routes.json`); on the pages the one Function is `functions/_middleware.ts`, which sends a page on the technical host to the site and passes everything else on.
 - **Quality:** Vitest, ESLint, Prettier, a browser smoke test on `playwright-core`. GitHub Actions runs lint, typecheck, tests, build and the smoke test on every pull request and push to `main`.
 - **Design:** the morgunov.tech v1 design system, vendored into `public/ds/v1/` and synced from https://s.morgunov.tech automatically (`ds.json` lists every file with its hash, `scripts/ds-sync.mjs --check` runs in CI, `.github/workflows/ds-sync.yml` opens a PR once a week when the origin changed). The bar and the footer are the family's own (`public/ds/v1/USAGE.md`, «Service chrome»): the mark «MORGUNOV.TECH / FOUND YOU», the language and theme menus, and a footer of name · year · version; `src/__tests__/site/chrome.test.tsx` holds both the static pages and the React header to that contract. Fonts are IBM Plex Sans and Mono (© IBM Corp.) under the SIL Open Font License 1.1 (`public/fonts/OFL.txt`); the MIT license does not cover them.
 
 ```
 src/            the app: App.tsx, components/, hooks/, utils/ (analysis and cleanup), i18n/,
                 site/ (static page text, head, JSON-LD, sitemap.xml, llms-full.txt)
+functions/      _middleware.ts: a page on the technical host redirects to the site
 functions/api/  Pages Functions, one file per endpoint; shared helpers in _geo.ts and _overpass.ts
 public/         _headers, _routes.json, robots.txt, llms.txt, manifest.json, theme-init.js,
                 design system (ds/) and fonts, images/ (the two samples and the OG cards);
@@ -130,7 +131,7 @@ The build needs internet access: `prepare:assets` downloads the MediaPipe models
 
 ## What it creates outside the repo
 
-- A Cloudflare Pages project (`exifcleaner` in the «Cloudflare Pages» check URLs; the Git integration builds `main`) with the custom domain `foundyou.morgunov.tech` — a DNS record in the morgunov.tech zone, which is on Cloudflare. The project's technical host `meta-data-2o8.pages.dev` keeps answering, and `public/_headers` sends `X-Robots-Tag: noindex` there so search engines index the published address only. Teardown: remove the custom domain and delete the project in the Cloudflare dashboard.
+- A Cloudflare Pages project (`exifcleaner` in the «Cloudflare Pages» check URLs; the Git integration builds `main`) with the custom domain `foundyou.morgunov.tech` — a DNS record in the morgunov.tech zone, which is on Cloudflare. The project's technical host `meta-data-2o8.pages.dev` answers a `GET` or `HEAD` of a page (`/`, `/en/`, `/uz/`) with a 301 to the same path on foundyou.morgunov.tech (`functions/_middleware.ts`, since 1.10.3); `/api/*` there answers as before, and `public/_headers` sends `X-Robots-Tag: noindex` on the static files there, so search engines index the published address only. Preview hosts (`<hash>.meta-data-2o8.pages.dev`) are not redirected. Teardown: remove the custom domain and delete the project in the Cloudflare dashboard.
 - On GitHub: branch protection on `main` with two required checks (`lint · typecheck · test · build` and `browser smoke`), «Allow auto-merge» (the Dependabot workflow calls `gh pr merge --auto`) and Dependabot (`.github/dependabot.yml`).
 - No API keys anywhere: every upstream (Nominatim, Open-Meteo, Overpass, Nager.Date, Wikipedia, the OSM tile server) is keyless. The shared `User-Agent` in `functions/api/_geo.ts` carries the site's address and a contact e-mail, as Nominatim's usage policy requires; update it if the contact changes.
 - **Yandex Webmaster:** the site is added and verified by the `yandex-verification` meta tag in `index.html` (the tag by itself creates nothing). Teardown: remove the site in Yandex Webmaster.
