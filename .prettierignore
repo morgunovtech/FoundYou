@@ -13,8 +13,7 @@ package-lock.json
 index.html
 404.html
 public/theme-init.js
-# Records, kept as written: the dated reports, the ADRs, the predecessor diff.
+# Records, kept as written: the dated reports and the ADRs.
 docs/*-20[0-9][0-9]-[0-9][0-9]-[0-9][0-9].md
 docs/adr
-docs/chronoscope-diff.md
 coverage
