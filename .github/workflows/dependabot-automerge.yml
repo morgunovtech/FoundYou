@@ -1,10 +1,10 @@
 # Auto-merge of Dependabot PRs, the same in every morgunovtech repository and
-# written once in morgunovtech/ci: an update Dependabot itself marks minor or
-# patch is set to squash-merge once the required checks pass; a major, and an
-# update with no type, stays for a human. Safe only because main is protected
-# with the «lint · typecheck · test · build» and «browser smoke» checks
-# required — without that rule `--auto` merges at once, before CI runs.
-# Requires Settings → General → «Allow auto-merge».
+# written once in morgunovtech/ci: every update Dependabot opens — patch,
+# minor or major — is set to squash-merge once the required checks pass; the
+# checks are the only gate. Safe only because main is protected with the
+# «lint · typecheck · test · build» and «browser smoke» checks required —
+# without that rule `--auto` merges at once, before CI runs. Requires
+# Settings → General → «Allow auto-merge».
 name: Dependabot auto-merge
 
 on: pull_request
@@ -15,4 +15,4 @@ permissions:
 
 jobs:
   automerge:
-    uses: morgunovtech/ci/.github/workflows/dependabot-automerge.yml@e447d3682eb01358db899475e50b3de175450bbf # v0.1.1
+    uses: morgunovtech/ci/.github/workflows/dependabot-automerge.yml@acdb4b0827be7849eb4d651dde5e9a596396ff24 # v0.3.0
