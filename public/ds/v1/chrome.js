@@ -1,9 +1,8 @@
 /* morgunov.tech design system — v1 — chrome.js
    The behaviour of the family chrome: the theme (four themes, the
    «theme-preference» key), one dropdown controller for the mobile nav, the
-   language menu and the theme menu, the language picked in the menu (the
-   «lang-preference» key, read by lang-init.js) and the anchor navigation of
-   .v4-bar-mid.
+   language menu and the theme menu, and the anchor navigation of .v4-bar-mid.
+   It stores one key, the theme: the language a reader picks is not kept.
    Markup and rules: ds/v1/USAGE.md, «Service chrome».
    GENERATED from /script.js by scripts/build-chrome.mjs — edit script.js,
    then run the script with --write. */
@@ -273,17 +272,6 @@
   });
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) applyTheme(currentPreference());
-  });
-
-  /* The language a reader picks in the menu is remembered: «lang-preference»
-     is the key this script writes and lang-init.js reads on «/», where it
-     outranks the browser's language. A link of the menu names its language in
-     hreflang; the address stays the language of the page it leads to. */
-  document.addEventListener('click', (event) => {
-    const target = event.target;
-    const link = target && typeof target.closest === 'function' ? target.closest('a.v4-lang-link[hreflang]') : null;
-    if (!link) return;
-    try { localStorage.setItem('lang-preference', link.getAttribute('hreflang')); } catch (e) { /* not persisted */ }
   });
 
   /* --- Anchor navigation (handles repeated clicks on same anchor) --- */

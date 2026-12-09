@@ -44,8 +44,8 @@
 
     <!-- The language of «/»: the family's script (a copy of ds/v1/lang-init.js of s.morgunov.tech,
          kept by scripts/ds-sync.mjs; never edited here). On «/» only, it moves a reader to the page
-         of the language picked in the menu («lang-preference»), else of the browser's first
-         language the hreflang lines above name; /en/ and /uz/ are never moved from. After those
+         of the browser's first language the hreflang lines above name — unless they came from a
+         page of this site; /en/ and /uz/ are never moved from. Nothing is stored. After those
          lines, before the stylesheets, without defer: the move happens before the first paint. -->
     <script data-cfasync="false" src="/ds/v1/lang-init.js?v=dev"></script>
 

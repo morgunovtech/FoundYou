@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { messages } from '../../i18n';
-import { LANGUAGES, LANGUAGE_STORAGE_KEY, languageOfAddress, localeFromPath, localePath } from '../../i18n/locale';
+import { LANGUAGES, languageOfAddress, localeFromPath, localePath } from '../../i18n/locale';
 import { DATE_PUBLISHED, escapeHtml, renderLlmsFull, renderLocalePage, renderSitemap } from '../../site/renderStatic';
 import { SITE_ORIGIN, heroCopy, siteSections, verifyCopy } from '../../site/siteContent';
 
@@ -158,8 +158,8 @@ describe('localeFromPath', () => {
 
 // The family's rule (public/ds/v1/USAGE.md, «Language»): the address names the language of a
 // page. One address is nobody's choice — `/` — and there the layer's lang-init.js moves a reader
-// to the language picked in the menu, else the browser's. The script is tested at its origin;
-// here: the pages load it where it can work, and nothing else stores, reads or moves.
+// to the browser's language unless they came from a page of this site. The script is tested at
+// its origin; here: the pages load it where it can work, and nothing stores a language.
 describe('the language of a visit', () => {
   const root = path.resolve(__dirname, '../../..');
   const source = (file: string) => readFileSync(path.join(root, file), 'utf8');
@@ -203,14 +203,22 @@ describe('the language of a visit', () => {
     expect(at).toBeLessThan(html.indexOf('</head>'));
   });
 
-  it("lang-init.js is the layer's copy at the layer's own place and reads the key the menu writes", () => {
+  it("lang-init.js is the layer's copy at the layer's own place; a reader from the site's own page stays", () => {
     const manifest = JSON.parse(source('ds.json')) as { files: Record<string, string>; paths: Record<string, string> };
     expect(manifest.files['ds/v1/lang-init.js']).toMatch(/^[0-9a-f]{8}$/);
     // Not moved with `paths`: at /ds/v1/ the file is served immutable and the `?v=` pin renews it.
     expect(manifest.paths['ds/v1/lang-init.js']).toBeUndefined();
     const script = code('public/ds/v1/lang-init.js');
-    expect(script).toContain("localStorage.getItem('lang-preference')");
-    expect(LANGUAGE_STORAGE_KEY).toBe('lang-preference');
+    expect(script).toContain('document.referrer');
+    expect(script).toContain('location.origin');
+    // The rule needs the referrer the site's own pages send: never `no-referrer`.
+    expect(source('public/_headers')).toMatch(/^\s*Referrer-Policy: (strict-origin-when-cross-origin|same-origin)$/m);
+    // The layer's chrome.js (the 404 page) and the React menu write one key, the theme.
+    expect(code('public/ds/v1/chrome.js')).not.toContain('lang-preference');
+    expect(code('public/ds/v1/chrome.js').match(/localStorage\.setItem\([^,]+,/g)).toEqual([
+      'localStorage.setItem(THEME_PREFERENCE_KEY,'
+    ]);
+    expect(code('src/components/Dropdown.tsx')).not.toMatch(/localStorage|lang-preference/);
     // The 404 page is one file under every unknown address and is never moved.
     expect(source('404.html')).not.toContain('lang-init.js');
   });
@@ -222,8 +230,8 @@ describe('the language of a visit', () => {
       // theme-init.js reads its own key, `theme-preference`, and no other.
       expect(text.replace("getItem('theme-preference')", ''), file).not.toMatch(/getItem|sessionStorage/);
     }
-    // The one write: the menu's pick (rememberLanguage), under try/catch.
-    expect(code('src/i18n/locale.ts').match(/localStorage\.\w+/g)).toEqual(['localStorage.setItem']);
+    // No write: the one touch of storage removes what 1.12.0 stored (forgetStoredLanguage).
+    expect(code('src/i18n/locale.ts').match(/localStorage\.\w+/g)).toEqual(['localStorage.removeItem']);
     expect(code('src/i18n/index.tsx')).not.toMatch(/localStorage/);
   });
 });

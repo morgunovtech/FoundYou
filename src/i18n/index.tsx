@@ -33,7 +33,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLang(next);
     // The address names the language (locale.ts): an in-place switch moves the address with it,
     // so a reload or a copied link opens this language. No navigation — a loaded photo stays
-    // where it is. The pick itself is remembered by the menu (`rememberLanguage`, on the click).
+    // where it is. The pick is stored nowhere: the address is all that keeps it.
     try {
       if (typeof window !== 'undefined' && localeFromPath(window.location.pathname) !== null) {
         const { search, hash } = window.location;
