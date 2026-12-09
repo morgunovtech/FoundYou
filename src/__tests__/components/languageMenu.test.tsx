@@ -78,6 +78,14 @@ describe('the language menu stores nothing', () => {
     expect(window.localStorage.getItem('theme-preference')).toBe('dark');
   });
 
+  it('the app removes it by itself when it starts', () => {
+    window.localStorage.setItem(KEY, 'uz');
+    window.localStorage.setItem('theme-preference', 'dark');
+    renderMenu();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+    expect(window.localStorage.getItem('theme-preference')).toBe('dark');
+  });
+
   it('a storage that refuses does not break the start', () => {
     const real = Object.getOwnPropertyDescriptor(window, 'localStorage');
     // Safari with storage blocked throws on the property itself.

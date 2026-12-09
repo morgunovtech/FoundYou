@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { formatMessage, messages, type Language, type MessageKey, type MessagesMap } from './messages';
-import { languageOfAddress, localeFromPath, localePath } from './locale';
+import { forgetStoredLanguage, languageOfAddress, localeFromPath, localePath } from './locale';
 
 export type { Language, MessageKey, MessagesMap };
 export { formatMessage, messages };
@@ -49,6 +49,11 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       document.documentElement.lang = lang;
     }
   }, [lang]);
+
+  // 1.12.0 kept the language picked in the menu for a day; the page stores the theme alone.
+  useEffect(() => {
+    forgetStoredLanguage();
+  }, []);
 
   const value = useMemo<I18nContextValue>(
     () => ({

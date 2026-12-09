@@ -3,7 +3,6 @@ import ReactDOM from 'react-dom/client';
 import { installNetworkGuard } from './utils/networkGuard';
 import App from './App';
 import { I18nProvider } from './i18n';
-import { forgetStoredLanguage } from './i18n/locale';
 import { ThemeProvider } from './theme';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './styles.css';
@@ -11,9 +10,6 @@ import './styles.css';
 // Before anything that could open a connection: the page talks to its own origin and the map
 // tiles, and to nothing else (see utils/networkGuard.ts for the dependency that would).
 installNetworkGuard();
-
-// 1.12.0 kept the language picked in the menu for a day; the page stores the theme alone.
-forgetStoredLanguage();
 
 // Design-system conventions (see public/ds/v1/USAGE.md):
 // `data-js` on <html> tells components.css that the dropdown controller is

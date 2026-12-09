@@ -25,7 +25,7 @@ export const LANGUAGES: readonly Language[] = ['ru', 'en', 'uz'];
  */
 const RETIRED_LANGUAGE_KEY = 'lang-preference';
 
-/** Removes what 1.12.0 stored, at start (`main.tsx`). */
+/** Removes what 1.12.0 stored, at start (`I18nProvider`). */
 export function forgetStoredLanguage(): void {
   try {
     window.localStorage.removeItem(RETIRED_LANGUAGE_KEY);
