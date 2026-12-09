@@ -1,4 +1,5 @@
 import type { PagesEventContext } from './_types';
+import { fetchWithTimeout, sameOrigin } from '../_lib/edge.js';
 
 /** Nominatim requires an identifying UA; Overpass answers 406 without one. */
 export const USER_AGENT = 'FoundYou/1.0 (+https://foundyou.morgunov.tech; contact: s@morgunov.tech)';
@@ -138,36 +139,6 @@ function forBrowser(response: Response, extra: Record<string, string> = {}): Res
   return withHeaders(response, { ...extra, 'Cache-Control': 'no-store' });
 }
 
-/* ── origin check ─────────────────────────────────────────── */
-
-function hostOf(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    return new URL(value).host;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The functions are a proxy for the SPA only. Modern browsers send
- * `Sec-Fetch-Site`; when it is absent we fall back to Origin/Referer, and
- * with none of them present the call is refused.
- *
- * Only `same-origin` passes: the SPA, the Vite dev server and every Pages preview call their own
- * `/api`, so `same-site` — any other host under the registrable domain — has no legitimate caller.
- */
-export function isSameSite(request: Request): boolean {
-  const site = request.headers.get('sec-fetch-site');
-  if (site) return site === 'same-origin';
-  const host = new URL(request.url).host;
-  const origin = hostOf(request.headers.get('origin'));
-  if (origin) return origin === host;
-  const referer = hostOf(request.headers.get('referer'));
-  if (referer) return referer === host;
-  return false;
-}
-
 /* ── upstream fetch ───────────────────────────────────────── */
 
 export type UpstreamResult =
@@ -177,65 +148,28 @@ export type UpstreamResult =
   | { ok: false; error: Response; status: number | null };
 
 /**
- * The body, or an AbortError the moment the deadline fires. A hand-built `Response` (a test
- * double, a cached copy) has no link to the controller, so the read has to be raced against the
- * signal rather than trusted to reject on its own; a real fetch body rejects either way.
- */
-function readBody(response: Response, signal: AbortSignal): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const onAbort = () => {
-      void response.body?.cancel().catch(() => undefined);
-      reject(signal.reason ?? new DOMException('The operation was aborted.', 'AbortError'));
-    };
-    if (signal.aborted) {
-      onAbort();
-      return;
-    }
-    signal.addEventListener('abort', onAbort, { once: true });
-    response
-      .text()
-      .then(resolve, reject)
-      .finally(() => signal.removeEventListener('abort', onAbort));
-  });
-}
-
-/**
- * fetch() with UA, `Accept: application/json`, an AbortController timeout
- * and a normalised failure → Response mapping. Upstream error text and
+ * The family's `fetchWithTimeout` (one deadline for the headers and the body: an upstream that
+ * sends its headers and then stalls is cut off like one that never answers) with this service's
+ * UA, `Accept: application/json` and its failure → Response mapping. Upstream error text and
  * `error.message` never reach the client.
- *
- * The body is read here, under the same timer as the headers. It used to be handed back as a
- * `Response` with the timer already cleared, so the `.json()` every caller then awaited had no
- * deadline at all: an upstream that sent its headers and then stalled held the request open
- * for as long as it liked.
  */
 export async function fetchUpstream(
   url: string,
   init: RequestInit = {},
   timeoutMs = UPSTREAM_TIMEOUT_MS
 ): Promise<UpstreamResult> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const headers = new Headers(init.headers);
-    if (!headers.has('User-Agent')) headers.set('User-Agent', USER_AGENT);
-    if (!headers.has('Accept')) headers.set('Accept', 'application/json');
-    const response = await fetch(url, { ...init, headers, signal: controller.signal });
-    if (!response.ok) {
-      void response.body?.cancel().catch(() => undefined);
-      const status = response.status;
-      return { ok: false, status, error: json({ ok: false, error: `upstream-${status}` }, status === 429 ? 429 : 502) };
-    }
-    const text = await readBody(response, controller.signal);
-    return { ok: true, text, status: response.status };
-  } catch (error) {
-    const aborted = controller.signal.aborted || (error as { name?: string } | null)?.name === 'AbortError';
-    return aborted
-      ? { ok: false, status: null, error: json({ ok: false, error: 'upstream-timeout' }, 504) }
-      : { ok: false, status: null, error: json({ ok: false, error: 'upstream-unavailable' }, 502) };
-  } finally {
-    clearTimeout(timer);
+  const headers = new Headers(init.headers);
+  if (!headers.has('User-Agent')) headers.set('User-Agent', USER_AGENT);
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+  const result = await fetchWithTimeout(url, { ...init, headers }, timeoutMs);
+  if (result.ok) return { ok: true, text: result.text, status: result.status };
+  if (result.reason === 'status') {
+    const status = result.status;
+    return { ok: false, status, error: json({ ok: false, error: `upstream-${status}` }, status === 429 ? 429 : 502) };
   }
+  return result.reason === 'timeout'
+    ? { ok: false, status: null, error: json({ ok: false, error: 'upstream-timeout' }, 504) }
+    : { ok: false, status: null, error: json({ ok: false, error: 'upstream-unavailable' }, 502) };
 }
 
 /* ── edge cache ───────────────────────────────────────────── */
@@ -308,8 +242,10 @@ export interface HandlerArgs {
 export type Handler = (args: HandlerArgs) => Promise<Response>;
 
 /**
- * Common guard for every endpoint: GET/HEAD only (405 otherwise), same-site
- * only (403 otherwise), unexpected throws → 500 without leaking the message,
+ * Common guard for every endpoint: GET/HEAD only (405 otherwise), this origin's own page
+ * only (403 otherwise — the family's `sameOrigin`: `Sec-Fetch-Site: same-origin`, else the host
+ * of Origin, then of Referer; a request that names none is refused. The functions are a proxy
+ * for the SPA: the SPA, the Vite dev server and every Pages preview call their own `/api`), unexpected throws → 500 without leaking the message,
  * HEAD → same headers with an empty body, and `Cache-Control: no-store` on
  * whatever the handler answered — the endpoints that build their own answer
  * after `withCache` (the Overpass three, holidays) pass through here too, so
@@ -322,7 +258,7 @@ export function defineHandler(handler: Handler): (context: PagesEventContext) =>
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return json({ ok: false, error: 'method-not-allowed' }, 405, { Allow: 'GET, HEAD' });
     }
-    if (!isSameSite(request)) {
+    if (!sameOrigin(request)) {
       return json({ ok: false, error: 'forbidden' }, 403);
     }
 

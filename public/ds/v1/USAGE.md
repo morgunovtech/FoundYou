@@ -15,6 +15,12 @@ License: the layer is MIT (© Semyon Morgunov, [LICENSE](../../LICENSE) in the r
 | `base.css` | reset, body/type defaults, `.sr-only`, `.skip-link` | yes |
 | `components.css` | top bar, service mark, language switch, theme switcher, buttons (`.v4-btn`), section heads, lists, prose, footer, focus ring, `.v4-root` shell | yes |
 | `chrome.js` | the behaviour of the bar: theme, the dropdown controller, anchor navigation | yes — required with the service chrome |
+| `theme-init.js` | the theme before the first paint (`data-theme` from `theme-preference`) | yes — its text inline in `<head>`, or a copy served from the page's own origin |
+
+Next to the layer stands the **family kit**, `/kit/v1/`: the tools a service's
+CI runs (`ds-sync.mjs`, `ds-lint.mjs`, `chrome-check.mjs`) and what its
+Functions do the same way as the others' (`edge.js`). A browser never loads it
+— see «Family kit».
 
 **Not** in the layer (page-specific to s.morgunov.tech, do not expect them):
 hero, stats strip, career/ventures tables, product/use cards, /collaborate
@@ -59,18 +65,58 @@ major version — breaking changes ship as `/ds/v2/`.
 ## Theme mechanism (required)
 
 Tokens switch on a `data-theme` attribute on `<html>` (`dark` / `high-contrast`;
-absence = light). Set it **before first paint** to avoid a flash. Inline this in
-`<head>` (before the stylesheet links):
+absence = light). Set it **before first paint** to avoid a flash. The script
+that does it is a file of the layer, `theme-init.js`: it reads the choice
+(`theme-preference` in `localStorage`, the key `chrome.js` writes; `auto` when
+there is none), sets `data-theme` to the resolved theme and
+`data-theme-preference` to the choice itself, and gives a chosen theme its
+`theme-color`. Inline its text in `<head>`, before the stylesheet links:
 
+<!-- theme:snippet:start -->
 ```html
 <script>
-  (function(){var d=document.documentElement;var p='auto';try{p=localStorage.getItem('theme-preference')||'auto'}catch(e){}var t=p==='auto'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;d.setAttribute('data-theme',t);d.setAttribute('data-theme-preference',p);})();
+  (function () {
+    var d = document.documentElement;
+    var p = 'auto';
+    try { p = localStorage.getItem('theme-preference') || 'auto'; } catch (e) {}
+    var t = p === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p;
+    d.setAttribute('data-theme', t);
+    d.setAttribute('data-theme-preference', p);
+    if (p !== 'auto') {
+      var c = t === 'dark' ? '#14130f' : t === 'high-contrast' ? '#000000' : '#edeae5';
+      var m = document.querySelectorAll('meta[name="theme-color"]');
+      for (var i = 0; i < m.length; i++) m[i].setAttribute('content', c);
+    }
+  })();
 </script>
+```
+<!-- theme:snippet:end -->
+
+A page whose CSP allows scripts of its own origin only keeps a copy of the file
+instead — `ds.json` lists `ds/v1/theme-init.js`, `ds-sync.mjs` keeps it equal to
+this one (see «Family kit») — and loads it the same way, in `<head>`, before the
+stylesheets, without `defer`:
+
+```html
+<script src="/theme-init.js?v=HASH"></script>
 ```
 
 The `try/catch` matters: `localStorage` itself throws when storage is blocked
 (Chrome «block all cookies», some webviews) and an unguarded read would leave
-the page without a theme.
+the page without a theme. Nothing else goes into this script: no second
+storage key, no migration of an older one, no redirect.
+
+## Language (required for a family service)
+
+The language of a page is its address: `/` is Russian, `/en/` is English, a
+third language gets its own prefix (`/uz/`). The switch in the bar is a list of
+real links (`<a class="v4-lang-link" hreflang="en" href="/en/">`), so a crawler,
+a shared link and a visitor without JavaScript all get the language the address
+names. A page does not remember a language (no storage key), does not read
+`navigator.language` to pick one, and does not redirect from one address to
+another: the visitor chooses by following a link, and the choice is in the
+address they keep. Every address names its twins with
+`<link rel="alternate" hreflang>`; `x-default` is `/`.
 
 ## Service chrome (required for a family service)
 
@@ -141,7 +187,7 @@ look-alikes.
     </main>
 
     <footer class="v4-foot">
-      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.17.4</a></span>
+      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.19.0</a></span>
       <span class="v4-foot-privacy">Без cookies, трекеров и аналитики</span>
     </footer>
   </div>
@@ -320,8 +366,8 @@ entry reads «synced to `tokens.css` `fa7fc139`»:
  "files": {"ds/v1/tokens.css": "fa7fc139", "ds/v1/fonts.css": "64eea157"}}
 ```
 
-`scripts/ds_sync.py <manifest> --check` (or `ds-sync.mjs --check` in a Node
-project) runs offline in the consumer's CI: a file edited by hand or a
+`scripts/ds_sync.py <manifest> --check` (or, in a Node project, the kit's
+`ds-sync.mjs --check` — «Family kit») runs offline in the consumer's CI: a file edited by hand or a
 half-done sync fails it. `--write` fetches every listed file from the origin
 and updates the manifest; the consumer's `.github/workflows/ds-sync.yml` runs
 it weekly and opens a PR when anything changed, so a change here reaches
@@ -348,12 +394,93 @@ the pin was minted for, nor the current one — and that changes whenever the
 cache evicts it (measured 2026-12-02: a pin several releases old answered with
 an intermediate file, `cf-cache-status: HIT`, 40 hours old). A returning
 visitor also keeps the immutable copy in the browser until the pin moves.
-Re-pin after every change to the layer; bumping those pins is still by hand.
+Re-pin after every change to the layer. The kit's `ds-sync.mjs` does it: the
+manifest names such a file under `links` and the pages that pin it under
+`pages`, `--write` moves every `?v=` and `--check` fails on a page left behind
+(«Family kit»).
 
 A PDF rendered from HTML (WeasyPrint and the like) is a consumer too: use the
 `@media print` palette of `tokens.css` as its light theme and the same
 `@font-face` rules with absolute URLs — the renderer fetches the woff2 files
 itself.
+
+## Family kit (`/kit/v1/`)
+
+What the family's services used to keep a copy of each — and the copies had
+drifted — is written once, here. The kit has the layer's rules: no
+dependencies, a file is named with its hash (`sha1[:8]`, as a `?v=`), and a
+thing moves in only when two services have it and leaves both in the same
+change. It is served as plain text with `Access-Control-Allow-Origin: *`, and
+nothing loads it at run time: a service keeps a **copy** under a path of its
+own, listed in its `ds.json`, so the copy is checked in CI and renewed by the
+weekly sync PR like a stylesheet.
+
+| File | What it is | Where a service puts it |
+|------|------------|-------------------------|
+| `ds-sync.mjs` | keeps every copy and every `?v=` pin equal to this origin: `--check` offline in CI, `--write` in the weekly workflow | `scripts/ds-sync.mjs` |
+| `ds-lint.mjs` | the rules a stylesheet can be checked for: no shadow, gradient or radius, weights 400/500/600, no italics, sizes from the scale, caps never mono, no emoji | `scripts/ds-lint.mjs` |
+| `chrome-check.mjs` | a page's bar and footer against the snippet of «Service chrome» above, the build mark against the changelog | `scripts/chrome-check.mjs` |
+| `edge.js` | for Pages Functions and Workers: `technicalHostRedirect`, `buildOf` / `withBuild` (the `X-Build` header), `sameOrigin`, `json`, `getOrHead`, `fetchWithTimeout`, `rateLimit`, `clientIp` | `functions/_lib/edge.js` |
+
+The manifest, with every key the kit reads (all but `origin`, `root` and
+`files` are optional):
+
+```json
+{
+  "origin": "https://s.morgunov.tech",
+  "root": "public",
+  "files": {
+    "ds/v1/USAGE.md": "00000000",
+    "ds/v1/theme-init.js": "00000000",
+    "kit/v1/ds-sync.mjs": "00000000",
+    "kit/v1/edge.js": "00000000"
+  },
+  "paths": {
+    "ds/v1/theme-init.js": "public/theme-init.js",
+    "kit/v1/ds-sync.mjs": "scripts/ds-sync.mjs",
+    "kit/v1/edge.js": "functions/_lib/edge.js"
+  },
+  "links": { "ds/v1/tokens.css": "00000000", "ds/v1/chrome.js": "00000000" },
+  "pages": ["public/index.html", "public/404.html"],
+  "critical": ["index.html"],
+  "lint": { "css": ["public/styles.css"], "text": ["public/index.html"], "round": [".dot"] },
+  "chrome": { "pages": ["public/index.html"], "changelog": "CHANGELOG.md", "languages": ["ru", "en"] }
+}
+```
+
+- `files` — copies: `<root>/<file>` unless `paths` gives the file a place of
+  its own (a tool does not belong among the served files). `links` — files the
+  pages load from this origin; nothing is copied, only the pins are kept.
+  `pages` — where the `?v=` pins of both are. `critical` — pages that inline
+  the three token lines and the base rules of the first paint.
+- `lint` — the stylesheets and texts `ds-lint.mjs` reads; `sizes` adds steps
+  to the scale, `only` gives a size to exactly one selector, `round` names the
+  selectors that may be round. An exception is written here, next to its
+  reason in the service's docs, not in the tool.
+- `chrome` — the pages `chrome-check.mjs` reads. A service that draws its
+  chrome in code imports the functions (`contract`, `barFindings`,
+  `footFindings`) and hands them what it renders.
+
+```
+node scripts/ds-sync.mjs --check        # CI, offline
+node scripts/ds-sync.mjs --write        # the weekly workflow, or by hand after a release here
+node scripts/ds-lint.mjs                # CI
+node scripts/chrome-check.mjs           # CI
+```
+
+`ds-sync.mjs` renews itself: it is one of the files it syncs. The first copy
+is taken by hand — `curl -o scripts/ds-sync.mjs https://s.morgunov.tech/kit/v1/ds-sync.mjs`
+— and `--write` fills in the hashes.
+
+`edge.js` decides three things for every service, so that none decides them
+alone again. **The technical host** (`<project>.pages.dev`) is matched by its
+exact name: a copy someone deploys from the public repository keeps its own
+address. **A request «from this page»** is one whose `Sec-Fetch-Site` is
+`same-origin`, or — without that header — whose `Origin`, then `Referer`,
+names this host; a request that names nothing is refused. **The proof of a
+deploy** is the `X-Build` header, seven hex digits of the deployed commit, on
+the page a Function answers with — not a `<meta>` in the markup. What stays a
+service's own: the shape of its API answers, its edge cache, its CSP.
 
 ## Status colours (not in the layer yet)
 
@@ -383,7 +510,8 @@ script-src 'self' https://s.morgunov.tech;   (for chrome.js)
 ```
 
 (`'unsafe-inline'` only if you inline the theme script above; otherwise move it
-to a file and drop it.)
+to a file and drop it.) The kit needs no entry: a page loads nothing from
+`/kit/`.
 
 ## Minimal example
 

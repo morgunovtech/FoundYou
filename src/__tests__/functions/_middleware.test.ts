@@ -42,6 +42,18 @@ describe('_middleware: the technical host sends its pages to the site', () => {
     expect(await (await onRequest(context(`${TECHNICAL}/api/elevation?lat=1&lon=2`))).text()).toBe('page');
     expect(next).toHaveBeenCalledTimes(2);
   });
+
+  it('marks what it passes on with X-Build, the deployed commit, and only when Pages names one', async () => {
+    const next = async () => new Response('page', { headers: { 'Cache-Control': 'no-store' } });
+    const context = (env: Record<string, unknown>) => ({ request: new Request(`${SITE}/en/`), env, params: {}, next });
+    const deployed = await onRequest(context({ CF_PAGES_COMMIT_SHA: '5626B43D0F4A9C1E2B3A4D5C6E7F8091A2B3C4D5' }));
+    expect(deployed.headers.get('X-Build')).toBe('5626b43');
+    expect(deployed.headers.get('Cache-Control')).toBe('no-store');
+    expect(await deployed.text()).toBe('page');
+    // The dev server and a test have no such variable; a value that is not a commit is not shown.
+    expect((await onRequest(context({}))).headers.has('X-Build')).toBe(false);
+    expect((await onRequest(context({ CF_PAGES_COMMIT_SHA: '<script>' }))).headers.has('X-Build')).toBe(false);
+  });
 });
 
 describe('public/_routes.json', () => {

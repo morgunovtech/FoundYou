@@ -7,7 +7,8 @@
     "ds/v1/base.css": "03b78c6e",
     "ds/v1/components.css": "998bd07f",
     "ds/v1/chrome.js": "1730f2ec",
-    "ds/v1/USAGE.md": "3d2684a5",
+    "ds/v1/USAGE.md": "f6dad179",
+    "ds/v1/theme-init.js": "df0df637",
     "fonts/OFL.txt": "cc979ca3",
     "fonts/plex-mono-cyr-400.woff2": "9836f315",
     "fonts/plex-mono-cyr-500.woff2": "caa0275b",
@@ -22,6 +23,35 @@
     "fonts/plex-sans-latin-400-italic.woff2": "7a4e432a",
     "fonts/plex-sans-latin-500.woff2": "4d42c785",
     "fonts/plex-sans-latin-600.woff2": "90d9c226",
-    "fonts/plex-sans-latin-600-italic.woff2": "e24fdbeb"
+    "fonts/plex-sans-latin-600-italic.woff2": "e24fdbeb",
+    "kit/v1/ds-sync.mjs": "70eb95a1",
+    "kit/v1/ds-lint.mjs": "3b6e56d8",
+    "kit/v1/chrome-check.mjs": "807c563c",
+    "kit/v1/edge.js": "51a37059"
+  },
+  "paths": {
+    "ds/v1/theme-init.js": "public/theme-init.js",
+    "kit/v1/ds-sync.mjs": "scripts/ds-sync.mjs",
+    "kit/v1/ds-lint.mjs": "scripts/ds-lint.mjs",
+    "kit/v1/chrome-check.mjs": "scripts/chrome-check.mjs",
+    "kit/v1/edge.js": "functions/_lib/edge.js"
+  },
+  "critical": [
+    "index.html",
+    "404.html"
+  ],
+  "lint": {
+    "css": [
+      "src/styles.css"
+    ],
+    "text": [
+      "index.html",
+      "404.html",
+      "src/i18n",
+      "src/site"
+    ],
+    "only": {
+      "9px": ".fy-shot-diagram text"
+    }
   }
 }

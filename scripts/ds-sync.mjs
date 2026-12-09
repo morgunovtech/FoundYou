@@ -1,48 +1,63 @@
 #!/usr/bin/env node
 /**
- * ds-sync.mjs — keeps the vendored morgunov.tech design system equal to its origin.
+ * ds-sync.mjs — keeps a service's copy of the morgunov.tech layer equal to its origin.
+ * A file of the layer itself (https://s.morgunov.tech/kit/v1/ds-sync.mjs): a service lists it
+ * in its own manifest, so the tool arrives and is updated the way the stylesheets are.
  *
- *   public/ds/v1/*.css, chrome.js, USAGE.md   the layer, byte for byte as https://s.morgunov.tech/ds/v1/
- *                                  serves it (chrome.js drives the menus of 404.html; the app has its own)
- *   public/fonts/*.woff2, OFL.txt  IBM Plex, the same files the origin serves under /fonts/
- *   index.html, 404.html           the three critical token lines (:root, dark, high-contrast),
- *                                  minified from tokens.css so the first paint is themed, and the
- *                                  inline copies of base.css rules (body, body.v4-page, the skip
- *                                  link): a declaration both sides carry has the value of base.css
+ * `ds.json` at the service's repo root is the manifest. Every file carries the first 8 hex
+ * characters of its SHA-1 — the number the origin stamps as `?v=` (about-me-page
+ * scripts/version-stamp.py), so an entry reads «synced to tokens.css fa7fc139»:
  *
- * `ds.json` at the repo root is the manifest: every file with the first 8 hex characters of
- * its SHA-1 — the same number the origin stamps as `?v=` (about-me-page scripts/version-stamp.py),
- * so an entry reads «synced to tokens.css fa7fc139».
+ *   origin     where the files come from, https://s.morgunov.tech
+ *   root       where a copy lands by default: <root>/<file>
+ *   files      file → hash: the copies this repo keeps, byte for byte as the origin serves them
+ *   paths      optional, file → repo path: a copy that lands somewhere else
+ *              ("kit/v1/ds-sync.mjs": "scripts/ds-sync.mjs")
+ *   links      optional, file → hash: a file the pages load from the origin, with no copy here
+ *   pages      optional: the pages whose `<file>?v=<hash>` pins follow `files` and `links`
+ *              (a pin is a cache key of the origin's CDN and of the browser: a page that keeps an
+ *              old one shows an old file)
+ *   critical   optional: the pages that carry the three critical token lines (:root, dark,
+ *              high-contrast), minified from tokens.css so the first paint is themed, and inline
+ *              copies of base.css rules — a declaration both sides carry has the value of base.css
  *
- *   node scripts/ds-sync.mjs --check   offline: every file hashes as the manifest says, the critical
- *                                      lines are what tokens.css produces and the inline copies of
- *                                      base.css rules agree with it; exit 1 otherwise.
+ *   node scripts/ds-sync.mjs --check [manifest]   offline: every copy hashes as the manifest says,
+ *                                      every pin in `pages` is the manifest's hash, the critical
+ *                                      lines are what tokens.css produces; exit 1 otherwise.
  *                                      CI runs it, so a hand edit of a copy fails the build.
- *   node scripts/ds-sync.mjs --write   online: fetch every file from the origin, write what changed,
- *                                      update the manifest, regenerate the critical lines and bring the
- *                                      inline base rules to the values of base.css. The last
- *                                      line, `summary: …`, is the commit message of the weekly PR
+ *   node scripts/ds-sync.mjs --write [manifest]   online: fetch every file from the origin, write what
+ *                                      changed, update the manifest, the pins and the critical lines.
+ *                                      The last line, `summary: …`, is the title of the weekly PR
  *                                      (.github/workflows/ds-sync.yml).
  *
- * Node >= 22.13 (the `engines` field in package.json), ESM, no deps. The pure functions are
- * exported for src/__tests__/build/dsSync.test.ts; the CLI runs only when the file is executed.
+ * The manifest defaults to `ds.json` in the current directory; its directory is the repo root
+ * every path is read from. Node >= 22, ESM, no deps. The pure functions are exported for
+ * about-me-page tests/ds-sync.test.mjs; the CLI runs only when the file is executed.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
-/** The critical lines index.html and 404.html carry, in the order tokens.css declares the blocks. */
+/** The critical lines a page carries, in the order tokens.css declares the blocks. */
 export const CRITICAL_SELECTORS = [':root', '[data-theme="dark"]', '[data-theme="high-contrast"]'];
 
-/** The pages that carry the critical lines. */
-export const CRITICAL_PAGES = ['index.html', '404.html'];
-
+const TOKENS = 'ds/v1/tokens.css';
+const BASE = 'ds/v1/base.css';
 const FETCH_TIMEOUT_MS = 30_000;
 
 /** @param {Uint8Array | string} bytes */
 export function shortHash(bytes) {
   return createHash('sha1').update(bytes).digest('hex').slice(0, 8);
+}
+
+/**
+ * Where a copy lives in the service's repo: the manifest's `paths` entry, else <root>/<file>.
+ * @param {{ root: string, paths?: Record<string, string> }} manifest
+ * @param {string} file
+ */
+export function localPath(manifest, file) {
+  return manifest.paths?.[file] ?? path.posix.join(manifest.root, file);
 }
 
 /**
@@ -149,7 +164,7 @@ const INLINE_RULE = /^([^{}<>@]+)\{([^{}]*)\}$/;
  * returns the page with every declaration both sides carry set to the value of base.css,
  * plus one entry per declaration that differed. A property only the page has (the background
  * the critical subset adds to `body.v4-page`) is left alone, and so is a rule base.css lacks.
- * The page went on saying `font-size:14px;line-height:1.55` after base.css moved to 16px / 1.6:
+ * A page went on saying `font-size:14px;line-height:1.55` after base.css moved to 16px / 1.6:
  * a first paint in one size and a jump to another once the stylesheet arrived.
  * @param {string} html
  * @param {string} baseCss
@@ -207,97 +222,123 @@ export function replaceCriticalLines(html, lines, name = 'page') {
   return out.join('\n');
 }
 
+/** A pin of `file` in a page: `<file>?v=<8 hex>`, whatever stands before the path (a host, a slash). */
+function pinPattern(file) {
+  return new RegExp(`(${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\?v=)([0-9a-f]{8})(?![0-9a-f])`, 'g');
+}
+
+/**
+ * The pins of a page that do not carry the manifest's hash, one entry each.
+ * @param {string} html
+ * @param {Record<string, string>} hashes file → hash (`files` and `links` together)
+ * @returns {Array<{ file: string, pin: string, hash: string }>}
+ */
+export function stalePins(html, hashes) {
+  const out = [];
+  for (const [file, hash] of Object.entries(hashes)) {
+    for (const match of html.matchAll(pinPattern(file))) {
+      if (match[2] !== hash) out.push({ file, pin: match[2], hash });
+    }
+  }
+  return out;
+}
+
+/**
+ * The page with every pin set to the manifest's hash.
+ * @param {string} html
+ * @param {Record<string, string>} hashes
+ */
+export function replacePins(html, hashes) {
+  let out = html;
+  for (const [file, hash] of Object.entries(hashes)) out = out.replace(pinPattern(file), `$1${hash}`);
+  return out;
+}
+
 /**
  * What `--check` reports: one line per difference between the manifest and the tree, none when
  * the copy is in sync. `read` answers a repo-relative path with bytes, or null when absent.
- * @param {{ origin: string, root: string, files: Record<string, string> }} manifest
+ * @param {{ origin: string, root: string, files: Record<string, string>, paths?: Record<string, string>,
+ *   links?: Record<string, string>, pages?: string[], critical?: string[] }} manifest
  * @param {(relPath: string) => Uint8Array | null} read
  * @returns {string[]}
  */
 export function findings(manifest, read) {
   const out = [];
+  const text = (bytes) => Buffer.from(bytes).toString('utf8');
   for (const [file, expected] of Object.entries(manifest.files)) {
-    const rel = path.posix.join(manifest.root, file);
+    const rel = localPath(manifest, file);
     const bytes = read(rel);
     if (bytes === null) {
-      out.push(`${file}: missing under ${manifest.root}/ (run --write)`);
+      out.push(`${file}: missing at ${rel} (run --write)`);
       continue;
     }
     const actual = shortHash(bytes);
     if (actual !== expected)
       out.push(`${file}: manifest ${expected}, file ${actual} (run --write, or fix the manifest)`);
   }
-  const base = read(path.posix.join(manifest.root, 'ds/v1/base.css'));
+
+  const links = manifest.links ?? {};
+  const hashes = { ...manifest.files, ...links };
+  const pinned = new Set();
+  for (const page of manifest.pages ?? []) {
+    const bytes = read(page);
+    if (bytes === null) {
+      out.push(`${page}: missing`);
+      continue;
+    }
+    const html = text(bytes);
+    for (const file of Object.keys(hashes)) if (pinPattern(file).test(html)) pinned.add(file);
+    for (const stale of stalePins(html, hashes)) {
+      out.push(`${page}: ${stale.file}?v=${stale.pin}, the manifest says ${stale.hash} (run --write)`);
+    }
+  }
+  for (const file of Object.keys(links)) {
+    if (!pinned.has(file)) out.push(`${file}: in «links», but no page of «pages» pins it`);
+  }
+
+  const critical = manifest.critical ?? [];
+  if (!critical.length) return out;
+  const base = read(localPath(manifest, BASE));
   if (base !== null) {
-    const baseCss = Buffer.from(base).toString('utf8');
-    for (const page of CRITICAL_PAGES) {
+    for (const page of critical) {
       const html = read(page);
       if (html === null) continue;
-      for (const d of alignCriticalBase(Buffer.from(html).toString('utf8'), baseCss).drift) {
-        out.push(
-          `${page}: the inline ${d.selector} says ${d.prop}:${d.page}, ds/v1/base.css says ${d.base} (run --write)`
-        );
+      for (const d of alignCriticalBase(text(html), text(base)).drift) {
+        out.push(`${page}: the inline ${d.selector} says ${d.prop}:${d.page}, ${BASE} says ${d.base} (run --write)`);
       }
     }
   }
-  const tokens = read(path.posix.join(manifest.root, 'ds/v1/tokens.css'));
-  if (tokens === null) return out;
+  const tokens = read(localPath(manifest, TOKENS));
+  if (tokens === null) {
+    out.push(`«critical» needs a copy of ${TOKENS} in «files»`);
+    return out;
+  }
   let lines;
   try {
-    lines = criticalLines(Buffer.from(tokens).toString('utf8'));
+    lines = criticalLines(text(tokens));
   } catch (err) {
     out.push(err instanceof Error ? err.message : String(err));
     return out;
   }
-  for (const page of CRITICAL_PAGES) {
+  for (const page of critical) {
     const html = read(page);
     if (html === null) {
       out.push(`${page}: missing`);
       continue;
     }
-    const text = Buffer.from(html).toString('utf8');
+    const pageLines = text(html).split('\n');
     for (const selector of CRITICAL_SELECTORS) {
-      if (!text.split('\n').some((l) => l.trim() === lines[selector])) {
-        out.push(`${page}: the critical ${selector} line differs from ds/v1/tokens.css (run --write)`);
+      if (!pageLines.some((l) => l.trim() === lines[selector])) {
+        out.push(`${page}: the critical ${selector} line differs from ${TOKENS} (run --write)`);
       }
     }
   }
   return out;
 }
 
-// ── CLI ─────────────────────────────────────────────────────────────────────
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MANIFEST = path.join(ROOT, 'ds.json');
-
-function readManifest() {
-  const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
-  for (const key of ['origin', 'root', 'files']) {
-    if (!(key in manifest)) throw new Error(`ds.json: no «${key}»`);
-  }
-  return manifest;
-}
-
-/** @param {string} relPath */
-function readRepoFile(relPath) {
-  const file = path.join(ROOT, relPath);
-  return existsSync(file) ? readFileSync(file) : null;
-}
-
-function check() {
-  const problems = findings(readManifest(), readRepoFile);
-  for (const line of problems) console.error(line);
-  if (problems.length) {
-    console.error(`ds-sync: ${problems.length} difference(s) between ds.json and the tree`);
-    return 1;
-  }
-  console.log('ds-sync: the vendored design system matches ds.json');
-  return 0;
-}
-
 /**
- * The address `--write` asks the origin for. The origin serves `/ds/*` and `/fonts/*` as
- * `immutable` for a year, and its CDN keeps the copy of the plain address — the one without
+ * The address `--write` asks the origin for. The origin serves `/ds/*`, `/kit/*` and `/fonts/*`
+ * as `immutable` for a year, and its CDN keeps the copy of the plain address — the one without
  * `?v=` — across releases: measured 2026-11-25, ten hours after about-me-page v1.5.0, the same
  * `tokens.css` answered with the old bytes or the new ones depending on the edge node and the
  * `Accept-Encoding` (age 35 500 s on the stale copies), so a sync could find «no change», or
@@ -311,6 +352,32 @@ export function freshUrl(origin, file, stamp = Date.now()) {
   return `${origin}/${file}?sync=${stamp}`;
 }
 
+// ── CLI ─────────────────────────────────────────────────────────────────────
+
+function readManifest(manifestPath) {
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  for (const key of ['origin', 'root', 'files']) {
+    if (!(key in manifest)) throw new Error(`${path.basename(manifestPath)}: no «${key}»`);
+  }
+  return manifest;
+}
+
+function check(manifestPath) {
+  const root = path.dirname(manifestPath);
+  const read = (relPath) => {
+    const file = path.join(root, relPath);
+    return existsSync(file) ? readFileSync(file) : null;
+  };
+  const problems = findings(readManifest(manifestPath), read);
+  for (const line of problems) console.error(line);
+  if (problems.length) {
+    console.error(`ds-sync: ${problems.length} difference(s) between ${path.basename(manifestPath)} and the tree`);
+    return 1;
+  }
+  console.log(`ds-sync: the copy of the layer matches ${path.basename(manifestPath)}`);
+  return 0;
+}
+
 /**
  * @param {string} url
  * @returns {Promise<Uint8Array>}
@@ -321,55 +388,79 @@ async function download(url) {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-async function write() {
-  const manifest = readManifest();
+async function write(manifestPath) {
+  const root = path.dirname(manifestPath);
+  const manifest = readManifest(manifestPath);
   const changed = [];
-  for (const [file, before] of Object.entries(manifest.files)) {
-    const bytes = await download(freshUrl(manifest.origin, file));
-    const after = shortHash(bytes);
-    const target = path.join(ROOT, manifest.root, file);
-    const same = existsSync(target) && shortHash(readFileSync(target)) === after;
-    if (!same) {
-      mkdirSync(path.dirname(target), { recursive: true });
-      writeFileSync(target, bytes);
-    }
+  const note = (file, before, after, same) => {
     if (after === before && same) {
       console.log(`${file}: ${before} (unchanged)`);
     } else {
       console.log(`${file}: ${before} → ${after}`);
       changed.push(`${file} ${before}→${after}`);
-      manifest.files[file] = after;
+    }
+  };
+  for (const [file, before] of Object.entries(manifest.files)) {
+    const bytes = await download(freshUrl(manifest.origin, file));
+    const after = shortHash(bytes);
+    const target = path.join(root, localPath(manifest, file));
+    const same = existsSync(target) && shortHash(readFileSync(target)) === after;
+    if (!same) {
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, bytes);
+    }
+    note(file, before, after, same);
+    manifest.files[file] = after;
+  }
+  for (const [file, before] of Object.entries(manifest.links ?? {})) {
+    const after = shortHash(await download(freshUrl(manifest.origin, file)));
+    note(file, before, after, true);
+    manifest.links[file] = after;
+  }
+
+  const touched = [];
+  const hashes = { ...manifest.files, ...(manifest.links ?? {}) };
+  for (const page of manifest.pages ?? []) {
+    const file = path.join(root, page);
+    const html = readFileSync(file, 'utf8');
+    const next = replacePins(html, hashes);
+    if (next !== html) {
+      writeFileSync(file, next);
+      console.log(`${page}: pins moved to the manifest's hashes`);
+      touched.push(`${page} pins`);
     }
   }
   // The critical lines follow tokens.css; they are named in the summary only when no file
   // moved (a stale hand-minified line), otherwise they are a consequence of the file above.
-  const lines = criticalLines(readFileSync(path.join(ROOT, manifest.root, 'ds/v1/tokens.css'), 'utf8'));
-  const basePath = path.join(ROOT, manifest.root, 'ds/v1/base.css');
-  const baseCss = existsSync(basePath) ? readFileSync(basePath, 'utf8') : null;
-  const pages = [];
-  for (const page of CRITICAL_PAGES) {
-    const file = path.join(ROOT, page);
-    const html = readFileSync(file, 'utf8');
-    const withTokens = replaceCriticalLines(html, lines, page);
-    const next = baseCss === null ? withTokens : alignCriticalBase(withTokens, baseCss).html;
-    if (withTokens !== html) console.log(`${page}: critical token lines regenerated`);
-    if (next !== withTokens) console.log(`${page}: inline base rules brought to base.css`);
-    if (next !== html) {
-      writeFileSync(file, next);
-      pages.push(`${page} critical lines`);
+  if (manifest.critical?.length) {
+    const lines = criticalLines(readFileSync(path.join(root, localPath(manifest, TOKENS)), 'utf8'));
+    const basePath = path.join(root, localPath(manifest, BASE));
+    const baseCss = existsSync(basePath) ? readFileSync(basePath, 'utf8') : null;
+    for (const page of manifest.critical) {
+      const file = path.join(root, page);
+      const html = readFileSync(file, 'utf8');
+      const withTokens = replaceCriticalLines(html, lines, page);
+      const next = baseCss === null ? withTokens : alignCriticalBase(withTokens, baseCss).html;
+      if (withTokens !== html) console.log(`${page}: critical token lines regenerated`);
+      if (next !== withTokens) console.log(`${page}: inline base rules brought to base.css`);
+      if (next !== html) {
+        writeFileSync(file, next);
+        touched.push(`${page} critical lines`);
+      }
     }
   }
-  writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
-  const summary = changed.length ? changed : pages;
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const summary = changed.length ? changed : touched;
   console.log(`summary: ${summary.length ? summary.join(', ') : 'no change'}`);
   return 0;
 }
 
 async function main() {
-  const mode = process.argv[2];
-  if (mode === '--check') return check();
-  if (mode === '--write') return write();
-  console.error('usage: node scripts/ds-sync.mjs --check | --write');
+  const [mode, manifestArg] = process.argv.slice(2);
+  const manifestPath = path.resolve(manifestArg ?? 'ds.json');
+  if (mode === '--check') return check(manifestPath);
+  if (mode === '--write') return write(manifestPath);
+  console.error('usage: node scripts/ds-sync.mjs --check | --write [manifest, default ./ds.json]');
   return 2;
 }
 

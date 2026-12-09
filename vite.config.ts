@@ -33,16 +33,6 @@ function git(...args: string[]): string {
   }
 }
 
-/**
- * Short commit hash for the footer «build» line. Cloudflare Pages exposes the
- * commit as CF_PAGES_COMMIT_SHA; locally we ask git; anything else is `dev`.
- */
-function buildId(): string {
-  const fromCi = process.env.CF_PAGES_COMMIT_SHA;
-  if (fromCi) return fromCi.slice(0, 7);
-  return git('rev-parse', '--short=7', 'HEAD') || 'dev';
-}
-
 /** The date of the commit being built, `YYYY-MM-DD`: the footer's «обновлено» and the JSON-LD `dateModified`. */
 function buildDate(): string {
   const today = new Date().toISOString().slice(0, 10);
@@ -51,7 +41,7 @@ function buildDate(): string {
 }
 
 const PACKAGE_VERSION: string = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')).version;
-const BUILD: BuildInfo = { version: PACKAGE_VERSION, date: buildDate(), id: buildId() };
+const BUILD: BuildInfo = { version: PACKAGE_VERSION, date: buildDate() };
 
 /** Which of the three pages an HTML entry is, by its path under the root; null for 404.html. */
 const PAGE_LANGUAGES: Record<string, Language> = { 'index.html': 'ru', 'en/index.html': 'en', 'uz/index.html': 'uz' };

@@ -43,9 +43,15 @@ jobs:
       # build or run the page. `prepare:assets` below is the repository's own script.
       - run: npm ci --ignore-scripts
 
-      # The vendored design system (public/ds/v1, public/fonts, the critical token
-      # lines) hashes as ds.json says; a hand edit of a copy fails here.
+      # The vendored family layer (public/ds/v1, public/fonts, public/theme-init.js, the kit's
+      # tools in scripts/ and functions/_lib/edge.js, the critical token lines) hashes as
+      # ds.json says; a hand edit of a copy fails here.
       - run: node scripts/ds-sync.mjs --check
+
+      # The rules of the design system a stylesheet can be checked for (no shadow, gradient or
+      # radius, weights, sizes from the scale, caps never mono, no emoji): src/styles.css and
+      # the texts ds.json names under `lint`.
+      - run: node scripts/ds-lint.mjs
 
       - run: npm run lint
 

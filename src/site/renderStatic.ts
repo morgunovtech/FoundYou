@@ -25,8 +25,6 @@ export interface BuildInfo {
   version: string;
   /** The date of the commit being built, `YYYY-MM-DD`. */
   date: string;
-  /** The short commit hash: `<meta name="build">` in the head of the three pages. */
-  id: string;
 }
 
 /** 1.0.0 shipped on this day (CHANGELOG.md); the old JSON-LD claimed 2024-06-01, a date nothing was published on. */
@@ -151,7 +149,6 @@ export function renderHead(lang: Language, build: BuildInfo): string {
     ...LANGUAGES.map((other) => `<link rel="alternate" hreflang="${other}" href="${pageUrl(other)}" />`),
     `<link rel="alternate" hreflang="x-default" href="${pageUrl('ru')}" />`,
     // The deployed commit, for whoever checks a release: the footer names the version only.
-    `<meta name="build" content="${escapeHtml(build.id)}" />`,
     '',
     '<!-- Open Graph -->',
     '<meta property="og:type" content="website" />',
@@ -350,7 +347,7 @@ export function renderStaticBody(lang: Language, build: BuildInfo): string {
 
 /**
  * 404.html: one file Cloudflare Pages serves for every unknown address, in whichever of the
- * three languages `theme-init.js` puts on `<html lang>`. It carries the chrome once per language
+ * three languages `lang-404.js` puts on `<html lang>` from the address. It carries the chrome once per language
  * at the `<!-- fy:skips -->`, `<!-- fy:bars -->` and `<!-- fy:foots -->` markers; the page's own
  * rule shows the copy of the current language. The menus are driven by the layer's `chrome.js`
  * — there is no React on this page.

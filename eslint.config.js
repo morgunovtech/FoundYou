@@ -10,7 +10,18 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist', 'node_modules', 'public/**', '.claude/**']),
+  // The last four are the family kit: copies of https://s.morgunov.tech/kit/v1/* that ds-sync keeps
+  // byte for byte (ds.json), checked where they are written — about-me-page.
+  globalIgnores([
+    'dist',
+    'node_modules',
+    'public/**',
+    '.claude/**',
+    'scripts/ds-sync.mjs',
+    'scripts/ds-lint.mjs',
+    'scripts/chrome-check.mjs',
+    'functions/_lib/edge.js'
+  ]),
 
   {
     files: ['**/*.{js,mjs,cjs,ts,tsx}'],

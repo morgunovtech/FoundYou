@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { messages } from '../../i18n';
-import { LANGUAGES, localeFromPath, localePath } from '../../i18n/locale';
+import { LANGUAGES, languageOfAddress, localeFromPath, localePath } from '../../i18n/locale';
 import { DATE_PUBLISHED, escapeHtml, renderLlmsFull, renderLocalePage, renderSitemap } from '../../site/renderStatic';
 import { SITE_ORIGIN, heroCopy, siteSections, verifyCopy } from '../../site/siteContent';
 
@@ -13,7 +13,7 @@ import { SITE_ORIGIN, heroCopy, siteSections, verifyCopy } from '../../site/site
  * because there is no second copy — the test pins the renderer to the dictionary, not a file.
  */
 const template = readFileSync(path.resolve(__dirname, '../../../index.html'), 'utf8');
-const build = { version: '1.4.0', date: '2026-09-26', id: 'abc1234' };
+const build = { version: '1.4.0', date: '2026-09-26' };
 
 /** What the site monitor (TofsDevOps, SEO_MIN_TEXT_CHARS) wants to see on a page without JavaScript. */
 const MIN_NO_JS_CHARS = 400;
@@ -153,5 +153,47 @@ describe('localeFromPath', () => {
 
   it('round-trips with localePath', () => {
     for (const lang of LANGUAGES) expect(localeFromPath(localePath(lang))).toBe(lang);
+  });
+});
+
+// The family's rule (public/ds/v1/USAGE.md, «Language»): the address names the language and
+// nothing else does — no stored choice, no reading of the browser's list, no redirect.
+describe('the language of a visit', () => {
+  const root = path.resolve(__dirname, '../../..');
+  const source = (file: string) => readFileSync(path.join(root, file), 'utf8');
+
+  it('is the one the address names, on any path', () => {
+    expect(languageOfAddress('/')).toBe('ru');
+    expect(languageOfAddress('/en/')).toBe('en');
+    expect(languageOfAddress('/en')).toBe('en');
+    expect(languageOfAddress('/uz/no-such-page')).toBe('uz');
+    expect(languageOfAddress('/english/')).toBe('ru');
+    expect(languageOfAddress('/no-such-page')).toBe('ru');
+    for (const lang of LANGUAGES) expect(languageOfAddress(localePath(lang))).toBe(lang);
+  });
+
+  it('public/lang-404.js repeats the rule for the one file served under every unknown address', () => {
+    const script = source('public/lang-404.js');
+    const langOf = (pathname: string): string => {
+      const document = { documentElement: { lang: '' } };
+      new Function('location', 'document', script)({ pathname }, document);
+      return document.documentElement.lang;
+    };
+    for (const pathname of ['/', '/en/', '/en', '/uz/no-such-page', '/english/', '/no-such-page', '/404.html']) {
+      expect(langOf(pathname), pathname).toBe(languageOfAddress(pathname));
+    }
+    const notFound = source('404.html');
+    expect(notFound.indexOf('<script src="/lang-404.js"></script>')).toBeGreaterThan(-1);
+    // Before the stylesheets, so the right language block is the first thing painted.
+    expect(notFound.indexOf('/lang-404.js')).toBeLessThan(notFound.indexOf('rel="stylesheet"'));
+  });
+
+  it('nothing stores the language, reads the browser list or redirects', () => {
+    for (const file of ['src/i18n/index.tsx', 'src/i18n/locale.ts', 'public/lang-404.js', 'public/theme-init.js']) {
+      const code = source(file).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      expect(code, file).not.toMatch(/meta-data-lang|navigator\.language|location\.(replace|assign|href\s*=)/);
+    }
+    const i18n = source('src/i18n/index.tsx').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    expect(i18n).not.toMatch(/localStorage|sessionStorage/);
   });
 });

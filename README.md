@@ -57,7 +57,7 @@ The image, the file name and the rest of the metadata are not sent.
 
 **A network guard blocks telemetry.** MediaPipe Tasks Vision sends usage statistics to `odml.pa.googleapis.com` with no off switch. Two layers stop it: `src/utils/networkGuard.ts` wraps `fetch`, `XMLHttpRequest` and `sendBeacon` and drops any request from the page to another host (also on the dev server and in `vite preview`), and in production the CSP forbids the same. The page itself explains how to check this: the "How to check that the photo goes nowhere" link under the upload button.
 
-**No analytics, no cookies.** `localStorage` holds only `theme-preference` and `meta-data-lang`. Tesseract.js keeps its language data (`rus`, `eng`, about 10 MB) in IndexedDB so it is not downloaded on every visit; nothing about the user or the photo is stored there.
+**No analytics, no cookies.** `localStorage` holds only `theme-preference` (the language is the page's address: `/`, `/en/`, `/uz/`). Tesseract.js keeps its language data (`rus`, `eng`, about 10 MB) in IndexedDB so it is not downloaded on every visit; nothing about the user or the photo is stored there.
 
 **Security headers** (`public/_headers`): a CSP with no third-party host at all (`default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`), HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a Permissions-Policy that denies camera, microphone, geolocation and more, and COOP `same-origin`. For `/api/*` the headers are set in `functions/api/_geo.ts`, because `_headers` does not apply to Functions.
 
@@ -78,17 +78,20 @@ The image, the file name and the rest of the metadata are not sent.
 - **In the browser:** `exifr` (metadata), `libheif-js` (HEIC), `@mediapipe/tasks-vision` (faces and objects), `tesseract.js` (OCR), `c2pa` (Content Credentials), `jsqr` and `zxing-wasm` (codes), `maplibre-gl` (map), `@photostructure/tz-lookup` (time zone of the place).
 - **Server side:** Cloudflare Pages Functions in TypeScript (`functions/api/`), sharing helpers in `functions/api/_geo.ts` and one Overpass query in `functions/api/_overpass.ts`. Functions run on `/api/*` and on the three pages only (`public/_routes.json`); on the pages the one Function is `functions/_middleware.ts`, which sends a page on the technical host to the site and passes everything else on.
 - **Quality:** Vitest, ESLint, Prettier, a browser smoke test on `playwright-core`. GitHub Actions runs lint, typecheck, tests, build and the smoke test on every pull request and push to `main`.
-- **Design:** the morgunov.tech v1 design system, vendored into `public/ds/v1/` and synced from https://s.morgunov.tech automatically (`ds.json` lists every file with its hash, `scripts/ds-sync.mjs --check` runs in CI, `.github/workflows/ds-sync.yml` opens a PR once a week when the origin changed). The bar and the footer are the family's own (`public/ds/v1/USAGE.md`, «Service chrome»): the mark «MORGUNOV.TECH / FOUND YOU», the language and theme menus, and a footer of name · year · version; `src/__tests__/site/chrome.test.tsx` holds both the static pages and the React header to that contract. Fonts are IBM Plex Sans and Mono (© IBM Corp.) under the SIL Open Font License 1.1 (`public/fonts/OFL.txt`); the MIT license does not cover them.
+- **Design:** the morgunov.tech v1 design system, vendored into `public/ds/v1/` and synced from https://s.morgunov.tech automatically (`ds.json` lists every file with its hash, `scripts/ds-sync.mjs --check` runs in CI, `.github/workflows/ds-sync.yml` opens a PR once a week when the origin changed). The same manifest keeps the family kit — what every morgunov.tech service does the same way, written once at the origin: the theme script (`public/theme-init.js`), the sync tool itself, the style check (`scripts/ds-lint.mjs`), the bar-and-footer check (`scripts/chrome-check.mjs`) and the server helpers (`functions/_lib/edge.js`: the same-origin check, the technical-host redirect, the `X-Build` header, a fetch with a deadline). The bar and the footer are the family's own (`public/ds/v1/USAGE.md`, «Service chrome»): the mark «MORGUNOV.TECH / FOUND YOU», the language and theme menus, and a footer of name · year · version; `src/__tests__/site/chrome.test.tsx` holds both the static pages and the React header to that contract. Fonts are IBM Plex Sans and Mono (© IBM Corp.) under the SIL Open Font License 1.1 (`public/fonts/OFL.txt`); the MIT license does not cover them.
 
 ```
 src/            the app: App.tsx, components/, hooks/, utils/ (analysis and cleanup), i18n/,
                 site/ (static page text, head, JSON-LD, sitemap.xml, llms-full.txt)
-functions/      _middleware.ts: a page on the technical host redirects to the site
+functions/      _middleware.ts: a page on the technical host redirects to the site, every answer
+                carries X-Build; _lib/edge.js is the family's server helpers (vendored)
 functions/api/  Pages Functions, one file per endpoint; shared helpers in _geo.ts and _overpass.ts
-public/         _headers, _routes.json, robots.txt, llms.txt, manifest.json, theme-init.js,
+public/         _headers, _routes.json, robots.txt, llms.txt, manifest.json, theme-init.js
+                (vendored), lang-404.js,
                 design system (ds/) and fonts, images/ (the two samples and the OG cards);
                 ocr/, mediapipe/, c2pa/, zxing/ are generated by prepare:assets
-scripts/        prepare-assets.mjs, smoke.mjs and helper scripts
+scripts/        prepare-assets.mjs, smoke.mjs, helper scripts and the family's tools (ds-sync,
+                ds-lint, chrome-check — vendored)
 docs/           reference by area, ADRs and dated measurements
 ```
 
@@ -127,7 +130,7 @@ Cloudflare Pages builds and deploys from `main` through its Git integration; Fun
 - **Build output directory:** `dist`
 - **Node:** the version from `.nvmrc`; set `NODE_VERSION` if needed.
 
-The build needs internet access: `prepare:assets` downloads the MediaPipe models, which are not stored in the repository. `public/_headers` and `public/_routes.json` are copied into `dist/` as is. The footer names the release — `version` in `package.json`, the top entry of `CHANGELOG.md` — as a link to that file on GitHub; the deployed commit (`CF_PAGES_COMMIT_SHA`) is in `<meta name="build">` of the three pages.
+The build needs internet access: `prepare:assets` downloads the MediaPipe models, which are not stored in the repository. `public/_headers` and `public/_routes.json` are copied into `dist/` as is. The footer names the release — `version` in `package.json`, the top entry of `CHANGELOG.md` — as a link to that file on GitHub; the deployed commit (`CF_PAGES_COMMIT_SHA`) is the `X-Build` header of the three pages and of every `/api/*` answer (`curl -I https://foundyou.morgunov.tech/`).
 
 ## What it creates outside the repo
 
