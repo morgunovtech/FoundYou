@@ -4,17 +4,18 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { I18nProvider } from '../../i18n';
-import { LANGUAGES, LANGUAGE_STORAGE_KEY, rememberLanguage } from '../../i18n/locale';
+import { LANGUAGES, forgetStoredLanguage } from '../../i18n/locale';
 import { renderBar } from '../../site/renderStatic';
 
 /*
- * The language picked in the menu is remembered under `lang-preference` — the key the layer's
- * lang-init.js reads on `/` (public/ds/v1/USAGE.md, «Language»). On the other pages of the family
- * chrome.js writes it; here React owns the menu, so `Dropdown.tsx` writes the same key on the
- * same click: any click of an `a.v4-lang-link[hreflang]`, with the link's `hreflang`.
+ * The page stores no language (the owner, 2026-12-09): `localStorage` holds the theme and
+ * nothing else. The menu switches in place and writes nothing; on `/` the layer's lang-init.js
+ * follows the browser, and leaves there a reader who came from a page of this site
+ * (public/ds/v1/USAGE.md, «Language»). 1.12.0 wrote the pick under `lang-preference` for a day:
+ * that value is removed at start.
  */
 
-const stored = () => window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+const KEY = 'lang-preference';
 
 function renderMenu() {
   const view = render(
@@ -26,7 +27,7 @@ function renderMenu() {
   return { link, ...view };
 }
 
-describe('the language menu remembers the pick', () => {
+describe('the language menu stores nothing', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.history.replaceState(null, '', '/');
@@ -38,66 +39,67 @@ describe('the language menu remembers the pick', () => {
     document.body.innerHTML = '';
   });
 
-  it('stores nothing until a language is picked', () => {
-    const { container } = renderMenu();
-    fireEvent.click(container.querySelector('#lang-toggle') as HTMLElement);
-    expect(stored()).toBeNull();
-  });
-
-  it.each(LANGUAGES)('a click of the %s link stores its code and switches in place', (code) => {
+  it.each(LANGUAGES)('a click of the %s link switches in place and writes no key', (code) => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const { link } = renderMenu();
     fireEvent.click(link(code));
-    expect(stored()).toBe(code);
     expect(document.documentElement.lang).toBe(code);
     expect(window.location.pathname).toBe(code === 'ru' ? '/' : `/${code}/`);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(window.localStorage.length).toBe(0);
   });
 
-  it('a reader who picked English and then Russian has Russian stored: `/` stays Russian', () => {
-    const { link } = renderMenu();
-    fireEvent.click(link('en'));
-    fireEvent.click(link('ru'));
-    expect(stored()).toBe('ru');
-  });
-
-  it('a modified click (a new tab) stores the language too and is left to the browser', () => {
+  it('a modified click (a new tab) is left to the browser and writes no key', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const { link } = renderMenu();
     // `fireEvent` answers false when a handler called preventDefault: here none does.
     expect(fireEvent.click(link('uz'), { metaKey: true })).toBe(true);
-    expect(stored()).toBe('uz');
     expect(document.documentElement.lang).toBe('ru');
+    expect(setItem).not.toHaveBeenCalled();
   });
 
-  it('the links of the static copy, drawn before React mounts, store it as well', () => {
+  it('the links of the static copy, drawn before React mounts, write nothing either', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
     document.body.innerHTML = renderBar('ru');
     const link = document.body.querySelector('a.v4-lang-link[hreflang="en"]') as HTMLElement;
     link.addEventListener('click', (event) => event.preventDefault());
     fireEvent.click(link);
-    expect(stored()).toBe('en');
+    expect(setItem).not.toHaveBeenCalled();
+    // A plain link with no `rel`: the page it leads to is told where the reader came from,
+    // which is what leaves them on `/` after a click of «Русский».
+    for (const a of document.body.querySelectorAll('a.v4-lang-link')) expect(a.getAttribute('rel')).toBeNull();
   });
 
-  it('a storage that refuses does not break the switch', () => {
+  it('what 1.12.0 stored is removed at start, and the theme is left alone', () => {
+    window.localStorage.setItem(KEY, 'en');
+    window.localStorage.setItem('theme-preference', 'dark');
+    forgetStoredLanguage();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+    expect(window.localStorage.getItem('theme-preference')).toBe('dark');
+  });
+
+  it('the app removes it by itself when it starts', () => {
+    window.localStorage.setItem(KEY, 'uz');
+    window.localStorage.setItem('theme-preference', 'dark');
+    renderMenu();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+    expect(window.localStorage.getItem('theme-preference')).toBe('dark');
+  });
+
+  it('a storage that refuses does not break the start', () => {
     const real = Object.getOwnPropertyDescriptor(window, 'localStorage');
-    const setItem = vi.fn(() => {
-      throw new DOMException('refused', 'SecurityError');
+    // Safari with storage blocked throws on the property itself.
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('refused', 'SecurityError');
+      }
     });
-    Object.defineProperty(window, 'localStorage', { configurable: true, value: { setItem } });
     try {
-      const { link } = renderMenu();
-      expect(() => fireEvent.click(link('en'))).not.toThrow();
-      expect(setItem).toHaveBeenCalledWith(LANGUAGE_STORAGE_KEY, 'en');
-      expect(document.documentElement.lang).toBe('en');
-      // Safari with storage blocked throws on the property itself.
-      Object.defineProperty(window, 'localStorage', {
-        configurable: true,
-        get() {
-          throw new DOMException('refused', 'SecurityError');
-        }
-      });
-      expect(() => rememberLanguage('uz')).not.toThrow();
+      expect(() => forgetStoredLanguage()).not.toThrow();
     } finally {
       if (real) Object.defineProperty(window, 'localStorage', real);
       else Reflect.deleteProperty(window, 'localStorage');
     }
-    expect(stored()).toBeNull();
   });
 });

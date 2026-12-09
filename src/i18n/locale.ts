@@ -11,26 +11,26 @@ import type { Language } from './messages.ts';
  * «Language»), and nothing in the app reads a stored choice or the browser's list. One address
  * is nobody's choice: `/`, where a reader lands who asked for no language. There, and only
  * there, the layer's `public/ds/v1/lang-init.js` (loaded in `<head>` of the template) moves the
- * reader before the first paint to the page of the language picked in the menu, else of the
- * browser's first language the site has (since 1.12.0). `/en/` and `/uz/` are never moved from.
+ * reader before the first paint to the page of the browser's first language the site has —
+ * unless they came from a page of this site (`document.referrer`): then `/` is what they asked
+ * for. `/en/` and `/uz/` are never moved from. No language is stored (the owner, 2026-12-09):
+ * `localStorage` holds the theme and nothing else.
  */
 export const LANGUAGES: readonly Language[] = ['ru', 'en', 'uz'];
 
 /**
- * The key the language menu writes its pick under — one key for the whole family, next to
- * `theme-preference`. `lang-init.js` is its only reader, on `/`; the app never reads it.
+ * The key 1.12.0 wrote the menu's pick under, for one day (2026-12-09). Nothing here writes it
+ * any more, but the layer's `lang-init.js` still reads it — for the site that does remember —
+ * and a value left behind would hold `/` in a language the reader can no longer change.
  */
-export const LANGUAGE_STORAGE_KEY = 'lang-preference';
+const RETIRED_LANGUAGE_KEY = 'lang-preference';
 
-/**
- * Remembers the language of a clicked menu link (`Dropdown.tsx`), so `/` opens in it next time —
- * for a reader with an English browser who picked Russian, that is what keeps `/` Russian.
- */
-export function rememberLanguage(code: string): void {
+/** Removes what 1.12.0 stored, at start (`I18nProvider`). */
+export function forgetStoredLanguage(): void {
   try {
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
+    window.localStorage.removeItem(RETIRED_LANGUAGE_KEY);
   } catch {
-    // No storage (private mode, a blocked one, no window): `/` follows the browser's language.
+    // No storage (private mode, a blocked one): nothing was stored either.
   }
 }
 

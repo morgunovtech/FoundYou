@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { formatMessage, messages, type Language, type MessageKey, type MessagesMap } from './messages';
-import { languageOfAddress, localeFromPath, localePath } from './locale';
+import { forgetStoredLanguage, languageOfAddress, localeFromPath, localePath } from './locale';
 
 export type { Language, MessageKey, MessagesMap };
 export { formatMessage, messages };
@@ -33,7 +33,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLang(next);
     // The address names the language (locale.ts): an in-place switch moves the address with it,
     // so a reload or a copied link opens this language. No navigation — a loaded photo stays
-    // where it is. The pick itself is remembered by the menu (`rememberLanguage`, on the click).
+    // where it is. The pick is stored nowhere: the address is all that keeps it.
     try {
       if (typeof window !== 'undefined' && localeFromPath(window.location.pathname) !== null) {
         const { search, hash } = window.location;
@@ -49,6 +49,11 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       document.documentElement.lang = lang;
     }
   }, [lang]);
+
+  // 1.12.0 kept the language picked in the menu for a day; the page stores the theme alone.
+  useEffect(() => {
+    forgetStoredLanguage();
+  }, []);
 
   const value = useMemo<I18nContextValue>(
     () => ({

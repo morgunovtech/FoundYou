@@ -15,7 +15,8 @@
  *   the mark                    a.v4-service leads to https://s.morgunov.tech/
  *   the language switch         before the theme; every item a link with href and hreflang, one checked
  *   the themes                  light, dark, auto, high-contrast, in this order
- *   the menus                   the toggle of every dropdown has an aria-controls; every
+ *   the menus                   the toggle of every dropdown — its first child with an
+ *                               aria-controls, as chrome.js takes it — is a <button>; every
  *                               aria-controls / aria-labelledby names an id of the bar
  *   the footer                  a span with the build mark (vX.Y.Z, a link to the repository's
  *                               CHANGELOG.md on GitHub, in a new tab) and at most two links of the
@@ -49,23 +50,45 @@ export const SITE = 'https://s.morgunov.tech/';
 export const THEMES = ['light', 'dark', 'auto', 'high-contrast'];
 const BUILD_HREF = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/main\/CHANGELOG\.md$/;
 
+/** The elements HTML never closes: they hold nothing, so nothing that follows is their child. */
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+
 /**
- * The start tags of a fragment, in order: `{ tag, attrs }`. Comments, scripts and styles are
- * skipped. Enough for the chrome's markup; not an HTML parser.
+ * The start tags of a fragment, in order, each with the place in the list of the element it
+ * stands in (-1 at the top): `{ tag, attrs, parent }`. An end tag closes the nearest open
+ * element of its name; a void element and a `<… />` hold nothing. Comments, scripts and styles
+ * are skipped. Enough for the chrome's markup; not an HTML parser.
+ * @param {string} html
+ * @returns {Array<{ tag: string, attrs: Record<string, string>, parent: number }>}
+ */
+export function tree(html) {
+  const text = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '');
+  const out = [];
+  const open = [];
+  for (const m of text.matchAll(/<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)((?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>]+))?)*)\s*(\/?)>/g)) {
+    if (m[1]) {
+      const at = open.findLastIndex((i) => out[i].tag === m[1].toLowerCase());
+      if (at >= 0) open.length = at;
+      continue;
+    }
+    const attrs = {};
+    for (const a of m[3].matchAll(/([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g)) {
+      attrs[a[1].toLowerCase()] = a[2] ?? a[3] ?? a[4] ?? '';
+    }
+    const tag = m[2].toLowerCase();
+    out.push({ tag, attrs, parent: open.at(-1) ?? -1 });
+    if (!m[4] && !VOID.has(tag)) open.push(out.length - 1);
+  }
+  return out;
+}
+
+/**
+ * The start tags of a fragment, in order: `{ tag, attrs }`.
  * @param {string} html
  * @returns {Array<{ tag: string, attrs: Record<string, string> }>}
  */
 export function elements(html) {
-  const text = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '');
-  const out = [];
-  for (const m of text.matchAll(/<([a-zA-Z][\w-]*)((?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>]+))?)*)\s*\/?>/g)) {
-    const attrs = {};
-    for (const a of m[2].matchAll(/([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g)) {
-      attrs[a[1].toLowerCase()] = a[2] ?? a[3] ?? a[4] ?? '';
-    }
-    out.push({ tag: m[1].toLowerCase(), attrs });
-  }
-  return out;
+  return tree(html).map(({ tag, attrs }) => ({ tag, attrs }));
 }
 
 /** Elements as `tag.class.class`, runs of the same element collapsed and bare spans left out: the shape of the markup. */
@@ -143,12 +166,18 @@ export function barFindings(bar, contractHtml, options = {}) {
   const themes = nodes.filter((n) => 'data-theme-value' in n.attrs).map((n) => n.attrs['data-theme-value']);
   if (themes.join() !== THEMES.join()) out.push(`the themes are ${themes.join(', ') || 'none'}; the family order is ${THEMES.join(', ')}`);
 
-  // The first element of a dropdown is its toggle, and chrome.js finds the panel by the toggle's
-  // aria-controls: a dropdown whose toggle names none is skipped by the script and never opens.
-  nodes.forEach((n, i) => {
-    const toggle = nodes[i + 1];
-    if (classes(n).includes('v4-dropdown') && toggle && !toggle.attrs['aria-controls']) {
-      out.push(`the toggle of <${n.tag} class="${n.attrs.class}"> has no aria-controls: chrome.js opens a dropdown by the panel its toggle names`);
+  // chrome.js takes for the toggle of a dropdown its first child that has an aria-controls
+  // (`:scope > [aria-controls]`) and finds the panel by the id it names: a dropdown without
+  // such a child is skipped by the script and never opens, and one whose first such child is
+  // not the button gets its click handler on the wrong element.
+  tree(bar).forEach((n, i, all) => {
+    if (!classes(n).includes('v4-dropdown')) return;
+    const name = `<${n.tag} class="${n.attrs.class}">`;
+    const toggle = all.find((child) => child.parent === i && 'aria-controls' in child.attrs);
+    if (!toggle || !toggle.attrs['aria-controls']) {
+      out.push(`the toggle of ${name} has no aria-controls: chrome.js opens a dropdown by the panel its toggle names`);
+    } else if (toggle.tag !== 'button') {
+      out.push(`the toggle of ${name} is a <${toggle.tag} aria-controls="${toggle.attrs['aria-controls']}">, not its <button>: chrome.js takes the first child with an aria-controls`);
     }
   });
   const ids = new Set(nodes.map((n) => n.attrs.id).filter(Boolean));
