@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SiteFooter } from '../../components/SiteFooter';
 import { SiteHeader } from '../../components/SiteHeader';
 import { I18nProvider, messages, type Language } from '../../i18n';
-import { LANGUAGES } from '../../i18n/locale';
+import { LANGUAGES, localePath } from '../../i18n/locale';
 import {
   renderBar,
   renderFoot,
@@ -17,15 +17,18 @@ import {
 } from '../../site/renderStatic';
 import { CHANGELOG_URL } from '../../site/siteContent';
 import { ThemeProvider } from '../../theme';
+import { barFindings, contract, footFindings, skeleton, slice } from '../../../scripts/chrome-check.mjs';
 
 // The bar and the footer are the family's, the same on every morgunov.tech page. They are drawn
 // in two places here — as strings (the first paint of the three pages, and 404.html) and in
 // React — and both must be the markup of the contract: the snippet of «Service chrome» in the
 // vendored public/ds/v1/USAGE.md. A sync that brings a new contract fails this file until the
-// header follows it.
+// header follows it. The contract's rules are the family's too: scripts/chrome-check.mjs, a copy
+// of kit/v1/chrome-check.mjs kept by ds-sync. Its CLI reads pages as files; these pages are drawn
+// in code, so this test hands the functions the markup it renders.
 const root = path.resolve(__dirname, '../../..');
 const year = String(new Date().getFullYear());
-const build = { version: __VERSION__, date: `${year}-01-01`, id: 'abc1234' };
+const build = { version: __VERSION__, date: `${year}-01-01` };
 
 interface Node {
   tag: string;
@@ -76,30 +79,15 @@ function lines(html: string): string[] {
   });
 }
 
-/** Elements as `tag.class.class`, runs of the same element collapsed: the shape of the markup. */
-function skeleton(html: string): string[] {
-  const out: string[] = [];
-  for (const node of parse(html)) {
-    if (typeof node === 'string') continue;
-    const entry = [node.tag, ...(node.attrs.class ?? '').split(/\s+/).filter(Boolean)].join('.');
-    if (out[out.length - 1] !== entry) out.push(entry);
-  }
-  return out;
-}
-
-function contractSnippet(): string {
-  const usage = readFileSync(path.join(root, 'public/ds/v1/USAGE.md'), 'utf8');
-  const snippet = /<!-- chrome:snippet:start -->([\s\S]*?)<!-- chrome:snippet:end -->/.exec(usage)?.[1];
-  if (!snippet) throw new Error('public/ds/v1/USAGE.md has no chrome snippet');
-  return snippet;
-}
-
-const slice = (html: string, tag: string) => new RegExp(`<${tag}[\\s>][\\s\\S]*?</${tag}>`).exec(html)?.[0] ?? '';
+const usage = readFileSync(path.join(root, 'public/ds/v1/USAGE.md'), 'utf8');
+const contractSnippet = contract(usage);
+if (!contractSnippet) throw new Error('public/ds/v1/USAGE.md has no chrome snippet');
 
 function reactChrome(lang: Language, node: React.ReactElement): string {
-  // The provider reads the language from the address, then the browser's list; a test has no
-  // address, so the list names it.
-  vi.stubGlobal('navigator', { languages: [lang], language: lang });
+  // The provider reads the language from the address and from nothing else. The theme provider
+  // then sees a window too: an empty storage and an unstamped <html> give it `auto`.
+  vi.stubGlobal('window', { location: { pathname: localePath(lang) } });
+  vi.stubGlobal('document', { documentElement: { getAttribute: () => null } });
   return renderToStaticMarkup(
     <I18nProvider>
       <ThemeProvider>{node}</ThemeProvider>
@@ -114,8 +102,13 @@ afterEach(() => {
 describe('the family bar', () => {
   it('is the markup of the contract (USAGE.md, «Service chrome») without the optional nav', () => {
     // This page has no section navigation, and the contract says to leave the whole nav out then.
-    const contract = slice(contractSnippet(), 'header').replace(/<nav[\s\S]*?<\/nav>/, '');
-    expect(skeleton(renderBar('ru'))).toEqual(skeleton(contract));
+    const bar = slice(contractSnippet, 'header').replace(/<nav[\s\S]*?<\/nav>/, '');
+    expect(skeleton(renderBar('ru'))).toEqual(skeleton(bar));
+  });
+
+  it.each(LANGUAGES)('%s: keeps every rule of the family check (chrome-check.mjs)', (lang) => {
+    expect(barFindings(renderBar(lang), contractSnippet, { languages: [...LANGUAGES] })).toEqual([]);
+    expect(barFindings(reactChrome(lang, <SiteHeader />), contractSnippet, { languages: [...LANGUAGES] })).toEqual([]);
   });
 
   it('carries the mark, three language links and the four themes in the family order', () => {
@@ -151,12 +144,13 @@ describe('the family bar', () => {
 
 describe('the family footer', () => {
   it('is the markup of the contract', () => {
-    expect(skeleton(renderFoot('ru', build))).toEqual(skeleton(slice(contractSnippet(), 'footer')));
+    expect(skeleton(renderFoot('ru', build))).toEqual(skeleton(slice(contractSnippet, 'footer')));
+    for (const lang of LANGUAGES) expect(footFindings(renderFoot(lang, build), { version: __VERSION__ })).toEqual([]);
   });
 
   it('names the release and leads to the changelog of this repository on GitHub, in a new tab', () => {
     expect(CHANGELOG_URL).toBe('https://github.com/morgunovtech/FoundYou/blob/main/CHANGELOG.md');
-    const foot = renderFoot('ru', { version: '9.9.9', date: '2026-11-25', id: 'abc1234' });
+    const foot = renderFoot('ru', { version: '9.9.9', date: '2026-11-25' });
     expect(foot).toContain(
       `<span>morgunov.tech / found you&nbsp;· 2026&nbsp;· <a class="v4-build" href="${CHANGELOG_URL}" target="_blank" rel="noopener noreferrer">v9.9.9</a></span>`
     );
@@ -165,10 +159,10 @@ describe('the family footer', () => {
     expect(foot).not.toContain('abc1234');
   });
 
-  it('the deployed commit is in the head, not on the page', () => {
-    expect(renderHead('ru', { version: '9.9.9', date: '2026-11-25', id: 'abc1234' })).toContain(
-      '<meta name="build" content="abc1234" />'
-    );
+  it('the deployed commit is not in the page at all: X-Build of the answer names it', () => {
+    // Since 1.11.0 the proof of a deploy is the header functions/_middleware.ts sets, as on every
+    // site of the family (`curl -I`); the head no longer carries a <meta name="build">.
+    expect(renderHead('ru', { version: '9.9.9', date: '2026-11-25' })).not.toContain('name="build"');
   });
 
   it('package.json names the top entry of the changelog', () => {

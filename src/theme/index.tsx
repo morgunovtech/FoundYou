@@ -5,8 +5,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
  *  - `data-theme` on <html> carries the resolved theme (light | dark | high-contrast);
  *  - `data-theme-preference` carries the user's choice (adds `auto`);
  *  - the preference lives in localStorage under `theme-preference`.
- * The inline script in index.html stamps both attributes before first paint;
- * this provider only keeps them in sync at runtime.
+ * `public/theme-init.js` — the family's script, a copy kept by ds-sync — stamps both attributes
+ * before first paint; this provider only keeps them in sync at runtime.
  */
 export type ThemePreference = 'light' | 'dark' | 'auto' | 'high-contrast';
 export type ResolvedTheme = 'light' | 'dark' | 'high-contrast';
@@ -20,8 +20,6 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export const THEME_STORAGE_KEY = 'theme-preference';
-/** Key used by the pre-DS build of this app; values were light|dark|system|accessible. */
-const LEGACY_STORAGE_KEY = 'meta-data-theme-mode';
 
 /** Browser-chrome colour per theme — the light/dark values match the <meta name="theme-color"> tags. */
 const THEME_COLORS: Record<ResolvedTheme, string> = {
@@ -36,23 +34,11 @@ function isPreference(value: unknown): value is ThemePreference {
   return typeof value === 'string' && (PREFERENCES as readonly string[]).includes(value);
 }
 
-function migrateLegacy(value: string | null): ThemePreference | null {
-  if (value === 'system') return 'auto';
-  if (value === 'accessible') return 'high-contrast';
-  return isPreference(value) ? value : null;
-}
-
 function readStoredPreference(): ThemePreference {
   if (typeof window === 'undefined') return 'auto';
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (isPreference(stored)) return stored;
-    const legacy = migrateLegacy(window.localStorage.getItem(LEGACY_STORAGE_KEY));
-    if (legacy) {
-      window.localStorage.setItem(THEME_STORAGE_KEY, legacy);
-      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
-      return legacy;
-    }
   } catch {
     // Storage blocked (private mode, "block all cookies"): fall through to the stamped attribute.
   }

@@ -8,11 +8,18 @@ public/zxing
 # Vendored design system, synced by copying from about-me-page.
 public/ds
 package-lock.json
-# Page templates and the pre-paint script: served as written, and the critical inline
-# lines of the two pages are written by scripts/ds-sync.mjs.
+# Page templates: served as written, and the critical inline lines of the two pages are
+# written by scripts/ds-sync.mjs.
 index.html
 404.html
+# The family kit: copies of https://s.morgunov.tech/kit/v1/* kept by scripts/ds-sync.mjs, byte
+# for byte (ds.json names each with its hash and writes itself), and the 404 page's own script.
+ds.json
 public/theme-init.js
+scripts/ds-sync.mjs
+scripts/ds-lint.mjs
+scripts/chrome-check.mjs
+functions/_lib/edge.js
 # Records, kept as written: the dated reports and the ADRs.
 docs/*-20[0-9][0-9]-[0-9][0-9]-[0-9][0-9].md
 docs/adr

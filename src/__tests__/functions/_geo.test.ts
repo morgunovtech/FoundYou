@@ -9,12 +9,12 @@ import {
   fetchUpstream,
   getPosition,
   haversine,
-  isSameSite,
   json,
   parseCoord,
   round4,
   withCache
 } from '../../../functions/api/_geo';
+import { sameOrigin } from '../../../functions/_lib/edge.js';
 import {
   BASE,
   SAME_ORIGIN,
@@ -150,41 +150,41 @@ describe('json', () => {
   });
 });
 
-describe('isSameSite', () => {
+describe('sameOrigin (the vendored family guard, as this service needs it)', () => {
   const request = (headers: Record<string, string>) => new Request(`${BASE}/api/x`, { headers });
 
   it('trusts Sec-Fetch-Site when present, and only same-origin passes', () => {
-    expect(isSameSite(request({ 'Sec-Fetch-Site': 'same-origin' }))).toBe(true);
+    expect(sameOrigin(request({ 'Sec-Fetch-Site': 'same-origin' }))).toBe(true);
     // Another host under the same registrable domain has no business calling our /api: the SPA,
     // the dev server and every Pages preview are same-origin with their own Functions.
-    expect(isSameSite(request({ 'Sec-Fetch-Site': 'same-site' }))).toBe(false);
-    expect(isSameSite(request({ 'Sec-Fetch-Site': 'cross-site' }))).toBe(false);
-    expect(isSameSite(request({ 'Sec-Fetch-Site': 'none' }))).toBe(false);
+    expect(sameOrigin(request({ 'Sec-Fetch-Site': 'same-site' }))).toBe(false);
+    expect(sameOrigin(request({ 'Sec-Fetch-Site': 'cross-site' }))).toBe(false);
+    expect(sameOrigin(request({ 'Sec-Fetch-Site': 'none' }))).toBe(false);
   });
 
   it('a same-site Sec-Fetch-Site is not rescued by a same-host Origin', () => {
-    expect(isSameSite(request({ 'Sec-Fetch-Site': 'same-site', Origin: BASE }))).toBe(false);
+    expect(sameOrigin(request({ 'Sec-Fetch-Site': 'same-site', Origin: BASE }))).toBe(false);
   });
 
   it('Sec-Fetch-Site wins over a same-host Origin', () => {
-    expect(isSameSite(request({ 'Sec-Fetch-Site': 'cross-site', Origin: BASE }))).toBe(false);
+    expect(sameOrigin(request({ 'Sec-Fetch-Site': 'cross-site', Origin: BASE }))).toBe(false);
   });
 
   it('falls back to Origin, then Referer', () => {
-    expect(isSameSite(request({ Origin: BASE }))).toBe(true);
-    expect(isSameSite(request({ Origin: 'https://evil.example' }))).toBe(false);
-    expect(isSameSite(request({ Referer: `${BASE}/some/page` }))).toBe(true);
-    expect(isSameSite(request({ Referer: 'https://evil.example/page' }))).toBe(false);
+    expect(sameOrigin(request({ Origin: BASE }))).toBe(true);
+    expect(sameOrigin(request({ Origin: 'https://evil.example' }))).toBe(false);
+    expect(sameOrigin(request({ Referer: `${BASE}/some/page` }))).toBe(true);
+    expect(sameOrigin(request({ Referer: 'https://evil.example/page' }))).toBe(false);
     // A malformed Origin is ignored and Referer decides.
-    expect(isSameSite(request({ Origin: 'not a url', Referer: `${BASE}/` }))).toBe(true);
+    expect(sameOrigin(request({ Origin: 'not a url', Referer: `${BASE}/` }))).toBe(true);
   });
 
   it('a bad Origin is not rescued by a good Referer', () => {
-    expect(isSameSite(request({ Origin: 'https://evil.example', Referer: `${BASE}/` }))).toBe(false);
+    expect(sameOrigin(request({ Origin: 'https://evil.example', Referer: `${BASE}/` }))).toBe(false);
   });
 
   it('refuses when nothing identifies the caller', () => {
-    expect(isSameSite(request({}))).toBe(false);
+    expect(sameOrigin(request({}))).toBe(false);
   });
 });
 

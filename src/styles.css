@@ -938,8 +938,8 @@
 }
 
 .fy-map .maplibregl-ctrl-attrib {
-  font-family: var(--v4-mono);
-  font-size: 9px;
+  font-family: var(--v4-sans);
+  font-size: var(--v4-label-size);
   background: var(--v4-paper);
   border-radius: 0;
 }

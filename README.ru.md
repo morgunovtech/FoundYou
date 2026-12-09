@@ -57,7 +57,7 @@
 
 **Сетевой страж блокирует телеметрию.** MediaPipe Tasks Vision отправляет статистику использования на `odml.pa.googleapis.com`, и выключить это нельзя. Её останавливают два слоя: `src/utils/networkGuard.ts` оборачивает `fetch`, `XMLHttpRequest` и `sendBeacon` и отбрасывает любой запрос со страницы к чужому хосту (в том числе на dev-сервере и в `vite preview`), а в продакшене то же запрещает CSP. Как проверить это самому, объясняет сама страница: ссылка «Как проверить, что фото никуда не уходит» под кнопкой загрузки.
 
-**Без аналитики и cookies.** В `localStorage` хранятся только `theme-preference` и `meta-data-lang`. Tesseract.js держит языковые данные (`rus`, `eng`, около 10 МБ) в IndexedDB, чтобы не скачивать их при каждом визите; ничего о пользователе или фото там не хранится.
+**Без аналитики и cookies.** В `localStorage` хранится только `theme-preference` (язык — это адрес страницы: `/`, `/en/`, `/uz/`). Tesseract.js держит языковые данные (`rus`, `eng`, около 10 МБ) в IndexedDB, чтобы не скачивать их при каждом визите; ничего о пользователе или фото там не хранится.
 
 **Заголовки безопасности** (`public/_headers`): CSP без единого стороннего хоста (`default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`), HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, Permissions-Policy, которая запрещает камеру, микрофон, геолокацию и другое, и COOP `same-origin`. Для `/api/*` заголовки ставятся в `functions/api/_geo.ts`, потому что `_headers` на Functions не действует.
 
@@ -78,17 +78,20 @@
 - **В браузере:** `exifr` (метаданные), `libheif-js` (HEIC), `@mediapipe/tasks-vision` (лица и объекты), `tesseract.js` (OCR), `c2pa` (Content Credentials), `jsqr` и `zxing-wasm` (коды), `maplibre-gl` (карта), `@photostructure/tz-lookup` (часовой пояс места).
 - **Серверная часть:** Cloudflare Pages Functions на TypeScript (`functions/api/`) с общими помощниками в `functions/api/_geo.ts` и одним запросом Overpass в `functions/api/_overpass.ts`. Functions запускаются только на `/api/*` и на трёх страницах (`public/_routes.json`); на страницах это одна функция, `functions/_middleware.ts`: страницу на техническом адресе она отправляет на сайт, остальное пропускает дальше.
 - **Качество:** Vitest, ESLint, Prettier, браузерный smoke-тест на `playwright-core`. GitHub Actions запускает линтер, проверку типов, тесты, сборку и smoke-тест на каждый пул-реквест и пуш в `main`.
-- **Дизайн:** дизайн-система morgunov.tech v1, скопированная в `public/ds/v1/` и синхронизируемая с https://s.morgunov.tech автоматически (`ds.json` перечисляет каждый файл с его хешем, `scripts/ds-sync.mjs --check` работает в CI, `.github/workflows/ds-sync.yml` раз в неделю открывает PR, когда источник изменился). Шапка и подвал — общие для семейства (`public/ds/v1/USAGE.md`, «Service chrome»): знак «MORGUNOV.TECH / FOUND YOU», меню языка и темы, подвал «название · год · версия»; `src/__tests__/site/chrome.test.tsx` держит по этому контракту и статические страницы, и шапку на React. Шрифты — IBM Plex Sans и Mono (© IBM Corp.) под SIL Open Font License 1.1 (`public/fonts/OFL.txt`); лицензия MIT на них не распространяется.
+- **Дизайн:** дизайн-система morgunov.tech v1, скопированная в `public/ds/v1/` и синхронизируемая с https://s.morgunov.tech автоматически (`ds.json` перечисляет каждый файл с его хешем, `scripts/ds-sync.mjs --check` работает в CI, `.github/workflows/ds-sync.yml` раз в неделю открывает PR, когда источник изменился). Тот же список держит общий слой семейства — то, что каждый сервис morgunov.tech делает одинаково и что написано один раз в источнике: скрипт темы (`public/theme-init.js`), сам инструмент синхронизации, проверку стилей (`scripts/ds-lint.mjs`), проверку шапки и подвала (`scripts/chrome-check.mjs`) и серверные помощники (`functions/_lib/edge.js`: проверка своего источника запроса, перенаправление с технического адреса, заголовок `X-Build`, запрос с ограничением по времени). Шапка и подвал — общие для семейства (`public/ds/v1/USAGE.md`, «Service chrome»): знак «MORGUNOV.TECH / FOUND YOU», меню языка и темы, подвал «название · год · версия»; `src/__tests__/site/chrome.test.tsx` держит по этому контракту и статические страницы, и шапку на React. Шрифты — IBM Plex Sans и Mono (© IBM Corp.) под SIL Open Font License 1.1 (`public/fonts/OFL.txt`); лицензия MIT на них не распространяется.
 
 ```
 src/            приложение: App.tsx, components/, hooks/, utils/ (анализ и очистка), i18n/,
                 site/ (статический текст страницы, head, JSON-LD, sitemap.xml, llms-full.txt)
-functions/      _middleware.ts: страница на техническом адресе перенаправляется на сайт
+functions/      _middleware.ts: страница на техническом адресе перенаправляется на сайт, каждый
+                ответ несёт X-Build; _lib/edge.js — серверные помощники семейства (копия)
 functions/api/  Pages Functions, по файлу на эндпоинт; общие помощники в _geo.ts и _overpass.ts
-public/         _headers, _routes.json, robots.txt, llms.txt, manifest.json, theme-init.js,
+public/         _headers, _routes.json, robots.txt, llms.txt, manifest.json, theme-init.js
+                (копия), lang-404.js,
                 дизайн-система (ds/) и шрифты, images/ (два примера и OG-карточки);
                 ocr/, mediapipe/, c2pa/, zxing/ генерирует prepare:assets
-scripts/        prepare-assets.mjs, smoke.mjs и вспомогательные скрипты
+scripts/        prepare-assets.mjs, smoke.mjs, вспомогательные скрипты и инструменты семейства
+                (ds-sync, ds-lint, chrome-check — копии)
 docs/           справка по частям, ADR и датированные замеры
 ```
 
@@ -127,7 +130,7 @@ Cloudflare Pages собирает и выкладывает `main` через и
 - **Build output directory:** `dist`
 - **Node:** версия из `.nvmrc`; при необходимости задайте `NODE_VERSION`.
 
-Сборке нужен доступ в интернет: `prepare:assets` скачивает модели MediaPipe, которых нет в репозитории. `public/_headers` и `public/_routes.json` копируются в `dist/` как есть. В подвале — релиз: `version` из `package.json`, верхняя запись `CHANGELOG.md`, ссылкой на этот файл на GitHub; выложенный коммит (`CF_PAGES_COMMIT_SHA`) записан в `<meta name="build">` трёх страниц.
+Сборке нужен доступ в интернет: `prepare:assets` скачивает модели MediaPipe, которых нет в репозитории. `public/_headers` и `public/_routes.json` копируются в `dist/` как есть. В подвале — релиз: `version` из `package.json`, верхняя запись `CHANGELOG.md`, ссылкой на этот файл на GitHub; выложенный коммит (`CF_PAGES_COMMIT_SHA`) — заголовок `X-Build` трёх страниц и каждого ответа `/api/*` (`curl -I https://foundyou.morgunov.tech/`).
 
 ## Что проект создаёт снаружи
 
