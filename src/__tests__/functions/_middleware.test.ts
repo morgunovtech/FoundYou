@@ -78,6 +78,7 @@ describe('public/_routes.json', () => {
     for (const pathname of [
       '/assets/index-abc123.js',
       '/ds/v1/tokens.css',
+      '/ds/v1/lang-init.js',
       '/fonts/plex-sans-latin-400.woff2',
       '/ocr/tesseract-core/7.0.0/tesseract-core.wasm',
       '/images/demo.jpg',

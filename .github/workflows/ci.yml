@@ -19,6 +19,21 @@ concurrency:
 # Actions are pinned to full commit SHAs with the tag in the trailing comment; the
 # github-actions entry in .github/dependabot.yml keeps the SHAs current.
 jobs:
+  # No token in the commits of the push or the pull request: gitleaks, the steps written once
+  # in morgunovtech/ci (a composite action, so the job keeps its own name here). Not a
+  # required check.
+  secrets:
+    name: secrets
+    # The action lists the PR's commits through the API; the default token cannot read pull
+    # requests.
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: morgunovtech/ci/secrets@4ba4842bcc6294ce589d7c1e0a16e1c19c1bf509 # v0.2.0
+
   verify:
     name: lint · typecheck · test · build
     runs-on: ubuntu-latest

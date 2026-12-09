@@ -14,8 +14,9 @@ License: the layer is MIT (© Semyon Morgunov, [LICENSE](../../LICENSE) in the r
 | `fonts.css` | `@font-face` for IBM Plex Sans (400/500/600, italic 400/600) + Mono (400/500) | yes |
 | `base.css` | reset, body/type defaults, `.sr-only`, `.skip-link` | yes |
 | `components.css` | top bar, service mark, language switch, theme switcher, buttons (`.v4-btn`), section heads, lists, prose, footer, focus ring, `.v4-root` shell | yes |
-| `chrome.js` | the behaviour of the bar: theme, the dropdown controller, anchor navigation | yes — required with the service chrome |
+| `chrome.js` | the behaviour of the bar: theme, the dropdown controller, the language picked in the menu (`lang-preference`), anchor navigation | yes — required with the service chrome |
 | `theme-init.js` | the theme before the first paint (`data-theme` from `theme-preference`) | yes — its text inline in `<head>`, or a copy served from the page's own origin |
+| `lang-init.js` | the language of `/`: the one picked in the menu (`lang-preference`), else the browser's — see «Language» | yes, on the page at `/` of a site with more than one language — a copy served from the page's own origin |
 
 Next to the layer stands the **family kit**, `/kit/v1/`: the tools a service's
 CI runs (`ds-sync.mjs`, `ds-lint.mjs`, `chrome-check.mjs`) and what its
@@ -98,13 +99,14 @@ this one (see «Family kit») — and loads it the same way, in `<head>`, before
 stylesheets, without `defer`:
 
 ```html
-<script src="/theme-init.js?v=HASH"></script>
+<script data-cfasync="false" src="/ds/v1/theme-init.js?v=HASH"></script>
 ```
 
 The `try/catch` matters: `localStorage` itself throws when storage is blocked
 (Chrome «block all cookies», some webviews) and an unguarded read would leave
 the page without a theme. Nothing else goes into this script: no second
-storage key, no migration of an older one, no redirect.
+storage key, no migration of an older one, no redirect (the language has a
+script of its own — see «Language»).
 
 ## Language (required for a family service)
 
@@ -112,11 +114,45 @@ The language of a page is its address: `/` is Russian, `/en/` is English, a
 third language gets its own prefix (`/uz/`). The switch in the bar is a list of
 real links (`<a class="v4-lang-link" hreflang="en" href="/en/">`), so a crawler,
 a shared link and a visitor without JavaScript all get the language the address
-names. A page does not remember a language (no storage key), does not read
-`navigator.language` to pick one, and does not redirect from one address to
-another: the visitor chooses by following a link, and the choice is in the
-address they keep. Every address names its twins with
-`<link rel="alternate" hreflang>`; `x-default` is `/`.
+names. Every address names its twins with `<link rel="alternate" hreflang>`;
+`x-default` is `/`.
+
+One address is not anyone's choice — `/`, where a reader lands who asked for no
+language. There, and only there, `lang-init.js` moves the reader to the page in
+their language (owner, 2026-12-09: a reader with an English browser must not be
+met in Russian):
+
+1. the language they picked in the menu — the `lang-preference` key of
+   `localStorage`, written by `chrome.js` on a click of a `.v4-lang-link` (its
+   `hreflang`); a reader who picked Russian stays on `/`;
+2. else the first language of the browser (`navigator.languages`) the page has
+   an `hreflang` line for;
+3. else nothing: `/` is the `x-default`.
+
+`/en/` and `/uz/` are never moved from — a link to a language page opens that
+language. A crawler and a driven browser (`navigator.webdriver`, a bot's
+user agent) are not moved either: a search engine renders pages with an English
+browser and must find the Russian page at `/`. The move is `location.replace`,
+keeps the query and the hash, and happens before the first paint — load the
+script in `<head>`, after the `hreflang` lines it reads, without `defer`:
+
+```html
+<script data-cfasync="false" src="/ds/v1/lang-init.js?v=HASH"></script>
+```
+
+A service keeps a copy (`ds.json` lists `ds/v1/lang-init.js`, as it does
+`theme-init.js`) at the layer's own place, `<root>/ds/v1/lang-init.js`:
+`ds-sync.mjs` keeps a pin written as `ds/v1/<file>?v=`, and the pin is what
+tells a cache the file changed. Do not move the copy with `paths`: at a shorter
+address it has no pin `ds-sync` follows, so it must then be served
+`Cache-Control: no-cache` — the same holds for `theme-init.js`.
+`data-cfasync="false"` keeps Cloudflare's Rocket Loader, should
+it ever be switched on, from putting the move off. The page at `/` loads it; a
+template that also serves `/en/` may carry the tag — the script returns at once
+on any other address. `lang-preference` is the one key for the language in the
+whole family, next to `theme-preference`; a page with a menu of its own (not
+`chrome.js`) writes the same key on the same click. A page that lists what it
+stores names both keys.
 
 ## Service chrome (required for a family service)
 
@@ -187,11 +223,11 @@ look-alikes.
     </main>
 
     <footer class="v4-foot">
-      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.19.0</a></span>
+      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.20.0</a></span>
       <span class="v4-foot-privacy">Без cookies, трекеров и аналитики</span>
     </footer>
   </div>
-  <script defer src="https://s.morgunov.tech/ds/v1/chrome.js?v=1730f2ec"></script>
+  <script defer src="https://s.morgunov.tech/ds/v1/chrome.js?v=ba57f476"></script>
 </body>
 ```
 <!-- chrome:snippet:end -->
@@ -421,6 +457,7 @@ weekly sync PR like a stylesheet.
 | `ds-lint.mjs` | the rules a stylesheet can be checked for: no shadow, gradient or radius, weights 400/500/600, no italics, sizes from the scale, caps never mono, no emoji | `scripts/ds-lint.mjs` |
 | `chrome-check.mjs` | a page's bar and footer against the snippet of «Service chrome» above, the build mark against the changelog | `scripts/chrome-check.mjs` |
 | `edge.js` | for Pages Functions and Workers: `technicalHostRedirect`, `buildOf` / `withBuild` (the `X-Build` header), `sameOrigin`, `json`, `getOrHead`, `fetchWithTimeout`, `rateLimit`, `clientIp` | `functions/_lib/edge.js` |
+| `locale-page.js` | for the Pages Function of a language page (`/en/`, `/uz/`): the page at `/` with the `<head>` of that language — `<html lang>`, title, description, canonical, the `og:` and `twitter:` tags, the JSON-LD `description` — for readers that run no script (link previews, search engines, AI assistants). `pageIn(page)` is the Function; `localePage(html, page, rules)` is what a service's test runs over its page (`missing` names a tag the page lost); the words of the body stay in the service, handed over as `rules` | `functions/_lib/locale-page.js` |
 
 The manifest, with every key the kit reads (all but `origin`, `root` and
 `files` are optional):
@@ -431,18 +468,22 @@ The manifest, with every key the kit reads (all but `origin`, `root` and
   "root": "public",
   "files": {
     "ds/v1/USAGE.md": "00000000",
+    "ds/v1/base.css": "00000000",
+    "ds/v1/lang-init.js": "00000000",
     "ds/v1/theme-init.js": "00000000",
+    "ds/v1/tokens.css": "00000000",
     "kit/v1/ds-sync.mjs": "00000000",
-    "kit/v1/edge.js": "00000000"
+    "kit/v1/edge.js": "00000000",
+    "kit/v1/locale-page.js": "00000000"
   },
   "paths": {
-    "ds/v1/theme-init.js": "public/theme-init.js",
     "kit/v1/ds-sync.mjs": "scripts/ds-sync.mjs",
-    "kit/v1/edge.js": "functions/_lib/edge.js"
+    "kit/v1/edge.js": "functions/_lib/edge.js",
+    "kit/v1/locale-page.js": "functions/_lib/locale-page.js"
   },
-  "links": { "ds/v1/tokens.css": "00000000", "ds/v1/chrome.js": "00000000" },
+  "links": { "ds/v1/components.css": "00000000", "ds/v1/chrome.js": "00000000" },
   "pages": ["public/index.html", "public/404.html"],
-  "critical": ["index.html"],
+  "critical": ["public/index.html"],
   "lint": { "css": ["public/styles.css"], "text": ["public/index.html"], "round": [".dot"] },
   "chrome": { "pages": ["public/index.html"], "changelog": "CHANGELOG.md", "languages": ["ru", "en"] }
 }
@@ -452,7 +493,12 @@ The manifest, with every key the kit reads (all but `origin`, `root` and
   its own (a tool does not belong among the served files). `links` — files the
   pages load from this origin; nothing is copied, only the pins are kept.
   `pages` — where the `?v=` pins of both are. `critical` — pages that inline
-  the three token lines and the base rules of the first paint.
+  the three token lines and the base rules of the first paint. The lines are
+  made from the repo's own copy of `tokens.css`, so `critical` needs
+  `ds/v1/tokens.css` in `files` (a pin in `links` is not a copy), and
+  `ds/v1/base.css` there too for the inline base rules to follow it. A path
+  of `pages`, `critical`, `lint` and `chrome` is written from the manifest's
+  folder, the repo root — `root` places the copies only.
 - `lint` — the stylesheets and texts `ds-lint.mjs` reads; `sizes` adds steps
   to the scale, `only` gives a size to exactly one selector, `round` names the
   selectors that may be round. An exception is written here, next to its
@@ -501,17 +547,32 @@ filled surface in the system is the primary button).
 
 ## Consumer Content-Security-Policy
 
-If your service sends a CSP, allow the DS origin for styles and fonts:
+If your service sends a CSP, allow the DS origin for styles, fonts and
+`chrome.js`:
 
 ```
-style-src 'self' 'unsafe-inline' https://s.morgunov.tech;
-font-src  'self' https://s.morgunov.tech;
-script-src 'self' https://s.morgunov.tech;   (for chrome.js)
+style-src  'self' https://s.morgunov.tech;
+font-src   'self' https://s.morgunov.tech;
+script-src 'self' https://s.morgunov.tech;
 ```
 
-(`'unsafe-inline'` only if you inline the theme script above; otherwise move it
-to a file and drop it.) The kit needs no entry: a page loads nothing from
-`/kit/`.
+`style-src` takes `'unsafe-inline'` only when the page inlines styles — the
+critical token lines of the first paint. That word does nothing for a script:
+under this `script-src` the inline theme script of «Theme mechanism» is
+blocked and the page gets no `data-theme`. Two ways, and the first is the
+family's:
+
+- **the script as a file** — the copy of `theme-init.js` that `ds.json` lists,
+  loaded from the page's own origin (`<script data-cfasync="false" src="/ds/v1/theme-init.js?v=HASH">`,
+  in `<head>`, before the stylesheets, without `defer`); `'self'` covers it;
+- **the script inline, by its hash** — `script-src 'self' 'sha256-…'
+  https://s.morgunov.tech`, where the hash is of the exact text between
+  `<script>` and `</script>` as the page carries it, indentation included
+  (`openssl dgst -sha256 -binary | openssl base64`). It changes with every
+  character of the script, so the policy and the page move together.
+
+Never `'unsafe-inline'` in `script-src`. The kit needs no entry: a page loads
+nothing from `/kit/`.
 
 ## Minimal example
 
