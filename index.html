@@ -42,6 +42,13 @@
       .v4-page .skip-link:focus{top:8px}
     </style>
 
+    <!-- The language of «/»: the family's script (a copy of ds/v1/lang-init.js of s.morgunov.tech,
+         kept by scripts/ds-sync.mjs; never edited here). On «/» only, it moves a reader to the page
+         of the language picked in the menu («lang-preference»), else of the browser's first
+         language the hreflang lines above name; /en/ and /uz/ are never moved from. After those
+         lines, before the stylesheets, without defer: the move happens before the first paint. -->
+    <script data-cfasync="false" src="/ds/v1/lang-init.js?v=dev"></script>
+
     <!-- Theme before first paint: the family's script, a copy of ds/v1/theme-init.js of
          s.morgunov.tech kept by scripts/ds-sync.mjs (ds.json). Never edited here. -->
     <script src="/theme-init.js"></script>

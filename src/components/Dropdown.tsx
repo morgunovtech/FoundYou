@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
+import { rememberLanguage } from '../i18n/locale';
 
 /**
  * The family dropdown (`.v4-dropdown`): a toggle button and a panel of `menuitemradio` items —
@@ -13,7 +14,8 @@ import clsx from 'clsx';
  * - ArrowUp / ArrowDown / Home / End move between items; Escape, a click outside, focus leaving
  *   and a pick all close it, and a pick or Escape hands focus back to the toggle;
  * - a focus the script put on the toggle after a pointer action carries `data-pointer-focus`
- *   (no ring: the visitor has just clicked there); any key press takes the mark off.
+ *   (no ring: the visitor has just clicked there); any key press takes the mark off;
+ * - a click of a language link stores its language under `lang-preference`.
  */
 export interface DropdownItem {
   value: string;
@@ -59,6 +61,14 @@ if (typeof document !== 'undefined') {
     },
     true
   );
+  // The language picked in the menu is remembered, as chrome.js does it: any click of a language
+  // link — plain (the in-place switch below) or modified (a new tab) — writes the link's
+  // `hreflang` under `lang-preference`, the key `lang-init.js` reads on `/`.
+  document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest('a.v4-lang-link[hreflang]') : null;
+    const code = link?.getAttribute('hreflang');
+    if (code) rememberLanguage(code);
+  });
 }
 
 export const Dropdown: React.FC<DropdownProps> = ({

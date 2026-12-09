@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { messages } from '../../i18n';
-import { LANGUAGES, languageOfAddress, localeFromPath, localePath } from '../../i18n/locale';
+import { LANGUAGES, LANGUAGE_STORAGE_KEY, languageOfAddress, localeFromPath, localePath } from '../../i18n/locale';
 import { DATE_PUBLISHED, escapeHtml, renderLlmsFull, renderLocalePage, renderSitemap } from '../../site/renderStatic';
 import { SITE_ORIGIN, heroCopy, siteSections, verifyCopy } from '../../site/siteContent';
 
@@ -156,11 +156,14 @@ describe('localeFromPath', () => {
   });
 });
 
-// The family's rule (public/ds/v1/USAGE.md, «Language»): the address names the language and
-// nothing else does — no stored choice, no reading of the browser's list, no redirect.
+// The family's rule (public/ds/v1/USAGE.md, «Language»): the address names the language of a
+// page. One address is nobody's choice — `/` — and there the layer's lang-init.js moves a reader
+// to the language picked in the menu, else the browser's. The script is tested at its origin;
+// here: the pages load it where it can work, and nothing else stores, reads or moves.
 describe('the language of a visit', () => {
   const root = path.resolve(__dirname, '../../..');
   const source = (file: string) => readFileSync(path.join(root, file), 'utf8');
+  const code = (file: string) => source(file).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
 
   it('is the one the address names, on any path', () => {
     expect(languageOfAddress('/')).toBe('ru');
@@ -188,12 +191,39 @@ describe('the language of a visit', () => {
     expect(notFound.indexOf('/lang-404.js')).toBeLessThan(notFound.indexOf('rel="stylesheet"'));
   });
 
-  it('nothing stores the language, reads the browser list or redirects', () => {
+  it.each(LANGUAGES)('%s: the page loads lang-init.js in <head>, after the hreflang lines it reads', (lang) => {
+    const html = renderLocalePage(template, lang, build);
+    const tags = html.match(/<script\b[^>]*lang-init\.js[^>]*>/g) ?? [];
+    // No `defer`, `async` or `type="module"`: the move happens before the first paint. `?v=dev`
+    // becomes the file's hash in the build (dsVersionStamp).
+    expect(tags).toEqual(['<script data-cfasync="false" src="/ds/v1/lang-init.js?v=dev">']);
+    const at = html.indexOf(tags[0] ?? 'lang-init.js');
+    expect(at).toBeGreaterThan(html.lastIndexOf('<link rel="alternate" hreflang='));
+    expect(at).toBeLessThan(html.indexOf('rel="stylesheet"'));
+    expect(at).toBeLessThan(html.indexOf('</head>'));
+  });
+
+  it("lang-init.js is the layer's copy at the layer's own place and reads the key the menu writes", () => {
+    const manifest = JSON.parse(source('ds.json')) as { files: Record<string, string>; paths: Record<string, string> };
+    expect(manifest.files['ds/v1/lang-init.js']).toMatch(/^[0-9a-f]{8}$/);
+    // Not moved with `paths`: at /ds/v1/ the file is served immutable and the `?v=` pin renews it.
+    expect(manifest.paths['ds/v1/lang-init.js']).toBeUndefined();
+    const script = code('public/ds/v1/lang-init.js');
+    expect(script).toContain("localStorage.getItem('lang-preference')");
+    expect(LANGUAGE_STORAGE_KEY).toBe('lang-preference');
+    // The 404 page is one file under every unknown address and is never moved.
+    expect(source('404.html')).not.toContain('lang-init.js');
+  });
+
+  it('the app itself reads no stored language, no browser list, and moves nobody', () => {
     for (const file of ['src/i18n/index.tsx', 'src/i18n/locale.ts', 'public/lang-404.js', 'public/theme-init.js']) {
-      const code = source(file).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-      expect(code, file).not.toMatch(/meta-data-lang|navigator\.language|location\.(replace|assign|href\s*=)/);
+      const text = code(file);
+      expect(text, file).not.toMatch(/meta-data-lang|navigator\.language|location\.(replace|assign|href\s*=)/);
+      // theme-init.js reads its own key, `theme-preference`, and no other.
+      expect(text.replace("getItem('theme-preference')", ''), file).not.toMatch(/getItem|sessionStorage/);
     }
-    const i18n = source('src/i18n/index.tsx').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-    expect(i18n).not.toMatch(/localStorage|sessionStorage/);
+    // The one write: the menu's pick (rememberLanguage), under try/catch.
+    expect(code('src/i18n/locale.ts').match(/localStorage\.\w+/g)).toEqual(['localStorage.setItem']);
+    expect(code('src/i18n/index.tsx')).not.toMatch(/localStorage/);
   });
 });

@@ -7,10 +7,32 @@ import type { Language } from './messages.ts';
  * JSON-LD, so a search engine indexes every language under its own address instead of one
  * address in whatever language its renderer happened to ask for.
  *
- * The address is the only thing that names the language — the family's rule (USAGE.md of the
- * design system, «Language»): no stored choice, no reading of the browser's list, no redirect.
+ * The address names the language of a page — the family's rule (USAGE.md of the design system,
+ * «Language»), and nothing in the app reads a stored choice or the browser's list. One address
+ * is nobody's choice: `/`, where a reader lands who asked for no language. There, and only
+ * there, the layer's `public/ds/v1/lang-init.js` (loaded in `<head>` of the template) moves the
+ * reader before the first paint to the page of the language picked in the menu, else of the
+ * browser's first language the site has (since 1.12.0). `/en/` and `/uz/` are never moved from.
  */
 export const LANGUAGES: readonly Language[] = ['ru', 'en', 'uz'];
+
+/**
+ * The key the language menu writes its pick under — one key for the whole family, next to
+ * `theme-preference`. `lang-init.js` is its only reader, on `/`; the app never reads it.
+ */
+export const LANGUAGE_STORAGE_KEY = 'lang-preference';
+
+/**
+ * Remembers the language of a clicked menu link (`Dropdown.tsx`), so `/` opens in it next time —
+ * for a reader with an English browser who picked Russian, that is what keeps `/` Russian.
+ */
+export function rememberLanguage(code: string): void {
+  try {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
+  } catch {
+    // No storage (private mode, a blocked one, no window): `/` follows the browser's language.
+  }
+}
 
 export function localePath(lang: Language): string {
   return lang === 'ru' ? '/' : `/${lang}/`;

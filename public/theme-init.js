@@ -5,8 +5,8 @@
    browser's own bar (theme-color). «theme-preference» is the key chrome.js
    reads and writes. A plain script for the <head>, before the stylesheets:
    inline it, or — when the page's CSP allows scripts of its own origin only —
-   serve this file from that origin with <script src>. The language of a page
-   is its address and needs no script. Rules: ds/v1/USAGE.md, «Theme
+   serve this file from that origin with <script src>. The language has a
+   script of its own, lang-init.js. Rules: ds/v1/USAGE.md, «Theme
    mechanism». The pages of s.morgunov.tech carry this code inline;
    tests/theme-init.test.mjs keeps every copy equal to this file. */
 (function () {
