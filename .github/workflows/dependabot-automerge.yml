@@ -1,8 +1,10 @@
-# Auto-merge Dependabot PRs for minor/patch updates once CI passes (ported
-# from Tofs_DevOps_bot). Safe only because main is protected with the
-# "lint · typecheck · test · build" and "browser smoke" checks required —
-# without that rule `--auto` merges immediately, before CI runs. Requires
-# Settings → General → "Allow auto-merge". Majors stay for a human.
+# Auto-merge of Dependabot PRs, the same in every morgunovtech repository and
+# written once in morgunovtech/ci: an update Dependabot itself marks minor or
+# patch is set to squash-merge once the required checks pass; a major, and an
+# update with no type, stays for a human. Safe only because main is protected
+# with the «lint · typecheck · test · build» and «browser smoke» checks
+# required — without that rule `--auto` merges at once, before CI runs.
+# Requires Settings → General → «Allow auto-merge».
 name: Dependabot auto-merge
 
 on: pull_request
@@ -13,15 +15,4 @@ permissions:
 
 jobs:
   automerge:
-    if: github.actor == 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    steps:
-      - id: meta
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-      - if: steps.meta.outputs.update-type != 'version-update:semver-major'
-        run: gh pr merge --auto --squash "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    uses: morgunovtech/ci/.github/workflows/dependabot-automerge.yml@e447d3682eb01358db899475e50b3de175450bbf # v0.1.1
