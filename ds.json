@@ -6,9 +6,9 @@
     "ds/v1/tokens.css": "50fa198d",
     "ds/v1/base.css": "03b78c6e",
     "ds/v1/components.css": "998bd07f",
-    "ds/v1/chrome.js": "1730f2ec",
-    "ds/v1/USAGE.md": "f6dad179",
-    "ds/v1/theme-init.js": "df0df637",
+    "ds/v1/chrome.js": "ba57f476",
+    "ds/v1/USAGE.md": "ebb4f6af",
+    "ds/v1/theme-init.js": "c4e64a6b",
     "fonts/OFL.txt": "cc979ca3",
     "fonts/plex-mono-cyr-400.woff2": "9836f315",
     "fonts/plex-mono-cyr-500.woff2": "caa0275b",
@@ -25,8 +25,8 @@
     "fonts/plex-sans-latin-600.woff2": "90d9c226",
     "fonts/plex-sans-latin-600-italic.woff2": "e24fdbeb",
     "kit/v1/ds-sync.mjs": "70eb95a1",
-    "kit/v1/ds-lint.mjs": "3b6e56d8",
-    "kit/v1/chrome-check.mjs": "807c563c",
+    "kit/v1/ds-lint.mjs": "d802b096",
+    "kit/v1/chrome-check.mjs": "7df76051",
     "kit/v1/edge.js": "51a37059"
   },
   "paths": {

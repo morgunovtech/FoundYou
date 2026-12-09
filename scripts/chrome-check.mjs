@@ -15,7 +15,8 @@
  *   the mark                    a.v4-service leads to https://s.morgunov.tech/
  *   the language switch         before the theme; every item a link with href and hreflang, one checked
  *   the themes                  light, dark, auto, high-contrast, in this order
- *   the menus                   every aria-controls / aria-labelledby names an id of the bar
+ *   the menus                   the toggle of every dropdown has an aria-controls; every
+ *                               aria-controls / aria-labelledby names an id of the bar
  *   the footer                  a span with the build mark (vX.Y.Z, a link to the repository's
  *                               CHANGELOG.md on GitHub, in a new tab) and at most two links of the
  *                               page's own, then the privacy plate — and nothing else; a «·» is
@@ -142,6 +143,14 @@ export function barFindings(bar, contractHtml, options = {}) {
   const themes = nodes.filter((n) => 'data-theme-value' in n.attrs).map((n) => n.attrs['data-theme-value']);
   if (themes.join() !== THEMES.join()) out.push(`the themes are ${themes.join(', ') || 'none'}; the family order is ${THEMES.join(', ')}`);
 
+  // The first element of a dropdown is its toggle, and chrome.js finds the panel by the toggle's
+  // aria-controls: a dropdown whose toggle names none is skipped by the script and never opens.
+  nodes.forEach((n, i) => {
+    const toggle = nodes[i + 1];
+    if (classes(n).includes('v4-dropdown') && toggle && !toggle.attrs['aria-controls']) {
+      out.push(`the toggle of <${n.tag} class="${n.attrs.class}"> has no aria-controls: chrome.js opens a dropdown by the panel its toggle names`);
+    }
+  });
   const ids = new Set(nodes.map((n) => n.attrs.id).filter(Boolean));
   for (const n of nodes) {
     for (const name of ['aria-controls', 'aria-labelledby']) {
