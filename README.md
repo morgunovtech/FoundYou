@@ -4,6 +4,10 @@ A photo check before you post: what a picture gives away — the place, the time
 
 **Live:** https://foundyou.morgunov.tech · **License:** [MIT](LICENSE) (code; see [`NOTICE`](NOTICE) for the sample photo and the cards) · **Русская версия:** [README.ru.md](README.ru.md)
 
+![Found You after checking a made-up photo: the leak index and where the photo was taken — address, nearby landmarks, coordinates, weather. The picture is a drawing; its GPS position, date and camera are invented.](docs/images/foundyou-findings.png)
+
+![The same made-up photo: when it was taken and on what (the invented Acme Phone 7), then the clean copy — 48 metadata fields before, 0 left. The picture and its metadata are invented.](docs/images/foundyou-clean-copy.png)
+
 ## What it does
 
 - **Opens common photo formats:** JPEG, PNG, WebP, AVIF, GIF, BMP and HEIC/HEIF. HEIC is decoded locally: `createImageBitmap`, then `<img>`, then the bundled `libheif-js`. A JPEG that never reaches its end-of-image marker or a PNG without `IEND` still opens, with a warning that the file is truncated and that the analysis covers what could be read.

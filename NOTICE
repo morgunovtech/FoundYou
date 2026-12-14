@@ -6,8 +6,10 @@ Morgunov, MIT, copied from https://github.com/morgunovtech/about-me-page —
 this line is the attribution its MIT notice asks for.
 
 Personal content — the sample photograph public/images/demo.jpg (the author's
-own photo: a person and a dog) and the link-preview cards
-public/images/og-card-ru.png and public/images/og-card-en.png — is © 2026
+own photo: a person and a dog), the link-preview cards
+public/images/og-card-ru.png and public/images/og-card-en.png, and
+docs/images/social-preview.png (the English card on a 1280×640 canvas, the
+repository's social preview) — is © 2026
 Semyon Morgunov, all rights reserved. Re-use of personal content requires
 written permission.
 
