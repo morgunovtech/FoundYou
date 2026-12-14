@@ -83,6 +83,7 @@ jobs:
       - name: SonarCloud scan
         if: env.SONAR_TOKEN != ''
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        continue-on-error: true # its outage (a 502, Tofs main 2026-12-14) is not ours: the verdict stays SonarCloud's own check
 
       # `prepare:assets` copies the Tesseract and MediaPipe runtimes and downloads the
       # .tflite models (network access is fine on GitHub-hosted runners), then `vite build`.
