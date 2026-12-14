@@ -4,6 +4,10 @@
 
 **Сайт:** https://foundyou.morgunov.tech · **Лицензия:** [MIT](LICENSE) (код; про образец фото и карточки — [`NOTICE`](NOTICE)) · **English version:** [README.md](README.md)
 
+![Found You after checking a made-up photo: the leak index and where the photo was taken — address, nearby landmarks, coordinates, weather. The picture is a drawing; its GPS position, date and camera are invented.](docs/images/foundyou-findings.png)
+
+![The same made-up photo: when it was taken and on what (the invented Acme Phone 7), then the clean copy — 48 metadata fields before, 0 left. The picture and its metadata are invented.](docs/images/foundyou-clean-copy.png)
+
 ## Что умеет
 
 - **Открывает распространённые форматы фото:** JPEG, PNG, WebP, AVIF, GIF, BMP и HEIC/HEIF. HEIC декодируется локально: сначала `createImageBitmap`, затем `<img>`, затем встроенный в бандл `libheif-js`. JPEG без маркера конца изображения или PNG без `IEND` всё равно открывается — с предупреждением, что файл обрезан и разбор построен по тому, что удалось прочитать.
