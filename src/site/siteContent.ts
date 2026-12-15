@@ -55,6 +55,11 @@ export interface SiteSection {
 export interface HeroCopy {
   title: string;
   lead: string;
+  /**
+   * Under the lead, on /uz/ only: the Uzbek words are a machine translation, and the page says so
+   * before a reader trusts a word of it — the family's line, as on s.morgunov.tech/uz/privacy.
+   */
+  machineNote?: string;
   points: string[];
   action: string;
 }
@@ -113,6 +118,7 @@ export function heroCopy(lang: Language): HeroCopy {
   return {
     title: t('appTitle'),
     lead: t('introLead'),
+    machineNote: lang === 'uz' ? t('machineNote') : undefined,
     points: [t('introPoint1'), t('introPoint2'), t('introPoint3')],
     action: t('introAction')
   };

@@ -140,6 +140,15 @@
   font-weight: 500;
 }
 
+/* On /uz/ only, under the lead: the line that says the words are a machine translation — a secondary line. */
+.fy-machine-note {
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 52ch;
+  margin: 0;
+  color: var(--v4-muted);
+}
+
 /* --- Upload card ------------------------------------------------------- */
 
 .fy-card {

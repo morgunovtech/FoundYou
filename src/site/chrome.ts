@@ -15,7 +15,7 @@ export const FAMILY_URL = 'https://s.morgunov.tech/';
 export const SERVICE_NAME = 'Found You';
 
 /** Each language under its own name, as the language menu lists them. */
-export const LANGUAGE_NAMES: Record<Language, string> = { ru: 'Русский', en: 'English', uz: 'Oʻzbekcha' };
+export const LANGUAGE_NAMES: Record<Language, string> = { ru: 'Русский', en: 'English', uz: 'O‘zbekcha' };
 
 /** The four themes in the family's order. */
 export const THEME_OPTIONS: ReadonlyArray<{
