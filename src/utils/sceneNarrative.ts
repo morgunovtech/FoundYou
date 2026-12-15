@@ -142,7 +142,7 @@ const LABELS_UZ: Record<string, string> = {
   fork: 'sanchqi',
   knife: 'pichoq',
   spoon: 'qoshiq',
-  bowl: 'likopcha',
+  bowl: 'kosa',
   banana: 'banan',
   apple: 'olma',
   sandwich: 'buterbrod',

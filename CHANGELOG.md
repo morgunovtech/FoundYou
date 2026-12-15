@@ -17,6 +17,7 @@
   - `siteMetaDescription` — 186 символов при пределе 160: сокращено до «Surat siz haqingizda nimani aytishini ko‘rsatadi: joy, vaqt, qurilma, yuzlar, matn — va tozalangan nusxasini yaratadi. Fayl brauzerdan chiqmaydi. Bepul.»;
   - заголовок героя делится как раньше: `heroTitleLead` «Suratni», `heroTitleTail` «ulashishdan oldin uni tekshiring» (вместе — `appTitle` Tilmoch);
   - в `footerPrivacy` возвращён неразрывный пробел перед «·» (контракт подвала семьи);
+  - по ревью CodeRabbit возвращены прежние слова там, где Tilmoch без контекста ошибся по смыслу: `stancePhaseLow` «past quyosh» (Tilmoch: «botayotgan» — «заходящее», а низкое солнце бывает и утром), `buildingLevelsValue` «… {levels} qavat» (Tilmoch: «{levels}-qavat» — номер этажа, а не этажность), `batchCommonSerialValue`, `batchCommonPlacesSub` и (по тому же правилу) `batchCommonDeviceValue` «{photos}-suratlarda» (`{photos}` — номера снимков, не их число), `credGenerator` «Yaratilgan dastur» (Tilmoch: «Yaratilgan vaqti» — время, а рядом стоит программа), подпись объекта `bowl` «kosa» (Tilmoch перевёл русскую «тарелка» как «likopcha», а класс детектора — миска);
   - две пары прямых кавычек в ответе Tilmoch заменены на «…», как в русском;
   - слоган карточки: ответ Tilmoch не помещается в строку карточки — «Surat siz haqingizda nima deydi va qanday tozalanadi».
 - **Праздники не менялись.** Узбекские названия в `/api/holidays` — встроенная таблица официальных названий, не словарь; таблица та же, ключ кэша остаётся `holidays-table-v3`.
