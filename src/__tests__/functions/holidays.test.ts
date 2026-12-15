@@ -372,7 +372,7 @@ describe('holidays: the movable holidays of Uzbekistan', () => {
     mockFetch(async () => jsonResponse(NAGER_DE_2024));
     await call(onRequest, urlOf(PATH, { country: 'DE', date: '2024-10-03' }));
     expect([...caches.store.keys()].sort()).toEqual([
-      'https://cache.foundyou.internal/holidays-table-v2/UZ/2027',
+      'https://cache.foundyou.internal/holidays-table-v3/UZ/2027',
       'https://cache.foundyou.internal/holidays/DE/2024'
     ]);
   });

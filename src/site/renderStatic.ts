@@ -326,6 +326,7 @@ export function renderStaticBody(lang: Language, build: BuildInfo): string {
     '<div class="fy-hero-text">',
     `<h1 class="fy-h1">${escapeHtml(hero.title)}</h1>`,
     `<p class="fy-tagline">${escapeHtml(hero.lead)}</p>`,
+    ...(hero.machineNote ? [`<p class="fy-machine-note" id="machine-note">${escapeHtml(hero.machineNote)}</p>`] : []),
     `<ul class="fy-intro-list">${hero.points.map((point) => `<li>${escapeHtml(point)}</li>`).join('')}</ul>`,
     `<p class="fy-tagline fy-intro-action">${escapeHtml(hero.action)}</p>`,
     '</div>',

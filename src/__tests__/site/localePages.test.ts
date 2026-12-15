@@ -88,6 +88,18 @@ describe('the three language pages', () => {
           expect(text).toContain(line);
       });
 
+      it('says the words are a machine translation on /uz/ only, under the lead', () => {
+        const note = /<p class="fy-machine-note" id="machine-note">([^<]*)<\/p>/.exec(html);
+        if (lang === 'uz') {
+          expect(note?.[1]).toBe(escapeHtml(dict.machineNote));
+          expect(dict.machineNote).toContain('Tilmoch');
+          expect(html.indexOf(escapeHtml(heroCopy(lang).lead))).toBeLessThan(note?.index ?? -1);
+        } else {
+          expect(note).toBeNull();
+          expect(heroCopy(lang).machineNote).toBeUndefined();
+        }
+      });
+
       it('has one h1 and enough text for a reader without JavaScript', () => {
         expect(html.match(/<h1\b/g)).toHaveLength(1);
         expect(text.length).toBeGreaterThanOrEqual(MIN_NO_JS_CHARS);

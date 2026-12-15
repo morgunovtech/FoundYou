@@ -16,8 +16,9 @@ export const onRequest = defineHandler(async ({ url, context }) => {
   // A country with a built-in table is cached under the table's version, which changes whenever the
   // table does, so a list cached for 30 days under the old one is not served; Nager's lists for the
   // other countries keep their key and their edge copies. v2 (2026-12-07): Ramazon hayit 2027 is no
-  // longer listed as announced on 9 March — a v1 list would keep it as a fact.
-  const name = STATIC_HOLIDAYS[country] ? 'holidays-table-v2' : 'holidays';
+  // longer listed as announced on 9 March — a v1 list would keep it as a fact. v3 (2026-12-15): the
+  // Uzbek names write o‘ with the family's apostrophe (U+2018), not U+02BB — a v2 list would keep the old one.
+  const name = STATIC_HOLIDAYS[country] ? 'holidays-table-v3' : 'holidays';
   const raw = await withCache(context, cacheKey(name, country, year), RAW_TTL, () => produce(country, year));
   if (!raw.ok) return raw;
   const cache = raw.headers.get('X-Cache') ?? 'MISS';
@@ -68,10 +69,10 @@ const STATIC_HOLIDAYS: Record<string, Array<{ md: string; localName: string; nam
   UZ: [
     { md: '01-01', localName: 'Yangi yil', name: "New Year's Day" },
     { md: '03-08', localName: 'Xotin-qizlar kuni', name: "International Women's Day" },
-    { md: '03-21', localName: 'Navroʻz bayrami', name: 'Navruz' },
+    { md: '03-21', localName: 'Navro‘z bayrami', name: 'Navruz' },
     { md: '05-09', localName: 'Xotira va qadrlash kuni', name: 'Day of Memory and Honour' },
     { md: '09-01', localName: 'Mustaqillik kuni', name: 'Independence Day' },
-    { md: '10-01', localName: 'Oʻqituvchi va murabbiylar kuni', name: "Teachers' Day" },
+    { md: '10-01', localName: 'O‘qituvchi va murabbiylar kuni', name: "Teachers' Day" },
     { md: '12-08', localName: 'Konstitutsiya kuni', name: 'Constitution Day' }
   ]
 };

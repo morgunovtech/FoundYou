@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
-import { useT } from '../i18n';
+import { useI18n, useT } from '../i18n';
+import { heroCopy } from '../site/siteContent';
 import { HERO_SCENARIO_HOLD_MS, HERO_SCENARIO_KEYS } from '../utils/heroScenarios';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
@@ -21,6 +22,9 @@ interface InfoBlockProps {
  */
 export const InfoBlock: React.FC<InfoBlockProps> = ({ scenariosActive }) => {
   const t = useT();
+  const { lang } = useI18n();
+  // On /uz/ only: the page says its words are a machine translation (siteContent.ts, heroCopy).
+  const { machineNote } = heroCopy(lang);
   const reducedMotion = usePrefersReducedMotion();
   const rotating = scenariosActive && !reducedMotion;
   const [index, setIndex] = useState(0);
@@ -56,6 +60,11 @@ export const InfoBlock: React.FC<InfoBlockProps> = ({ scenariosActive }) => {
         )}
       </h1>
       <p className="fy-tagline">{t('introLead')}</p>
+      {machineNote ? (
+        <p className="fy-machine-note" id="machine-note">
+          {machineNote}
+        </p>
+      ) : null}
       <ul className="fy-intro-list">
         <li>{t('introPoint1')}</li>
         <li>{t('introPoint2')}</li>
