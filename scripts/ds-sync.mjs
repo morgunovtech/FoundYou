@@ -31,20 +31,38 @@
  *                                      (.github/workflows/ds-sync.yml).
  *
  * The manifest defaults to `ds.json` in the current directory; its directory is the repo root
- * every path is read from. Node >= 22, ESM, no deps. The pure functions are exported for
- * about-me-page tests/ds-sync.test.mjs; the CLI runs only when the file is executed.
+ * every path is read from.
+ *
+ * The manifest is data, and `--write` puts bytes from the network on disk, so nothing in it is
+ * trusted — a bad line stops both modes before anything is fetched or written:
+ *   - `origin` is one of ALLOWED_ORIGINS, to the letter (https, no port, login, path or query);
+ *     a redirect is not followed, so the bytes come from that host or not at all;
+ *   - a file of `files`, `links` and `paths` is named as the origin names it: plain segments of
+ *     letters, digits, «.», «_» and «-» (no «..», no query, no backslash);
+ *   - `root`, a target of `paths` and a page of `pages` / `critical` stay inside the manifest's
+ *     folder, symlinks resolved — a link inside the tree does not lead a write out of it;
+ *   - the manifest itself is a .json file whose folder holds this copy of the tool: a service
+ *     runs its own copy over its own tree, never over another one.
+ *
+ * Node >= 22, ESM, no deps. The pure functions are exported for about-me-page
+ * tests/ds-sync.test.mjs; the CLI runs only when the file is executed.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 /** The critical lines a page carries, in the order tokens.css declares the blocks. */
 export const CRITICAL_SELECTORS = [':root', '[data-theme="dark"]', '[data-theme="high-contrast"]'];
 
+/** Where a copy may come from. Compared to the letter: the address fetched starts with one of these. */
+export const ALLOWED_ORIGINS = ['https://s.morgunov.tech'];
+
 const TOKENS = 'ds/v1/tokens.css';
 const BASE = 'ds/v1/base.css';
 const FETCH_TIMEOUT_MS = 30_000;
+/** One segment of a layer file's name: nothing a URL or a file system reads as more than a name. */
+const SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 /** @param {Uint8Array | string} bytes */
 export function shortHash(bytes) {
@@ -58,6 +76,63 @@ export function shortHash(bytes) {
  */
 export function localPath(manifest, file) {
   return manifest.paths?.[file] ?? path.posix.join(manifest.root, file);
+}
+
+/** A file as the origin names it — `ds/v1/tokens.css`: plain segments, so it cannot leave `root` or the origin's host. */
+function isLayerFile(file) {
+  return typeof file === 'string' && file.split('/').every((segment) => SEGMENT.test(segment));
+}
+
+/** A repo path that stays inside the manifest's folder: relative, forward slashes, no «..» that leads out. */
+function staysInside(rel) {
+  if (typeof rel !== 'string' || rel === '' || /[\\\0]/.test(rel) || /^[A-Za-z]:/.test(rel)) return false;
+  if (path.posix.isAbsolute(rel)) return false;
+  const normal = path.posix.normalize(rel);
+  return normal !== '..' && !normal.startsWith('../');
+}
+
+const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * What a manifest says that the tool will not act on, one line each; none for a sound one.
+ * Both modes stop on the first run of this — before a file is read, fetched or written.
+ * @param {unknown} manifest
+ * @returns {string[]}
+ */
+export function manifestProblems(manifest) {
+  if (!isRecord(manifest)) return ['the manifest is not an object'];
+  const out = [];
+  for (const key of ['origin', 'root', 'files']) {
+    if (!(key in manifest)) out.push(`no «${key}»`);
+  }
+  if ('origin' in manifest && !ALLOWED_ORIGINS.includes(manifest.origin)) {
+    out.push(`origin «${manifest.origin}»: expected ${ALLOWED_ORIGINS.join(' or ')}, to the letter`);
+  }
+  if ('root' in manifest && !staysInside(manifest.root)) {
+    out.push(`root «${manifest.root}» leaves the manifest's folder`);
+  }
+  for (const key of ['files', 'links', 'paths']) {
+    if (!(key in manifest)) continue;
+    if (!isRecord(manifest[key])) {
+      out.push(`«${key}» is not an object`);
+      continue;
+    }
+    for (const [file, value] of Object.entries(manifest[key])) {
+      if (!isLayerFile(file)) out.push(`«${key}»: file «${file}» — a relative path of plain names is expected (ds/v1/tokens.css)`);
+      if (key === 'paths' && !staysInside(value)) out.push(`«paths»: «${value}» (${file}) leaves the manifest's folder`);
+    }
+  }
+  for (const key of ['pages', 'critical']) {
+    if (!(key in manifest)) continue;
+    if (!Array.isArray(manifest[key])) {
+      out.push(`«${key}» is not a list`);
+      continue;
+    }
+    for (const page of manifest[key]) {
+      if (!staysInside(page)) out.push(`«${key}»: «${page}» leaves the manifest's folder`);
+    }
+  }
+  return out;
 }
 
 /**
@@ -354,18 +429,56 @@ export function freshUrl(origin, file, stamp = Date.now()) {
 
 // ── CLI ─────────────────────────────────────────────────────────────────────
 
+/** Whether `target` is `folder` or something under it; both absolute. */
+function isWithin(folder, target) {
+  const rel = path.relative(folder, target);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+/**
+ * The manifest named on the command line, symlinks resolved: a .json file whose folder holds
+ * this copy of the tool. The folder is the boundary nothing is read or written past, so the
+ * tool serves the tree it lives in (scripts/ds-sync.mjs next to ./ds.json) and no other.
+ * @param {string | undefined} arg
+ */
+function manifestFile(arg) {
+  const named = path.resolve(arg ?? 'ds.json');
+  if (path.extname(named) !== '.json') throw new Error(`${named}: the manifest is a .json file`);
+  if (!existsSync(named)) throw new Error(`${named}: no such file`);
+  const manifestPath = realpathSync(named);
+  const tool = realpathSync(fileURLToPath(import.meta.url));
+  if (path.extname(manifestPath) !== '.json' || !isWithin(path.dirname(manifestPath), tool)) {
+    throw new Error(`${named}: the manifest's folder must hold this copy of the tool (${tool}) — a service syncs its own tree`);
+  }
+  return manifestPath;
+}
+
+/**
+ * <folder>/<rel> — or an error when, symlinks resolved, it is not inside the folder. A path
+ * that does not exist yet is judged by its nearest existing parent; a dangling link is refused.
+ * @param {string} folder the manifest's folder, already real
+ * @param {string} rel
+ */
+function resolveInside(folder, rel) {
+  const target = path.resolve(folder, rel);
+  let probe = target;
+  while (lstatSync(probe, { throwIfNoEntry: false }) === undefined) probe = path.dirname(probe);
+  const real = path.join(realpathSync(probe), path.relative(probe, target));
+  if (!isWithin(folder, real)) throw new Error(`${rel}: leaves ${folder}`);
+  return target;
+}
+
 function readManifest(manifestPath) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  for (const key of ['origin', 'root', 'files']) {
-    if (!(key in manifest)) throw new Error(`${path.basename(manifestPath)}: no «${key}»`);
-  }
+  const problems = manifestProblems(manifest);
+  if (problems.length) throw new Error(problems.map((line) => `${path.basename(manifestPath)}: ${line}`).join('\n'));
   return manifest;
 }
 
 function check(manifestPath) {
   const root = path.dirname(manifestPath);
   const read = (relPath) => {
-    const file = path.join(root, relPath);
+    const file = resolveInside(root, relPath);
     return existsSync(file) ? readFileSync(file) : null;
   };
   const problems = findings(readManifest(manifestPath), read);
@@ -383,6 +496,8 @@ function check(manifestPath) {
  * @returns {Promise<Uint8Array>}
  */
 async function download(url) {
+  // The address is built from ALLOWED_ORIGINS and checked names; said once more where the request leaves.
+  if (!ALLOWED_ORIGINS.some((origin) => url.startsWith(`${origin}/`))) throw new Error(`${url}: only ${ALLOWED_ORIGINS.join(', ')} is fetched`);
   const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: 'error' });
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
@@ -391,6 +506,12 @@ async function download(url) {
 async function write(manifestPath) {
   const root = path.dirname(manifestPath);
   const manifest = readManifest(manifestPath);
+  // Every path is placed before the first request: a bad entry fetches and writes nothing.
+  const place = (rel) => resolveInside(root, rel);
+  const targets = new Map(Object.keys(manifest.files).map((file) => [file, place(localPath(manifest, file))]));
+  const pagePaths = new Map([...(manifest.pages ?? []), ...(manifest.critical ?? [])].map((page) => [page, place(page)]));
+  const tokensPath = place(localPath(manifest, TOKENS));
+  const basePath = place(localPath(manifest, BASE));
   const changed = [];
   const note = (file, before, after, same) => {
     if (after === before && same) {
@@ -403,7 +524,7 @@ async function write(manifestPath) {
   for (const [file, before] of Object.entries(manifest.files)) {
     const bytes = await download(freshUrl(manifest.origin, file));
     const after = shortHash(bytes);
-    const target = path.join(root, localPath(manifest, file));
+    const target = targets.get(file);
     const same = existsSync(target) && shortHash(readFileSync(target)) === after;
     if (!same) {
       mkdirSync(path.dirname(target), { recursive: true });
@@ -421,7 +542,7 @@ async function write(manifestPath) {
   const touched = [];
   const hashes = { ...manifest.files, ...(manifest.links ?? {}) };
   for (const page of manifest.pages ?? []) {
-    const file = path.join(root, page);
+    const file = pagePaths.get(page);
     const html = readFileSync(file, 'utf8');
     const next = replacePins(html, hashes);
     if (next !== html) {
@@ -433,11 +554,10 @@ async function write(manifestPath) {
   // The critical lines follow tokens.css; they are named in the summary only when no file
   // moved (a stale hand-minified line), otherwise they are a consequence of the file above.
   if (manifest.critical?.length) {
-    const lines = criticalLines(readFileSync(path.join(root, localPath(manifest, TOKENS)), 'utf8'));
-    const basePath = path.join(root, localPath(manifest, BASE));
+    const lines = criticalLines(readFileSync(tokensPath, 'utf8'));
     const baseCss = existsSync(basePath) ? readFileSync(basePath, 'utf8') : null;
     for (const page of manifest.critical) {
-      const file = path.join(root, page);
+      const file = pagePaths.get(page);
       const html = readFileSync(file, 'utf8');
       const withTokens = replaceCriticalLines(html, lines, page);
       const next = baseCss === null ? withTokens : alignCriticalBase(withTokens, baseCss).html;
@@ -457,14 +577,28 @@ async function write(manifestPath) {
 
 async function main() {
   const [mode, manifestArg] = process.argv.slice(2);
-  const manifestPath = path.resolve(manifestArg ?? 'ds.json');
-  if (mode === '--check') return check(manifestPath);
-  if (mode === '--write') return write(manifestPath);
+  if (mode === '--check') return check(manifestFile(manifestArg));
+  if (mode === '--write') return write(manifestFile(manifestArg));
   console.error('usage: node scripts/ds-sync.mjs --check | --write [manifest, default ./ds.json]');
   return 2;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/**
+ * Whether this file is what `node` was started with. Node resolves symlinks in the module's own
+ * address and leaves argv as typed, so the two are compared resolved: run through a linked path
+ * (/var → /private/var on macOS, a linked checkout), a plain comparison said «imported», and
+ * `--check` exited 0 without checking anything.
+ */
+function isMain() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
   main().then(
     (code) => process.exit(code),
     (err) => {

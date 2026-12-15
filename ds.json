@@ -7,7 +7,7 @@
     "ds/v1/base.css": "03b78c6e",
     "ds/v1/components.css": "998bd07f",
     "ds/v1/chrome.js": "95d19695",
-    "ds/v1/USAGE.md": "ce7417eb",
+    "ds/v1/USAGE.md": "edce2121",
     "ds/v1/theme-init.js": "c4e64a6b",
     "ds/v1/lang-init.js": "8094fba9",
     "fonts/OFL.txt": "cc979ca3",
@@ -25,7 +25,7 @@
     "fonts/plex-sans-latin-500.woff2": "4d42c785",
     "fonts/plex-sans-latin-600.woff2": "90d9c226",
     "fonts/plex-sans-latin-600-italic.woff2": "e24fdbeb",
-    "kit/v1/ds-sync.mjs": "70eb95a1",
+    "kit/v1/ds-sync.mjs": "0207a5d9",
     "kit/v1/ds-lint.mjs": "026b79b7",
     "kit/v1/chrome-check.mjs": "7c92cf06",
     "kit/v1/edge.js": "51a37059"
