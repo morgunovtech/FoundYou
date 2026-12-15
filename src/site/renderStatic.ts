@@ -31,11 +31,11 @@ export interface BuildInfo {
 /** 1.0.0 shipped on this day (CHANGELOG.md); the old JSON-LD claimed 2024-06-01, a date nothing was published on. */
 export const DATE_PUBLISHED = '2026-09-15';
 
-/** No Uzbek card has been drawn yet; the Russian one carries the same picture and the brand. */
+/** One card per language; the Uzbek one since 1.13.0, with Tilmoch's words (README, «How the Uzbek is made»). */
 export const OG_IMAGE: Record<Language, string> = {
   ru: '/images/og-card-ru.png',
   en: '/images/og-card-en.png',
-  uz: '/images/og-card-ru.png'
+  uz: '/images/og-card-uz.png'
 };
 
 export const OG_LOCALE: Record<Language, string> = { ru: 'ru_RU', en: 'en_US', uz: 'uz_UZ' };

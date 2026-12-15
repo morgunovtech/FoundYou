@@ -158,50 +158,50 @@ export function predictLeakAfter(profile: DigitalProfile, choices: CleanupChoice
 /* ── new copy lives in one table (no ternaries per CLAUDE.md) ─ */
 
 const TEXTS: Record<string, Record<Lang, string>> = {
-  aiTitle: { ru: 'AI-генерация', en: 'AI-generated', uz: 'AI-generatsiya' },
+  aiTitle: { ru: 'AI-генерация', en: 'AI-generated', uz: 'AI orqali generatsiya qilish' },
   aiGeneratedSub: {
     ru: 'Так помечен сам файл: метку о генеративной модели записал генератор или редактор',
     en: 'The file itself says so: the generator or the editor wrote the mark of a generative model',
-    uz: 'Faylning o‘zi shunday belgilangan: generativ model belgisini generator yoki tahrirlovchi yozgan'
+    uz: 'Faylning o‘zi shunday belgilangan: generativ model haqidagi belgi generator yoki muharrir tomonidan yozilgan'
   },
-  aiEditTitle: { ru: 'Генеративная правка', en: 'Generative edit', uz: 'Generativ tahrir' },
+  aiEditTitle: { ru: 'Генеративная правка', en: 'Generative edit', uz: 'Generativ tahrirlash' },
   aiEditSub: {
     ru: 'Снимок с камеры, но часть кадра дорисована или затёрта нейросетью — так файл помечают Clean Up на iPhone, Magic Editor на Pixel и Galaxy AI. Что именно изменили, метка не говорит',
     en: 'A camera photo, but part of the frame was repainted or erased by a model — Clean Up on the iPhone, Magic Editor on the Pixel and Galaxy AI mark the file this way. The marker does not say what exactly was changed',
-    uz: 'Kamera surati, lekin kadrning bir qismi neyrotarmoq tomonidan qayta chizilgan yoki o‘chirilgan — iPhone’dagi Clean Up, Pixel’dagi Magic Editor va Galaxy AI faylni shunday belgilaydi. Nima o‘zgartirilganini belgi aytmaydi'
+    uz: 'Kameradan olingan surat, lekin kadrning bir qismi neyrotarmoq tomonidan chizilgan yoki o‘chirib tashlangan — iPhone’dagi Clean Up, Pixel’dagi Magic Editor va Galaxy AI faylni shunday belgilaydi. Aynan nima o‘zgartirilganini esa belgi bildirmaydi'
   },
-  aiCompositeTitle: { ru: 'Склейка кадров', en: 'Multi-shot composite', uz: 'Kadrlar birikmasi' },
+  aiCompositeTitle: { ru: 'Склейка кадров', en: 'Multi-shot composite', uz: 'Kadrlarni birlashtirish' },
   aiCompositeSub: {
     ru: 'Кадр собран из нескольких снимков, сделанных подряд, без генеративной нейросети (Best Take, Add Me и похожие режимы)',
     en: 'The frame is blended from several shots taken moments apart, with no generative model (Best Take, Add Me and similar modes)',
-    uz: 'Kadr ketma-ket olingan bir necha suratdan yig‘ilgan, generativ neyrotarmoqsiz (Best Take, Add Me va shunga o‘xshash rejimlar)'
+    uz: 'Kadr generativ neyrotarmoqsiz, ketma-ket olingan bir nechta suratdan yig‘ilgan (Best Take, Add Me va shunga o‘xshash rejimlar)'
   },
   credSignedBy: {
     ru: 'Content Credentials, подпись:',
     en: 'Content Credentials, signed by',
     uz: 'Content Credentials, imzo:'
   },
-  credValidSuffix: { ru: ' (проверена)', en: ' (verified)', uz: ' (tasdiqlangan)' },
-  credInvalidSuffix: { ru: ' (не прошла проверку)', en: ' (failed validation)', uz: ' (tekshiruvdan o‘tmadi)' },
+  credValidSuffix: { ru: ' (проверена)', en: ' (verified)', uz: ' (tekshirilgan)' },
+  credInvalidSuffix: { ru: ' (не прошла проверку)', en: ' (failed validation)', uz: ' (tekshiruvdan o‘tmagan)' },
   credTitle: { ru: 'Content Credentials', en: 'Content Credentials', uz: 'Content Credentials' },
   credUnavailable: {
     ru: 'Есть в файле, но прочитать их не удалось',
     en: 'Present in the file, but could not be read',
     uz: 'Faylda bor, lekin o‘qib bo‘lmadi'
   },
-  platesTitle: { ru: 'Номера машин', en: 'Licence plates', uz: 'Avtomobil raqamlari' },
+  platesTitle: { ru: 'Номера машин', en: 'Licence plates', uz: 'Mashina raqamlari' },
   platesText: { ru: 'Возможных номеров: {count}', en: 'Possible plates: {count}', uz: 'Ehtimoliy raqamlar: {count}' },
   platesSub: {
     ru: 'Найдены по распознанному тексту, проверьте в предпросмотре',
     en: 'Found via recognised text; check the preview',
-    uz: 'Aniqlangan matn bo‘yicha topildi; ko‘rib chiqing'
+    uz: 'Taniqlangan matn bo‘yicha topildi, oldindan ko‘rishda tekshirib ko‘ring'
   },
   qrTitle: { ru: 'QR-коды', en: 'QR codes', uz: 'QR-kodlar' },
   qrText: { ru: 'QR-кодов: {count}', en: 'QR codes: {count}', uz: 'QR-kodlar: {count}' },
   qrSub: {
     ru: 'Любой телефон прочитает их за секунду, даже с экрана',
     en: 'Any phone reads them in a second, even off a screen',
-    uz: 'Istalgan telefon ularni bir soniyada o‘qiydi, hatto ekrandan ham'
+    uz: 'Har qanday telefon ularni bir soniyada, hatto ekrandan ham o‘qib oladi'
   },
   documentsTitle: { ru: 'Документы и контакты', en: 'Documents and contacts', uz: 'Hujjatlar va kontaktlar' },
   documentsSub: {
@@ -215,7 +215,7 @@ const TEXTS: Record<string, Record<Lang, string>> = {
   peopleFaces: {
     ru: '{count} {noun}, лиц различимо: {faces}',
     en: '{count} {noun}, recognisable faces: {faces}',
-    uz: '{count} {noun}, yuzlar aniq: {faces}'
+    uz: '{count} {noun}, farqlash mumkin bo‘lgan yuzlar: {faces}'
   },
   peopleNoFace: {
     ru: '{count} {noun}, лицо не найдено',
@@ -225,7 +225,7 @@ const TEXTS: Record<string, Record<Lang, string>> = {
   hashSub: {
     ru: 'Перцептуальный отпечаток картинки переживает сжатие и лёгкие правки: по нему находят копии; SHA-256 меняется от любого пересохранения',
     en: 'The perceptual fingerprint survives compression and light edits: copies are found by it; SHA-256 changes with any re-save',
-    uz: 'Rasmning pertseptual izi siqish va yengil tahrirlardan keyin ham saqlanadi: u orqali nusxalar topiladi; SHA-256 har qanday qayta saqlashda o‘zgaradi'
+    uz: 'Rasmning pertseptual izi siqish va yengil tahrirlarga chidamli bo‘ladi: nusxalar u orqali topiladi; SHA-256 esa har qanday qayta saqlashda o‘zgaradi'
   }
 };
 

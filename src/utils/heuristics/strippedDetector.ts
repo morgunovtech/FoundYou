@@ -33,22 +33,22 @@ const EVIDENCE: Record<string, Record<Lang, string>> = {
   jpeg_no_exif: {
     ru: 'JPEG высокого разрешения без метаданных — нетипично для камеры',
     en: 'High-resolution JPEG without metadata — unusual for a camera',
-    uz: "Yuqori sifatli JPEG metadata'siz — kamera uchun nostandart"
+    uz: 'Metama’lumotlarsiz yuqori aniqlikdagi JPEG — kamera uchun xos emas'
   },
   messenger_name: {
     ru: 'Имя файла соответствует паттерну мессенджера',
     en: 'Filename matches a messenger pattern',
-    uz: 'Fayl nomi messenjer shabloniga mos'
+    uz: 'Fayl nomi messenjer andozasiga to‘g‘ri keladi'
   },
   non_camera_name: {
     ru: 'Нестандартное имя файла — вероятно, переименовано или загружено с сервиса',
     en: 'Non-standard filename — likely renamed or downloaded from a service',
-    uz: 'Nostandart fayl nomi — qayta nomlangan yoki xizmatdan yuklangan'
+    uz: 'Nostandart fayl nomi — ehtimol nomi o‘zgartirilgan yoki biror servisdan yuklab olingan'
   },
   low_resolution_jpeg: {
     ru: 'Разрешение ниже типичного для камеры — фото было пережато сервисом',
     en: 'Resolution below typical for a camera — photo was re-compressed by a service',
-    uz: 'Kamera uchun past razreshlik — foto xizmat tomonidan qayta siqilgan'
+    uz: 'Kamera uchun odatiy bo‘lmagan past aniqlik — surat biror servis tomonidan siqilgan'
   }
 };
 

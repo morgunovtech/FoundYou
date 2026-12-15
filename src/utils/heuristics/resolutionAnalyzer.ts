@@ -90,10 +90,10 @@ const CONTENT_TYPES: Record<Lang, Record<string, string>> = {
   },
   uz: {
     social_crop: 'Instagram / avatar (1:1)',
-    video_frame: '16:9 — video kadr / skrinshot',
+    video_frame: '16:9 — videodan kadr / skrinshot',
     stories: '~9:16 — Stories / Reels / TikTok',
-    standard_photo: '4:3 — standart foto',
-    dslr_photo: '3:2 — DSLR kamera',
+    standard_photo: '4:3 — standart fotosurat',
+    dslr_photo: '3:2 — ko‘zguli/ko‘zgusiz kamera',
     panorama: 'Panorama'
   }
 };
