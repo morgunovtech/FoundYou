@@ -198,7 +198,7 @@ only» is for two cases: a page other people host themselves (see
 | On-page line | `nav.v4-onpage` right after the hero | a page's sections when the bar lists the site's pages (s.morgunov.tech since v3.0.0): a quiet line of links in sentence case, set apart by space (no «·»: it started the second row on a phone), no buttons. The links are words of a line of text, one a line in the markup (the space between them is where the line wraps); a line that wraps splits evenly (`text-wrap: balance`) |
 | Language | `.v4-dropdown.v4-lang` | `RU ⌄`; the items are links to the same page in the other language |
 | Theme | `.v4-dropdown.v4-theme` | the icon button; four items in this order: light, dark, auto, high contrast |
-| Footer | `footer.v4-foot` | under a hairline: name · year · the build mark as a quiet line of text (s.morgunov.tech itself: the build mark alone) (then at most two links of the page's own), and the privacy line as a small framed nameplate on the right — and nothing else |
+| Footer | `footer.v4-foot` | under a hairline: name · year · the build mark · «Сказать спасибо или сообщить об ошибке» as a quiet line of text (s.morgunov.tech itself: the build mark and that link) (then at most two links of the page's own), and the privacy line as a small framed nameplate on the right — and nothing else |
 | Build mark | `a.v4-build` in the footer | the release, `vX.Y.Z`; a link to the repository's `CHANGELOG.md` on GitHub, in a new tab |
 
 The right edge has one order everywhere: language, then theme at the very
@@ -248,7 +248,7 @@ look-alikes.
     </main>
 
     <footer class="v4-foot">
-      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.22.2</a></span>
+      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.23.0</a>&nbsp;· <a href="https://s.morgunov.tech/thanks">Сказать спасибо или сообщить об ошибке</a></span>
       <span class="v4-foot-privacy">Без cookies, трекеров и аналитики</span>
     </footer>
   </div>
@@ -259,7 +259,8 @@ look-alikes.
 
 English labels: «Skip to main content», «Main navigation», «Menu», «EN — change
 language», «Change colour theme», «Light», «Dark», «Auto», «High contrast»,
-«No cookies, trackers or analytics».
+«No cookies, trackers or analytics», «Say thanks or report a bug» (its link:
+`https://s.morgunov.tech/en/thanks`).
 
 **Build mark.** The footer names the release, not a commit: `vX.Y.Z`, the top entry of the
 service's `CHANGELOG.md`. It is a link, and it always leads to the same place: that file in the
@@ -280,10 +281,13 @@ be a link to where the promise is explained (`<a class="v4-foot-privacy" href="�
 words and the frame take the orange under the pointer. On s.morgunov.tech it was one from v4.13.0 to
 v4.16.0 — to «Как устроен этот сайт» on `/uses` — and is the span again while that page waits for a
 rewrite; a service keeps the span or links its own page. The
-markup: the line's span, then the plate. It has one slot, as the bar has its nav:
-after the build mark a page may put **up to two links of its own**, each as `&nbsp;· <a>label</a>`, plain
-text links (this site has one: «Сказать спасибо или сообщить об ошибке»). A third link does not fit the slot — it belongs
-on the page. A service with nothing to link leaves the slot empty, as the snippet above does.
+markup: the line's span, then the plate. Right after the build mark every page of the family puts
+the same link, **«Сказать спасибо или сообщить об ошибке»** → `https://s.morgunov.tech/thanks`
+(an English page: «Say thanks or report a bug» → `https://s.morgunov.tech/en/thanks`; this site
+links its own `/thanks`): one place where a reader of any service thanks or reports a problem
+(about-me-page#174). Then it has one slot, as the bar has its nav: a page may put **up to two links
+of its own**, each as `&nbsp;· <a>label</a>`, plain text links. A third link does not fit the slot —
+it belongs on the page. A service with nothing to link leaves the slot empty, as the snippet above does.
 A «·» of the line is written with a no-break space before it (`&nbsp;·`), as in the snippet: on a
 phone the line wraps, and a row must not start with a separator. The build mark is a word of the
 line, in the line's own face (it was mono until v4.1.0 of the origin).
