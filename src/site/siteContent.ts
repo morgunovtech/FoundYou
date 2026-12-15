@@ -15,6 +15,12 @@ export const SITE_ORIGIN = 'https://foundyou.morgunov.tech';
 export const REPO_URL = 'https://github.com/morgunovtech/FoundYou';
 /** Where the footer's build mark leads: the history of versions (ds/v1/USAGE.md, «Build mark»). */
 export const CHANGELOG_URL = `${REPO_URL}/blob/main/CHANGELOG.md`;
+/**
+ * The family's «say thanks or report a bug» page (ds/v1/USAGE.md, «Service chrome», since v4.23.0
+ * of the origin): the English page for an English reader, the Russian one for everyone else.
+ */
+export const thanksUrl = (lang: string): string =>
+  lang === 'en' ? 'https://s.morgunov.tech/en/thanks' : 'https://s.morgunov.tech/thanks';
 export const AUTHOR_URL = 'https://s.morgunov.tech';
 
 export interface SiteTerm {

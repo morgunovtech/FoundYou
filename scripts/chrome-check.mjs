@@ -19,9 +19,10 @@
  *                               aria-controls, as chrome.js takes it — is a <button>; every
  *                               aria-controls / aria-labelledby names an id of the bar
  *   the footer                  a span with the build mark (vX.Y.Z, a link to the repository's
- *                               CHANGELOG.md on GitHub, in a new tab) and at most two links of the
- *                               page's own, then the privacy plate — and nothing else; a «·» is
- *                               written «&nbsp;·»
+ *                               CHANGELOG.md on GitHub, in a new tab), the family's «say thanks or
+ *                               report a bug» link to https://s.morgunov.tech/thanks (/en/thanks on
+ *                               an English page) and at most two links of the page's own, then the
+ *                               privacy plate — and nothing else; a «·» is written «&nbsp;·»
  *   no class or style of the page's own on any of it
  *   chrome.js                   loaded with defer
  *
@@ -42,13 +43,15 @@
  * Node >= 22, ESM, no deps. The pure functions are exported: a service that draws its chrome in
  * code (Found You) hands them the markup it renders.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 export const SITE = 'https://s.morgunov.tech/';
 export const THEMES = ['light', 'dark', 'auto', 'high-contrast'];
 const BUILD_HREF = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/main\/CHANGELOG\.md$/;
+// The family's «say thanks or report a bug» page (about-me-page#174): one place for every service.
+const THANKS = { ru: 'https://s.morgunov.tech/thanks', en: 'https://s.morgunov.tech/en/thanks' };
 
 /** The elements HTML never closes: they hold nothing, so nothing that follows is their child. */
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
@@ -192,7 +195,8 @@ export function barFindings(bar, contractHtml, options = {}) {
 
 /**
  * @param {string} foot the page's `<footer class="v4-foot">…</footer>`
- * @param {{ version?: string }} [options]
+ * @param {{ version?: string, lang?: string }} [options] lang: the page's <html lang>; an English
+ *   page links /en/thanks, a Russian one /thanks, a page in another language either
  * @returns {string[]}
  */
 export function footFindings(foot, options = {}) {
@@ -218,7 +222,18 @@ export function footFindings(foot, options = {}) {
     if (!/^v\d+\.\d+\.\d+$/.test(text)) out.push(`the build mark reads «${text}», not vX.Y.Z`);
     else if (options.version && text !== `v${options.version}`) out.push(`the build mark reads ${text}; the top entry of the changelog is v${options.version}`);
   }
-  if (line.length > 3) out.push(`${line.length - 1} links of the page's own in the footer; the slot holds two`);
+  // The thanks link stands right after the build mark, in the same line: the next element of the
+  // fragment, a child of the span that holds the mark (the year may sit in a span before it).
+  const parts = tree(foot);
+  const at = parts.findIndex((n) => n.tag === 'a' && classes(n).includes('v4-build'));
+  const next = at >= 0 ? parts[at + 1] : undefined;
+  const thanks = next?.tag === 'a' && next.parent === parts[at].parent && parts[next.parent]?.parent === 0 ? next : undefined;
+  const lang = (options.lang ?? '').toLowerCase().split('-')[0];
+  const wanted = THANKS[lang] ? [THANKS[lang]] : Object.values(THANKS);
+  if (!thanks || !wanted.includes(thanks.attrs.href ?? '') || classes(thanks).length) {
+    out.push(`the link after the build mark is the family's «say thanks or report a bug»: <a href="${wanted.join('» or «')}">`);
+  }
+  if (line.length > 4) out.push(`${line.length - 2} links of the page's own in the footer; the slot holds two`);
   const visible = foot.replace(/<[^<>]*>/g, '');
   if (/(?<!&nbsp;| )·/.test(visible)) out.push('a «·» of the footer is written «&nbsp;·»: a row must not start with a separator');
   return out;
@@ -254,7 +269,8 @@ export function pageFindings(html, contractHtml, options = {}) {
   const bar = /<header\b[^>]*\bclass="v4-bar"[\s\S]*?<\/header>/.exec(body)?.[0];
   if (bar) out.push(...barFindings(bar, contractHtml, options));
   const foot = /<footer\b[^>]*\bclass="v4-foot"[\s\S]*?<\/footer>/.exec(body)?.[0];
-  if (foot) out.push(...footFindings(foot, options));
+  const lang = tree(html).find((n) => n.tag === 'html')?.attrs.lang;
+  if (foot) out.push(...footFindings(foot, { ...options, lang: options.lang ?? lang }));
   if (!/<script\b(?=[^>]*\bdefer\b)[^>]*\bsrc="[^"]*chrome\.js(?:\?v=[0-9a-z]+)?"/.test(html)) out.push('chrome.js is not loaded (a <script defer src="…chrome.js">)');
   return out;
 }
@@ -318,11 +334,18 @@ function main() {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Run from the command line? Real paths on both sides: Node resolves symlinks in import.meta.url,
+// not in argv[1] (about-me-page#168). No argv[1] throws, and that is «no».
+const isMain = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
+
+// A crash is a finding too: exit 1 with its message, never a green 0.
+const run = () => {
   try {
-    process.exit(main());
+    return main();
   } catch (err) {
     console.error(err instanceof Error ? err.message : err);
-    process.exit(1);
+    return 1;
   }
-}
+};
+
+if (isMain()) process.exit(run());
