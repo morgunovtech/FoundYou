@@ -19,8 +19,9 @@ License: the layer is MIT (© Semyon Morgunov, [LICENSE](../../LICENSE) in the r
 | `lang-init.js` | the language of `/`: the browser's, unless the reader came from a page of the same site — see «Language» | yes, on the page at `/` of a site with more than one language — a copy served from the page's own origin |
 
 Next to the layer stands the **family kit**, `/kit/v1/`: the tools a service's
-CI runs (`ds-sync.mjs`, `ds-lint.mjs`, `chrome-check.mjs`) and what its
-Functions do the same way as the others' (`edge.js`). A browser never loads it
+CI runs (`ds-sync.mjs`, `ds-lint.mjs`, `chrome-check.mjs`), the tool that
+builds its language pages (`locale-pages.mjs`) and what its Functions do the
+same way as the others' (`edge.js`). A browser never loads it
 — see «Family kit».
 
 **Not** in the layer (page-specific to s.morgunov.tech, do not expect them):
@@ -247,7 +248,7 @@ look-alikes.
     </main>
 
     <footer class="v4-foot">
-      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.21.1</a></span>
+      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.22.2</a></span>
       <span class="v4-foot-privacy">Без cookies, трекеров и аналитики</span>
     </footer>
   </div>
@@ -415,19 +416,23 @@ URLs (`src: url("https://s.morgunov.tech/fonts/plex-sans-latin-400.woff2")`,
 `font-display: swap` the system stack of `--v4-sans` stands in until the files
 arrive, or for good when the origin is unreachable.
 
-A copy drifts, so every copy is kept by one mechanism (TofsDevOps, Lenses,
-Found You): a manifest `ds.json` next to the copy names the origin, the
-directory and every file with the origin's hash — the first 8 hex characters
-of `sha1(file)`, the value `scripts/version-stamp.py` writes into `?v=`, so an
-entry reads «synced to `tokens.css` `fa7fc139`»:
+A copy drifts, so every copy is kept by one mechanism and one tool — the
+kit's `ds-sync.mjs` («Family kit»), in the Python projects too (TofsDevOps,
+SocialProfile: Node runs it in CI and on the developer's machine, nothing of
+it is shipped; the Python twin `scripts/ds_sync.py` is gone since
+2026-12-09). A manifest `ds.json` at the repo root names the origin, the
+directory of the copies and every file with the origin's hash — the first 8
+hex characters of `sha1(file)`, the value `scripts/version-stamp.py` writes
+into `?v=`, so an entry reads «synced to `tokens.css` `fa7fc139`»:
 
 ```json
-{"origin": "https://s.morgunov.tech", "root": "s.morgunov.tech",
- "files": {"ds/v1/tokens.css": "fa7fc139", "ds/v1/fonts.css": "64eea157"}}
+{"origin": "https://s.morgunov.tech", "root": "web/s.morgunov.tech",
+ "files": {"ds/v1/tokens.css": "fa7fc139", "ds/v1/fonts.css": "64eea157",
+           "kit/v1/ds-sync.mjs": "00000000"},
+ "paths": {"kit/v1/ds-sync.mjs": "scripts/ds-sync.mjs"}}
 ```
 
-`scripts/ds_sync.py <manifest> --check` (or, in a Node project, the kit's
-`ds-sync.mjs --check` — «Family kit») runs offline in the consumer's CI: a file edited by hand or a
+`node scripts/ds-sync.mjs --check` runs offline in the consumer's CI: a file edited by hand or a
 half-done sync fails it. `--write` fetches every listed file from the origin
 and updates the manifest; the consumer's `.github/workflows/ds-sync.yml` runs
 it weekly and opens a PR when anything changed, so a change here reaches
@@ -481,33 +486,56 @@ weekly sync PR like a stylesheet.
 | `ds-lint.mjs` | the rules a stylesheet can be checked for: no shadow, gradient or radius, weights 400/500/600, no italics, sizes from the scale, caps never mono, no emoji | `scripts/ds-lint.mjs` |
 | `chrome-check.mjs` | a page's bar and footer against the snippet of «Service chrome» above, the build mark against the changelog | `scripts/chrome-check.mjs` |
 | `edge.js` | for Pages Functions and Workers: `technicalHostRedirect`, `buildOf` / `withBuild` (the `X-Build` header), `sameOrigin`, `json`, `getOrHead`, `fetchWithTimeout`, `rateLimit`, `clientIp` | `functions/_lib/edge.js` |
-| `locale-page.js` | for the Pages Function of a language page (`/en/`, `/uz/`): the page at `/` with the `<head>` of that language — `<html lang>`, title, description, canonical, the `og:` and `twitter:` tags, the JSON-LD `description` — for readers that run no script (link previews, search engines, AI assistants). `pageIn(page)` is the Function — `export const onRequest = pageIn(EN)`; a service that serves the words of the body too writes `pageIn(page, { rules })`, where `rules` is its function `({ env, url, lang }) => rules` (the list, or a promise of it) called on every request: its rules are applied after the head's, and when it throws, rejects or gives nothing the reader still gets the page with the head of the language and the body it had. `localePage(html, page, rules)` is what a service's test runs over its page (`missing` names a tag the page lost); the words of the body stay in the service | `functions/_lib/locale-page.js` |
+| `locale-pages.mjs` | writes the page of every language but the first, before deploy: `/en/`, `/uz/` as files next to the first page, each a whole page in its language — `<html lang>`, title, description, canonical, the `og:` and `twitter:` tags, the JSON-LD `description`, the language switch of the chrome, and the words of the body the service hands over as its rules. `--write` builds them from the first page and the service's words, `--check` in CI fails when a built page is not what they give today or a rule found no place; the built pages are committed, and nothing rewrites a page while it is served | `scripts/locale-pages.mjs` |
 | `shots.mjs` | a picture of every page, taken the same way each time: it serves the built folder with `wrangler pages dev`, drives a headless Chrome over the DevTools socket and writes one full-page PNG per page, width and theme — the pictures a pull request is compared by. Which pages, widths and themes is the service's list, the `shots` key of its `ds.json` | `scripts/shots.mjs` |
 
-`locale-page.js` in a Function, in both forms. A page whose words are all set
-by its script needs the head only; a service that also serves the words of the
-body to a reader without JavaScript hands over rules of its own:
+`locale-pages.mjs` and the pages of a language. A language page is a whole
+page written in its language, as on s.morgunov.tech, where `/en/` is a file: a
+link preview, a search engine, an AI assistant and a reader without JavaScript
+get the title, the description, the address, the card and the body of the
+language the address names. A service keeps one page by hand — the page of its
+first language, at `/` — and builds the others from it before deploy; the built
+files are committed, so what is served is a static file like the first page
+(owner, 2026-12-09: a page is not rewritten by a Function on each request).
+The service names the page and its words in `ds.json` (`locales`, below) and
+writes the words as a module:
 
 ```js
-// functions/en/index.js
-import { pageIn } from '../_lib/locale-page.js';
-const EN = { site: 'https://tool.example', lang: 'en', locale: 'en_US', title: '…', description: '…' };
-
-export const onRequest = pageIn(EN);
-// or, with the body:
-export const onRequest = pageIn(EN, { rules: ({ env, url, lang }) => bodyRules(lang) });
+// scripts/locales.mjs — the languages of the service and their words; the key is the language
+export const pages = {
+  en: {
+    site: 'https://tool.example', locale: 'en_US', title: '…', description: '…',
+    image: 'card-en.png', imageAlt: '…',   // optional: a card of the language's own
+    changeLanguage: 'change language',     // the label of the language button: «EN — change language»
+    rules: [['heading', /<h1>[^<]*<\/h1>/, '<h1>…</h1>']]   // optional: the words of the body
+  }
+};
 ```
 
-`rules` is called once per request with `{ env, url, lang }` and answers — at
-once or as a promise — a list of rules applied after the head's. A rule is
+The tool writes `<folder of the page>/<lang>/index.html`. What is the same in
+every service is rewritten by the tool: the head, and the language switch of
+the chrome — the button shows the code of the page's language and the menu
+marks it. The words of the body belong to one service, its markup and its
+strings, and come as `rules`, applied after the tool's own. A rule is
 `[what, where, the new text, optional]`: `where` is a RegExp and `the new text`
 a string or a replacer function, or `where` is a function `(html) => html` that
-answers `null` when it found nothing; a rule that found nothing is named in
-`missing` unless it is `optional`. When `rules` throws, rejects or answers
-nothing, the page goes out with the head of its language and the body it had:
-a failure of the service's own part never takes the page down. The service's
-test runs the same rules through `localePage(html, page, rules)` and fails on a
-name in `missing`.
+answers `null` when it found nothing. A rule that found nothing stops both
+modes unless it is `optional`: the first page changed and the built one would
+silently keep a Russian line. A rule that throws stops them too, with its
+message as the one line of the report — the way a service says its dictionary
+lacks a word the page marks. A built page opens, after its doctype, with a
+comment naming the page it was built from — it is never edited by hand. List
+the built pages in `pages` (and in `lint.text`, `chrome.pages`) next to the
+first one: `ds-sync.mjs --write` then moves the `?v=` pins of all of them, and
+the weekly sync PR stays green. A service whose first page carries the critical
+token lines lists the built pages in `critical` as well, for the same reason:
+the sync rewrites those lines in every page it names, so a built page never
+lags behind the one it was built from. A built page is written inside the
+repository only: a language folder that is a symlink leading out of it stops
+both modes. Pages serves `/en` as a redirect to `/en/` by
+itself; a Function is needed on a language page only for what every page of
+the service gets — the `X-Build` header and the technical host's redirect of
+`edge.js`.
 
 The manifest, with every key the kit reads (all but `origin`, `root` and
 `files` are optional):
@@ -524,20 +552,21 @@ The manifest, with every key the kit reads (all but `origin`, `root` and
     "ds/v1/tokens.css": "00000000",
     "kit/v1/ds-sync.mjs": "00000000",
     "kit/v1/edge.js": "00000000",
-    "kit/v1/locale-page.js": "00000000",
+    "kit/v1/locale-pages.mjs": "00000000",
     "kit/v1/shots.mjs": "00000000"
   },
   "paths": {
     "kit/v1/ds-sync.mjs": "scripts/ds-sync.mjs",
     "kit/v1/edge.js": "functions/_lib/edge.js",
-    "kit/v1/locale-page.js": "functions/_lib/locale-page.js",
+    "kit/v1/locale-pages.mjs": "scripts/locale-pages.mjs",
     "kit/v1/shots.mjs": "scripts/shots.mjs"
   },
   "links": { "ds/v1/components.css": "00000000", "ds/v1/chrome.js": "00000000" },
-  "pages": ["public/index.html", "public/404.html"],
+  "pages": ["public/index.html", "public/en/index.html", "public/404.html"],
   "critical": ["public/index.html"],
+  "locales": { "page": "public/index.html", "words": "scripts/locales.mjs" },
   "lint": { "css": ["public/styles.css"], "text": ["public/index.html"], "round": [".dot"] },
-  "chrome": { "pages": ["public/index.html"], "changelog": "CHANGELOG.md", "languages": ["ru", "en"] },
+  "chrome": { "pages": ["public/index.html", "public/en/index.html"], "changelog": "CHANGELOG.md", "languages": ["ru", "en"] },
   "shots": {
     "pages": [
       { "name": "home", "path": "/" },
@@ -562,6 +591,12 @@ The manifest, with every key the kit reads (all but `origin`, `root` and
   `ds/v1/base.css` there too for the inline base rules to follow it. A path
   of `pages`, `critical`, `lint` and `chrome` is written from the manifest's
   folder, the repo root — `root` places the copies only.
+- `locales` — what `locale-pages.mjs` reads: `page`, the page of the first
+  language (an `index.html`), and `words`, the service's module that exports
+  `pages`. Both stay inside the repository, symlinks resolved: a bad path
+  stops the tool before the module is loaded. A language is two or three
+  small letters; the module names it, so a bad one stops the build after the
+  module is loaded and before any page is made.
 - `lint` — the stylesheets and texts `ds-lint.mjs` reads; `sizes` adds steps
   to the scale, `only` gives a size to exactly one selector, `round` names the
   selectors that may be round. An exception is written here, next to its
@@ -594,12 +629,27 @@ node scripts/ds-sync.mjs --check        # CI, offline
 node scripts/ds-sync.mjs --write        # the weekly workflow, or by hand after a release here
 node scripts/ds-lint.mjs                # CI
 node scripts/chrome-check.mjs           # CI
+node scripts/locale-pages.mjs --check   # CI; --write after a change of the first page or of a word
 node scripts/shots.mjs --out .shots     # every picture; --only home, --list, --base http://localhost:8788
 ```
 
 `ds-sync.mjs` renews itself: it is one of the files it syncs. The first copy
 is taken by hand — `curl -o scripts/ds-sync.mjs https://s.morgunov.tech/kit/v1/ds-sync.mjs`
 — and `--write` fills in the hashes.
+
+The manifest is data, and `--write` puts bytes from the network on disk, so
+`ds-sync.mjs` trusts nothing in it; a bad line stops `--check` and `--write`
+alike, before a file is fetched or written:
+
+- `origin` is `https://s.morgunov.tech`, to the letter — no other scheme, host,
+  port, login or path — and a redirect is not followed;
+- a file of `files`, `links` and `paths` is named in plain segments of letters,
+  digits, «.», «_» and «-»: no `..`, no query, no backslash;
+- `root`, a place of `paths` and a page of `pages` / `critical` stay inside
+  the manifest's folder, symlinks resolved;
+- the manifest is a `.json` file whose folder holds the copy of the tool that
+  reads it — so it sits at the repo root, and a service's copy never syncs
+  another tree (nor does the origin's own `kit/v1/ds-sync.mjs`).
 
 `shots.mjs` needs Node 22 or later, a Chrome (`CHROME` names the binary when it is not
 where the system keeps it) and `npx` for wrangler — nothing is installed
