@@ -42,7 +42,7 @@ React, TypeScript, Vite, MediaPipe Tasks Vision (FaceDetector + ObjectDetector),
 
 - [Русский](https://foundyou.morgunov.tech/): the service in Russian (the default page)
 - [English](https://foundyou.morgunov.tech/en/): the service in English
-- [Oʻzbekcha](https://foundyou.morgunov.tech/uz/): the service in Uzbek
+- [O‘zbekcha](https://foundyou.morgunov.tech/uz/): the service in Uzbek
 - [Full reference](https://foundyou.morgunov.tech/llms-full.txt): every explanation the interface shows — what each fact means, the two cleanup presets, geotags per device, the questions — in one file
 
 ## URL

@@ -2,6 +2,26 @@
 
 Формат: разделы по релизам, внутри — группы изменений. Записи описывают состояние кода в репозитории; пункты плана, которые ещё не реализованы, здесь не перечисляются (см. `docs/audit-2026-09-15.md`, раздел Б).
 
+## 1.13.0 — 2026-12-15
+
+Минор: весь узбекский текст сервиса заново переведён с русского через Tilmoch, `/uz/` говорит «Tilmoch yordamida», и у `/uz/` своя карточка для соцсетей.
+
+- **Один проход через Tilmoch.** Каждая русская строка, у которой есть узбекская пара, ушла в API Tilmoch (клиент семьи `kit/v1/tilmoch.mjs`, модель `sayqalchi`) один раз, и ответ записан на место узбекской: словарь `src/i18n/messages.ts` (917 строк), узбекские строки эвристик (`filenameAnalyzer`, `strippedDetector`, `editingHistory`, `digitalProfile`, `resolutionAnalyzer`), `ErrorBoundary.tsx`, подписи объектов сцены `LABELS_UZ` в `sceneNarrative.ts` и узбекская часть страницы 404. Всего 1 026 уникальных строк, 40 906 русских символов. Плейсхолдеры `{…}` и теги прошли через Tilmoch заглушками и вернулись без изменений. Это разовый проход, не конвейер: новую или изменённую русскую строку так же отправляют в Tilmoch.
+- **Апостроф семьи.** К ответу Tilmoch применён `apostrophes()`: o‘ и g‘ — U+2018, остальные знаки-паузы — U+2019; ʻ и ʼ нет (`apostrophes.test.ts`). В `public/llms.txt` ссылка на `/uz/` называлась «Oʻzbekcha» с U+02BB — теперь «O‘zbekcha».
+- **Пометка о переводе.** `machineNote`: «Страница машинно переведена с русского с помощью Tilmoch, поэтому возможны неточности.»; по-узбекски — ответ Tilmoch на эту фразу: «Sahifa rus tilidan Tilmoch yordamida avtomatik ravishda tarjima qilingan, shuning uchun noaniqliklar bo‘lishi mumkin.» (та же строка, что на Fingerprint 4.7.0: в этом проходе Tilmoch ответил «…avtomatik tarjima…» без «ravishda», и взята строка Fingerprint, чтобы пометка в семье была одна). По-прежнему только на `/uz/`.
+- **Узбекская карточка.** `public/images/og-card-uz.png` — та же раскладка, шрифты, цвета и знак-глаз, что у `og-card-ru.png`, со словами Tilmoch; `og:image`, `twitter:image` и `og:image:alt` страницы `/uz/` смотрят на неё (`OG_IMAGE` в `renderStatic.ts`; alt — `siteOgImageAlt` из словаря). Шаблона узбекской карточки FoundYou в дизайн-системе пока нет, поэтому карточка отрисована вне шаблона; тот же рендер русских слов отличается от `og-card-ru.png` в среднем на 0,37 из 255 на пиксель.
+- **Ручные правки поверх Tilmoch** (каждая — потому что ответ не годился здесь):
+  - слова семьи в шапке оставлены прежними: `themeDark` «Qorong‘i» (Tilmoch: «To‘q»), `themeMenuLabel` «Mavzuni almashtirish», `langMenuLabel` «tilni almashtirish», `skipToContent` «Asosiy mazmunga o‘tish»;
+  - «слева/справа» без контекста Tilmoch перевёл как «chap/o‘ng tomondan» («с левой стороны»); в `sceneZone_left/right` и `stanceSunLeft/Right` — «chapda/o‘ngda» («слева/справа», где находится);
+  - `siteMetaTitle` у Tilmoch — 86 символов, монитор сайта принимает до 70: «Found You — foto metama’lumotlari (EXIF, GPS): tekshirish va o‘chirish»;
+  - `siteMetaDescription` — 186 символов при пределе 160: сокращено до «Surat siz haqingizda nimani aytishini ko‘rsatadi: joy, vaqt, qurilma, yuzlar, matn — va tozalangan nusxasini yaratadi. Fayl brauzerdan chiqmaydi. Bepul.»;
+  - заголовок героя делится как раньше: `heroTitleLead` «Suratni», `heroTitleTail` «ulashishdan oldin uni tekshiring» (вместе — `appTitle` Tilmoch);
+  - в `footerPrivacy` возвращён неразрывный пробел перед «·» (контракт подвала семьи);
+  - по ревью CodeRabbit возвращены прежние слова там, где Tilmoch без контекста ошибся по смыслу: `stancePhaseLow` «past quyosh» (Tilmoch: «botayotgan» — «заходящее», а низкое солнце бывает и утром), `buildingLevelsValue` «… {levels} qavat» (Tilmoch: «{levels}-qavat» — номер этажа, а не этажность), `batchCommonSerialValue`, `batchCommonPlacesSub` и (по тому же правилу) `batchCommonDeviceValue` «{photos}-suratlarda» (`{photos}` — номера снимков, не их число), `credGenerator` «Yaratilgan dastur» (Tilmoch: «Yaratilgan vaqti» — время, а рядом стоит программа), подпись объекта `bowl` «kosa» (Tilmoch перевёл русскую «тарелка» как «likopcha», а класс детектора — миска);
+  - две пары прямых кавычек в ответе Tilmoch заменены на «…», как в русском;
+  - слоган карточки: ответ Tilmoch не помещается в строку карточки — «Surat siz haqingizda nima deydi va qanday tozalanadi».
+- **Праздники не менялись.** Узбекские названия в `/api/holidays` — встроенная таблица официальных названий, не словарь; таблица та же, ключ кэша остаётся `holidays-table-v3`.
+
 ## 1.12.3 — 2026-12-15
 
 Патч: узбекская страница говорит, что её перевела машина, и пишет апостроф так же, как вся семья.

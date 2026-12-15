@@ -36,9 +36,9 @@ const FALLBACK_LABELS: Record<string, { title: string; inlineTitle: string; retr
     reload: 'Reload the page'
   },
   uz: {
-    title: 'Xatolik yuz berdi',
-    inlineTitle: 'Bu bo‘limni ko‘rsatib bo‘lmadi.',
-    retry: 'Qayta urinish',
+    title: 'Nimadir noto‘g‘ri ketdi',
+    inlineTitle: 'Ushbu blokni ko‘rsatib bo‘lmadi.',
+    retry: 'Qayta urinib ko‘rish',
     reload: 'Sahifani qayta yuklash'
   }
 };

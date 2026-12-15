@@ -100,7 +100,7 @@ const SOFTWARE_PROFILES: Record<string, SoftwareProfile> = {
     hint: {
       ru: 'Профессиональный редактор изображений',
       en: 'Professional image editor',
-      uz: 'Professional rasm muharriri'
+      uz: 'Professional tasvir muharriri'
     }
   },
   'Adobe Lightroom': {
@@ -108,7 +108,7 @@ const SOFTWARE_PROFILES: Record<string, SoftwareProfile> = {
     hint: {
       ru: 'Обработка RAW — вероятно, фотограф',
       en: 'RAW processing — likely a photographer',
-      uz: 'RAW ishlov berish — fotograf'
+      uz: 'RAW formatiga ishlov berish — ehtimol fotograf'
     },
     // "Adobe Photoshop Lightroom Classic 13.0" is Lightroom, not Photoshop.
     aliases: ['Adobe Photoshop Lightroom', 'Lightroom']
@@ -118,19 +118,19 @@ const SOFTWARE_PROFILES: Record<string, SoftwareProfile> = {
     hint: {
       ru: 'Инструмент коммерческих фотографов',
       en: 'Commercial photography tool',
-      uz: 'Professional fotograf vositasi'
+      uz: 'Tijoriy fotograflar vositasi'
     }
   },
   'Affinity Photo': {
     level: 'professional',
-    hint: { ru: 'Профессиональная обработка', en: 'Professional editing', uz: 'Professional tahrirlash' }
+    hint: { ru: 'Профессиональная обработка', en: 'Professional editing', uz: 'Professional ishlov berish' }
   },
   GIMP: {
     level: 'professional',
     hint: {
       ru: 'Открытый редактор — технически подкованный пользователь',
       en: 'Open-source editor — technically savvy user',
-      uz: 'Ochiq kodli muharrir'
+      uz: 'Ochiq kodli muharrir — texnik jihatdan tajribali foydalanuvchi'
     }
   },
   'DaVinci Resolve': {
@@ -138,7 +138,7 @@ const SOFTWARE_PROFILES: Record<string, SoftwareProfile> = {
     hint: {
       ru: 'Кадр из видеоредактора — видеограф',
       en: 'Video editor frame — videographer',
-      uz: 'Video muharriri kadri'
+      uz: 'Videomuharrirdan olingan kadr — videograf'
     }
   },
   Snapseed: {
@@ -146,7 +146,7 @@ const SOFTWARE_PROFILES: Record<string, SoftwareProfile> = {
     hint: {
       ru: 'Мобильная обработка перед публикацией',
       en: 'Mobile editing before publishing',
-      uz: 'Nashr oldidan mobil tahrirlash'
+      uz: 'Chop etishdan oldin telefonda ishlov berish'
     }
   },
   VSCO: {
@@ -154,7 +154,7 @@ const SOFTWARE_PROFILES: Record<string, SoftwareProfile> = {
     hint: {
       ru: 'Мобильные фильтры — типично для Instagram',
       en: 'Mobile filters — typical for Instagram',
-      uz: 'Mobil filtrlar — Instagram uchun'
+      uz: 'Mobil filtrlar — Instagram uchun xos'
     }
   },
   PicsArt: {
@@ -162,36 +162,36 @@ const SOFTWARE_PROFILES: Record<string, SoftwareProfile> = {
     hint: {
       ru: 'Мобильный фоторедактор с эффектами',
       en: 'Mobile photo editor with effects',
-      uz: 'Effektli mobil foto muharriri'
+      uz: 'Effektlarga ega mobil fotomuharrir'
     }
   },
   Photos: {
     level: 'basic',
-    hint: { ru: 'Стандартное приложение Apple', en: 'Apple Photos app', uz: 'Apple Photos ilovasi' }
+    hint: { ru: 'Стандартное приложение Apple', en: 'Apple Photos app', uz: 'Standart Apple ilovasi' }
   },
   'Google Photos': {
     level: 'basic',
     hint: {
       ru: 'Обработка в Google Photos — данные в облаке Google',
       en: 'Google Photos — data in Google cloud',
-      uz: "Google Photos — ma'lumotlar bulutda"
+      uz: 'Google Photos’da qayta ishlash — ma’lumotlar Google bulutida'
     }
   },
   'Samsung Gallery': {
     level: 'basic',
-    hint: { ru: 'Стандартный редактор Samsung', en: 'Samsung default editor', uz: 'Samsung standart muharriri' }
+    hint: { ru: 'Стандартный редактор Samsung', en: 'Samsung default editor', uz: 'Standart Samsung muharriri' }
   },
   Remini: {
     level: 'basic',
     hint: {
       ru: 'AI-апскейлер — оригинал низкого качества',
       en: 'AI upscaler — original was low quality',
-      uz: 'AI upskeyler — asl sifat past'
+      uz: 'Sun’iy intellektli apskaler — past sifatli asl nusxa'
     }
   },
   Topaz: {
     level: 'professional',
-    hint: { ru: 'Профессиональный AI-апскейлинг', en: 'Professional AI upscaling', uz: 'Professional AI upskeyling' }
+    hint: { ru: 'Профессиональный AI-апскейлинг', en: 'Professional AI upscaling', uz: 'Professional AI-apskaling' }
   }
 };
 

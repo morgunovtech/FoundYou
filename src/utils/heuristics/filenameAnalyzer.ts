@@ -29,7 +29,7 @@ const PATTERNS: FilenamePattern[] = [
   {
     regex: /^IMG_\d{4}\s?\(\d+\)\.(?:JPG|JPEG)$/i,
     platform: 'Apple iOS',
-    device: { ru: 'iPhone (дубликат AirDrop)', en: 'iPhone (AirDrop duplicate)', uz: 'iPhone (AirDrop nusxasi)' },
+    device: { ru: 'iPhone (дубликат AirDrop)', en: 'iPhone (AirDrop duplicate)', uz: 'iPhone (AirDrop dublikati)' },
     confidence: 0.85
   },
   {
@@ -41,7 +41,7 @@ const PATTERNS: FilenamePattern[] = [
   {
     regex: /^IMG_\d{4}\.PNG$/i,
     platform: 'Apple iOS',
-    device: { ru: 'Скриншот iPhone', en: 'iPhone screenshot', uz: 'iPhone skrinshot' },
+    device: { ru: 'Скриншот iPhone', en: 'iPhone screenshot', uz: 'iPhone skrinshoti' },
     confidence: 0.8,
     screenshot: true
   },
@@ -126,28 +126,28 @@ const PATTERNS: FilenamePattern[] = [
   {
     regex: /^Screenshot_\d{4}-\d{2}-\d{2}/i,
     platform: 'Android',
-    device: { ru: 'Скриншот Android', en: 'Android screenshot', uz: 'Android skrinshot' },
+    device: { ru: 'Скриншот Android', en: 'Android screenshot', uz: 'Android skrinshoti' },
     confidence: 0.95,
     screenshot: true
   },
   {
     regex: /^Screenshot\s\d{4}-\d{2}-\d{2}\sat\s/i,
     platform: 'Apple macOS',
-    device: { ru: 'Скриншот Mac', en: 'Mac screenshot', uz: 'Mac skrinshot' },
+    device: { ru: 'Скриншот Mac', en: 'Mac screenshot', uz: 'Mac skrinshoti' },
     confidence: 0.95,
     screenshot: true
   },
   {
     regex: /^Снимок экрана/i,
     platform: 'Desktop',
-    device: { ru: 'Скриншот (русская ОС)', en: 'Screenshot (Russian OS)', uz: 'Skrinshot (rus OS)' },
+    device: { ru: 'Скриншот (русская ОС)', en: 'Screenshot (Russian OS)', uz: 'Skrinshot (ruscha OT)' },
     confidence: 0.9,
     screenshot: true
   },
   {
     regex: /^Screen\sShot\s/i,
     platform: 'Apple macOS',
-    device: { ru: 'Скриншот Mac', en: 'Mac screenshot', uz: 'Mac skrinshot' },
+    device: { ru: 'Скриншот Mac', en: 'Mac screenshot', uz: 'Mac skrinshoti' },
     confidence: 0.9,
     screenshot: true
   },
@@ -156,7 +156,7 @@ const PATTERNS: FilenamePattern[] = [
   {
     regex: /^photo_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.jpg$/i,
     platform: 'Telegram',
-    device: { ru: 'Сохранено из Telegram', en: 'Saved from Telegram', uz: 'Telegramdan saqlangan' },
+    device: { ru: 'Сохранено из Telegram', en: 'Saved from Telegram', uz: 'Telegram’dan saqlangan' },
     confidence: 0.95
   },
   // Telegram on macOS and iOS: a space and dots (`photo_2022-03-08 13.33.59.jpeg`), optionally a
@@ -165,38 +165,38 @@ const PATTERNS: FilenamePattern[] = [
   {
     regex: /^photo_\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}(?: \d+)?\.jpe?g$/i,
     platform: 'Telegram',
-    device: { ru: 'Сохранено из Telegram', en: 'Saved from Telegram', uz: 'Telegramdan saqlangan' },
+    device: { ru: 'Сохранено из Telegram', en: 'Saved from Telegram', uz: 'Telegram’dan saqlangan' },
     confidence: 0.95
   },
   // Telegram Desktop: `photo_12@08-03-2022_13-33-59.jpg`.
   {
     regex: /^photo_\d+@\d{2}-\d{2}-\d{4}_\d{2}-\d{2}-\d{2}\.jpe?g$/i,
     platform: 'Telegram',
-    device: { ru: 'Сохранено из Telegram', en: 'Saved from Telegram', uz: 'Telegramdan saqlangan' },
+    device: { ru: 'Сохранено из Telegram', en: 'Saved from Telegram', uz: 'Telegram’dan saqlangan' },
     confidence: 0.95
   },
   {
     regex: /^signal-\d{4}-\d{2}-\d{2}/i,
     platform: 'Signal',
-    device: { ru: 'Сохранено из Signal', en: 'Saved from Signal', uz: 'Signaldan saqlangan' },
+    device: { ru: 'Сохранено из Signal', en: 'Saved from Signal', uz: 'Signal’dan saqlangan' },
     confidence: 0.95
   },
   {
     regex: /^received_\d+\.jpeg$/i,
     platform: 'Facebook Messenger',
-    device: { ru: 'Сохранено из FB Messenger', en: 'Saved from FB Messenger', uz: 'FB Messengerdan saqlangan' },
+    device: { ru: 'Сохранено из FB Messenger', en: 'Saved from FB Messenger', uz: 'FB Messenger’dan saqlangan' },
     confidence: 0.9
   },
   {
     regex: /^WhatsApp\sImage\s\d{4}-\d{2}-\d{2}/i,
     platform: 'WhatsApp',
-    device: { ru: 'Сохранено из WhatsApp', en: 'Saved from WhatsApp', uz: 'WhatsAppdan saqlangan' },
+    device: { ru: 'Сохранено из WhatsApp', en: 'Saved from WhatsApp', uz: 'WhatsApp’dan saqlangan' },
     confidence: 0.95
   },
   {
     regex: /^viber_image_\d+/i,
     platform: 'Viber',
-    device: { ru: 'Сохранено из Viber', en: 'Saved from Viber', uz: 'Viberdan saqlangan' },
+    device: { ru: 'Сохранено из Viber', en: 'Saved from Viber', uz: 'Viber’dan saqlangan' },
     confidence: 0.9
   }
 ];
