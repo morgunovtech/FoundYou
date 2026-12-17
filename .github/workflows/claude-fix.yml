@@ -1,0 +1,40 @@
+# Claude fixes one TofsDevOps finding in this repository — written once in
+# morgunovtech/ci. The bot starts this workflow from its «🤖 Починить с Claude»
+# button with these five inputs; Claude Code follows CLAUDE.md, the run pushes
+# claude-fix/<code>-<run id>, and the bot opens the pull request. Nothing is
+# merged without the owner. The key is the secret ANTHROPIC_API_KEY.
+name: Claude fix
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        type: string
+        required: true
+      code:
+        type: string
+        required: true
+      title:
+        type: string
+        required: true
+      found:
+        type: string
+        required: false
+      steps:
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    uses: morgunovtech/ci/.github/workflows/claude-fix.yml@5962c16e6eaeeac462f0b8d80917493a46aabea2 # v0.4.0
+    with:
+      url: ${{ inputs.url }}
+      code: ${{ inputs.code }}
+      title: ${{ inputs.title }}
+      found: ${{ inputs.found }}
+      steps: ${{ inputs.steps }}
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
