@@ -2,7 +2,7 @@ import type { PagesEventContext } from './_types';
 import { fetchWithTimeout, sameOrigin } from '../_lib/edge.js';
 
 /** Nominatim requires an identifying UA; Overpass answers 406 without one. */
-export const USER_AGENT = 'FoundYou/1.0 (+https://foundyou.morgunov.tech; contact: s@morgunov.tech)';
+export const USER_AGENT = 'FoundYou/1.0 (+https://foundyou.morgunov.tech; contact: ask@morgunov.tech)';
 export const UPSTREAM_TIMEOUT_MS = 8_000;
 export const HOUR = 3_600;
 export const DAY = 86_400;
