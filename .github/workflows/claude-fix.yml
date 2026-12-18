@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   fix:
-    uses: morgunovtech/ci/.github/workflows/claude-fix.yml@5962c16e6eaeeac462f0b8d80917493a46aabea2 # v0.4.0
+    uses: morgunovtech/ci/.github/workflows/claude-fix.yml@5e5a28b2abe606d35d961db21a0af68e5dd69cf5 # v0.4.1
     with:
       url: ${{ inputs.url }}
       code: ${{ inputs.code }}
