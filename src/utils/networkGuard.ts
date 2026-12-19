@@ -60,9 +60,7 @@ function readRequestUrl(input: unknown): string | null {
 }
 
 function blocked(host: string): TypeError {
-  return new TypeError(
-    `network-guard: a request to ${host} was refused; this page talks only to its own origin and the map tiles`
-  );
+  return new TypeError(`network-guard: a request to ${host} was refused; this page talks only to its own origin`);
 }
 
 /** Installs the guard on the given global; called once from `main.tsx`. Returns what it wrapped, for tests. */

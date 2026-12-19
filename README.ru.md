@@ -112,7 +112,7 @@ npm run prepare:assets   # один раз после установки и по
 npm run dev              # http://localhost:5173
 ```
 
-`prepare:assets` (`scripts/prepare-assets.mjs`) копирует рантаймы Tesseract, MediaPipe, `c2pa` и `zxing-wasm` из `node_modules` в `public/` и скачивает три модели `.tflite`; результат в git не попадает. В dev-режиме `/api/*` работает на том же коде Functions, что и в продакшене, через плагин Vite (`functionsDevProxy` в `vite.config.ts`), только без edge-кэша. `VITE_FUNCTIONS_BASE` направляет `/api/*` на другой хост.
+`prepare:assets` (`scripts/prepare-assets.mjs`) копирует рантаймы Tesseract, MediaPipe, `c2pa` и `zxing-wasm` из `node_modules` в `public/` и скачивает три модели `.tflite`; результат в git не попадает. В dev-режиме `/api/*` работает на том же коде Functions, что и в продакшене, через плагин Vite (`functionsDevProxy` в `vite.config.ts`), только без edge-кэша.
 
 ## Тесты
 

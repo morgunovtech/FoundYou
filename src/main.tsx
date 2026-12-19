@@ -7,8 +7,9 @@ import { ThemeProvider } from './theme';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './styles.css';
 
-// Before anything that could open a connection: the page talks to its own origin and the map
-// tiles, and to nothing else (see utils/networkGuard.ts for the dependency that would).
+// Before anything that could open a connection: the page talks to its own origin and to nothing
+// else — the map tiles too come through `/api/tiles` (see utils/networkGuard.ts for the
+// dependency that would).
 installNetworkGuard();
 
 // Design-system conventions (see public/ds/v1/USAGE.md):

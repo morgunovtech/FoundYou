@@ -1,7 +1,7 @@
 import { DAY, cacheControl, cacheKey, defineHandler, fetchUpstream, json, withCache } from './_geo';
 
 const RAW_TTL = 30 * DAY; // Nager list per country+year
-const MISS_TTL = DAY; // country unknown to Nager → empty list, retried daily
+const MISS_TTL = DAY; // country or year Nager has no list for → empty list, asked again in a day
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export const onRequest = defineHandler(async ({ url, context }) => {
@@ -48,7 +48,12 @@ export const onRequest = defineHandler(async ({ url, context }) => {
   return json({ ok: true, data: { isHoliday: holidays.length > 0, holidays } }, 200, { 'X-Cache': cache });
 });
 
-/** Valid calendar date in YYYY-MM-DD within a range Nager can answer for; returns the year. */
+/**
+ * A calendar date in YYYY-MM-DD; returns its year. 1900–2100 is the range of a date a photo can
+ * plausibly carry, not the range of the lists: the built-in table answers any year in it, and
+ * what Nager has is Nager's to say (`produce`) — it used to be called «a range Nager can answer
+ * for», and every year outside Nager's own window came back as a 502.
+ */
 function parseYear(date: string): number | null {
   const match = DATE_RE.exec(date);
   if (!match) return null;
@@ -161,16 +166,24 @@ function staticList(country: string, year: number): string {
 }
 
 async function produce(country: string, year: number): Promise<Response> {
+  // A country with a table of its own is answered from the table and Nager is not asked: the
+  // table is what was shown in any case (Nager has no list for UZ), and the request that came
+  // first made the answer wait for a public server and fail with it.
+  if (STATIC_HOLIDAYS[country]) return rawList(staticList(country, year), RAW_TTL);
+
   const upstream = await fetchUpstream(`https://date.nager.at/api/v3/PublicHolidays/${year}/${country}`);
 
   if (!upstream.ok) {
-    // Nager answers 404 for a country it does not know: fall back to the static table (or "no holidays").
-    if (upstream.status === 404)
-      return rawList(staticList(country, year), STATIC_HOLIDAYS[country] ? RAW_TTL : MISS_TTL);
+    // No list is an answer, not a failure of the upstream: 404 is a country Nager does not know,
+    // 400 a year it does not keep («The specified year '1970' is not supported» — it answers
+    // the current year ± 50: 1976–2076 when measured on 2026-12-19, so the window moves and is
+    // not repeated here). Both are an empty list for a day; 400 used to leave as a 502, which
+    // the page retried twice for every photo dated outside the window.
+    if (upstream.status === 404 || upstream.status === 400) return rawList('[]', MISS_TTL);
     return upstream.error;
   }
-  // 204 = country not covered by Nager (UZ today): same fallback.
-  if (upstream.status === 204) return rawList(staticList(country, year), STATIC_HOLIDAYS[country] ? RAW_TTL : MISS_TTL);
+  // 204 = a country Nager knows and has no list for: the same answer.
+  if (upstream.status === 204) return rawList('[]', MISS_TTL);
 
   const text = upstream.text;
   let parsed: unknown;

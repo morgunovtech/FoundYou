@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { stripContainerMetadata, stripJpegMetadata, stripPngMetadata } from '../containerMetadata';
+import { rewriteContainer, stripContainerMetadata, stripJpegMetadata, stripPngMetadata } from '../containerMetadata';
+
+/** The rewritten file; a test that expects a rewrite fails here when there was none. */
+function rewritten(output: ArrayBuffer | null): ArrayBuffer {
+  if (!output) throw new Error('the container was not rewritten');
+  return output;
+}
+const stripJpeg = (input: ArrayBuffer) => rewritten(stripJpegMetadata(input));
+const stripPng = (input: ArrayBuffer) => rewritten(stripPngMetadata(input));
 
 function segment(marker: number, payload: number[]): number[] {
   const length = payload.length + 2;
@@ -38,7 +46,7 @@ describe('stripJpegMetadata', () => {
 
   it('drops EXIF, ICC, IPTC and COM segments but keeps JFIF, Adobe, tables and the scan', () => {
     const input = jpeg(app0, app1Exif, app2Icc, app13Iptc, com, dqt, app14Adobe, sof, sos, scan);
-    const output = stripJpegMetadata(input);
+    const output = stripJpeg(input);
     expect(markers(output)).toEqual([0xe0, 0xdb, 0xee, 0xc0, 0xda]);
     // Scan bytes (including the stuffed 0xFF00 and EOI) survive verbatim.
     const bytes = new Uint8Array(output);
@@ -48,14 +56,14 @@ describe('stripJpegMetadata', () => {
   it('drops a vendor trailer after EOI and keeps tables between the scans of a progressive file', () => {
     const trailer = [0x53, 0x45, 0x46, 0x48, 1, 2, 3, 0x53, 0x45, 0x46, 0x54];
     const withTrailer = jpeg(app0, dqt, sof, sos, scan, trailer);
-    const bytes = new Uint8Array(stripJpegMetadata(withTrailer));
+    const bytes = new Uint8Array(stripJpeg(withTrailer));
     expect(Array.from(bytes.subarray(bytes.length - scan.length))).toEqual(scan);
     expect(bytes.length).toBe(new Uint8Array(jpeg(app0, dqt, sof, sos, scan)).length);
     // Progressive: scan, a DHT between scans (0xFF 0xC4 is a real marker, not stuffing), a second scan, EOI.
     const dht = segment(0xc4, [0, 1, 2, 3]);
     const firstScan = [0x12, 0xff, 0x00, 0xff, 0xd0, 0x34];
     const progressive = jpeg(app0, dqt, sof, sos, firstScan, dht, sos, [0x56, 0xff, 0xd9], trailer);
-    const out = new Uint8Array(stripJpegMetadata(progressive));
+    const out = new Uint8Array(stripJpeg(progressive));
     expect(Array.from(out)).toEqual(
       Array.from(new Uint8Array(jpeg(app0, dqt, sof, sos, firstScan, dht, sos, [0x56, 0xff, 0xd9])))
     );
@@ -63,16 +71,30 @@ describe('stripJpegMetadata', () => {
 
   it('is idempotent and leaves a clean file byte-identical', () => {
     const clean = jpeg(app0, dqt, sof, sos, scan);
-    const once = stripJpegMetadata(clean);
+    const once = stripJpeg(clean);
     expect(new Uint8Array(once)).toEqual(new Uint8Array(clean));
-    expect(new Uint8Array(stripJpegMetadata(once))).toEqual(new Uint8Array(clean));
+    expect(new Uint8Array(stripJpeg(once))).toEqual(new Uint8Array(clean));
   });
 
-  it('returns the input untouched when the structure is not a JPEG or is truncated', () => {
+  it('answers null — never the input — for what is not a JPEG or cannot be walked to the end', () => {
+    // The input used to come back untouched, and the «metadata only» export downloaded it as clean.
     const notJpeg = new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer;
-    expect(stripJpegMetadata(notJpeg)).toBe(notJpeg);
+    expect(stripJpegMetadata(notJpeg)).toBeNull();
+    // A segment longer than the file.
     const truncated = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0x10, 0x00, 1, 2]).buffer;
-    expect(stripJpegMetadata(truncated)).toBe(truncated);
+    expect(stripJpegMetadata(truncated)).toBeNull();
+    // A byte that is not a marker where one is expected, with EXIF before it.
+    const stray = new Uint8Array([0xff, 0xd8, ...app1Exif, 0x00, ...dqt, ...sof, ...sos, ...scan]).buffer;
+    expect(stripJpegMetadata(stray)).toBeNull();
+    // A length field below 2, and a marker with no room for its length.
+    expect(stripJpegMetadata(new Uint8Array([0xff, 0xd8, 0xff, 0xdb, 0x00, 0x01, 0, 0]).buffer)).toBeNull();
+    expect(stripJpegMetadata(new Uint8Array([0xff, 0xd8, ...app0, 0xff, 0xdb, 0x00]).buffer)).toBeNull();
+  });
+
+  it('a JPEG cut short inside its scan is still rewritten: the metadata goes, the scan stays as far as it came', () => {
+    const cutScan = [0x12, 0x34, 0xff, 0x00];
+    const output = new Uint8Array(stripJpeg(jpeg(app0, app1Exif, com, dqt, sof, sos, cutScan)));
+    expect(output).toEqual(new Uint8Array(jpeg(app0, dqt, sof, sos, cutScan)));
   });
 
   it('progressive JPEG: scans stay verbatim, a metadata segment between two scans is dropped', () => {
@@ -83,21 +105,21 @@ describe('stripJpegMetadata', () => {
     // real APP1 segment between scans (where an editor may leave one) and is stripped like any other.
     const input = jpeg(app0, app1Exif, dqt, sof, [...sos, ...scan1, ...app1Exif, ...sos2, ...scan2]);
 
-    const output = new Uint8Array(stripJpegMetadata(input));
+    const output = new Uint8Array(stripJpeg(input));
     expect(output).toEqual(new Uint8Array([0xff, 0xd8, ...app0, ...dqt, ...sof, ...sos, ...scan1, ...sos2, ...scan2]));
     expect(markers(output.buffer)).toEqual([0xe0, 0xdb, 0xc0, 0xda]);
   });
 
   it('skips 0xFF fill bytes between segments', () => {
     const input = new Uint8Array([0xff, 0xd8, 0xff, ...app0, 0xff, 0xff, ...dqt, ...sof, ...sos, ...scan]).buffer;
-    const output = stripJpegMetadata(input);
+    const output = stripJpeg(input);
     expect(markers(output)).toEqual([0xe0, 0xdb, 0xc0, 0xda]);
     expect(output.byteLength).toBe(input.byteLength - 3);
   });
 
   it('a file that ends without SOS keeps its remaining segments', () => {
     const headerOnly = jpeg(app0, app1Exif, dqt, sof);
-    expect(markers(stripJpegMetadata(headerOnly))).toEqual([0xe0, 0xdb, 0xc0]);
+    expect(markers(stripJpeg(headerOnly))).toEqual([0xe0, 0xdb, 0xc0]);
   });
 });
 
@@ -146,13 +168,13 @@ describe('stripPngMetadata', () => {
       ...chunk('tIME', [7, 0xe6, 6, 14, 18, 30, 12]),
       ...chunk('IEND', [])
     ]).buffer;
-    const output = stripPngMetadata(input);
+    const output = stripPng(input);
     expect(pngTypes(output)).toEqual(['IHDR', 'sRGB', 'pHYs', 'IDAT', 'IEND']);
   });
 
-  it('returns non-PNG input untouched', () => {
-    const notPng = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]).buffer;
-    expect(stripPngMetadata(notPng)).toBe(notPng);
+  it('answers null for what does not start with the PNG signature', () => {
+    expect(stripPngMetadata(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]).buffer)).toBeNull();
+    expect(stripPngMetadata(new Uint8Array(signature.slice(0, 7)).buffer)).toBeNull();
   });
 
   it('handles zero-length chunks: empty metadata is dropped, empty rendering chunks are kept', () => {
@@ -165,26 +187,44 @@ describe('stripPngMetadata', () => {
       ...chunk('IDAT', [9]),
       ...chunk('IEND', [])
     ]).buffer;
-    const output = stripPngMetadata(input);
+    const output = stripPng(input);
     expect(pngTypes(output)).toEqual(['IHDR', 'IDAT', 'IDAT', 'IEND']);
     // Two empty chunks removed: 12 header/crc bytes each.
     expect(output.byteLength).toBe(input.byteLength - 2 * 12);
   });
 
-  it('returns the input untouched when a chunk length overruns the buffer', () => {
-    const input = new Uint8Array([...signature, 0, 0, 1, 0, ...Array.from('IHDR', (c) => c.charCodeAt(0)), 1, 2, 3, 4])
-      .buffer;
-    expect(stripPngMetadata(input)).toBe(input);
+  it('never hands the input back once the signature matched: a chunk that overruns the file ends the walk', () => {
+    const ihdr = chunk('IHDR', new Array(13).fill(0));
+    const text = chunk('tEXt', [0x41, 0x75, 0x74, 0x68, 0x6f, 0x72, 0, 0x4a, 0x61, 0x6e, 0x65]);
+    const ascii = (value: string) => Array.from(value, (c) => c.charCodeAt(0));
+    // Cut inside IDAT — a browser draws the rows that arrived. The whole file, text included,
+    // used to be returned as it was; now the text goes and the part of IDAT that is there stays.
+    const cutIdat = [0, 0, 1, 0, ...ascii('IDAT'), 1, 2, 3, 4];
+    const input = new Uint8Array([...signature, ...ihdr, ...text, ...cutIdat]).buffer;
+    const output = stripPng(input);
+    expect(output).not.toBe(input);
+    expect(new Uint8Array(output)).toEqual(new Uint8Array([...signature, ...ihdr, ...cutIdat]));
+    // Cut inside a chunk that is not on the keep-list: what there is of it is dropped too.
+    const cutText = [0, 0, 1, 0, ...ascii('tEXt'), 0x41, 0x75, 0x74, 0x68];
+    expect(new Uint8Array(stripPng(new Uint8Array([...signature, ...ihdr, ...cutText]).buffer))).toEqual(
+      new Uint8Array([...signature, ...ihdr])
+    );
+    // A length with the top bit set is a length past the end of any file, not a negative number.
+    const huge = [0xff, 0xff, 0xff, 0xff, ...ascii('zTXt'), 1, 2, 3];
+    expect(new Uint8Array(stripPng(new Uint8Array([...signature, ...ihdr, ...huge]).buffer))).toEqual(
+      new Uint8Array([...signature, ...ihdr])
+    );
   });
 
   it('stops at IEND and drops whatever follows it', () => {
     const trailer = [0xde, 0xad, 0xbe, 0xef];
     const clean = [...signature, ...chunk('IHDR', new Array(13).fill(0)), ...chunk('IEND', [])];
     const input = new Uint8Array([...clean, ...trailer]).buffer;
-    expect(new Uint8Array(stripPngMetadata(input))).toEqual(new Uint8Array(clean));
-    // A file cut short before IEND is kept whole rather than truncated further.
-    const cut = new Uint8Array([...signature, ...chunk('IHDR', new Array(13).fill(0)), 1, 2, 3]).buffer;
-    expect(new Uint8Array(stripPngMetadata(cut))).toEqual(new Uint8Array(cut));
+    expect(new Uint8Array(stripPng(input))).toEqual(new Uint8Array(clean));
+    // A tail too short to name a chunk is not part of the picture: it used to be kept.
+    const ihdrOnly = [...signature, ...chunk('IHDR', new Array(13).fill(0))];
+    const cut = new Uint8Array([...ihdrOnly, 1, 2, 3]).buffer;
+    expect(new Uint8Array(stripPng(cut))).toEqual(new Uint8Array(ihdrOnly));
   });
 });
 
@@ -210,6 +250,18 @@ describe('stripContainerMetadata', () => {
     const output = await stripContainerMetadata(untyped);
     expect(output.type).toBe('image/jpeg');
     expect(output.size).toBe(untyped.size);
+  });
+
+  it('rewriteContainer answers null where stripContainerMetadata hands the file back', async () => {
+    const webp = new Blob([new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])]);
+    expect(await rewriteContainer(webp)).toBeNull();
+    // A JPEG the walk cannot follow: null for the «metadata only» export, which re-encodes instead.
+    const broken = new Blob([new Uint8Array([0xff, 0xd8, ...app1Exif, 0x00, ...dqt, ...sof, ...sos, ...scan])]);
+    expect(await rewriteContainer(broken)).toBeNull();
+    expect(await stripContainerMetadata(broken)).toBe(broken);
+    const whole = await rewriteContainer(new Blob([jpeg(app0, app1Exif, dqt, sof, sos, scan)]));
+    expect(whole?.type).toBe('image/jpeg');
+    expect(markers(await whole!.arrayBuffer())).toEqual([0xe0, 0xdb, 0xc0, 0xda]);
   });
 
   it('rewrites a JPEG blob without its metadata segments and keeps the type', async () => {

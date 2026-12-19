@@ -59,8 +59,6 @@ export const messages = {
       'Файл обрезан: JPEG заканчивается без маркера конца изображения. Часть кадра не дошла — браузер дорисовал её серым. Метаданные в начале файла целы, разбор ниже построен по тому, что удалось прочитать.',
     truncatedPng:
       'Файл обрезан: в PNG нет завершающего блока IEND. Часть кадра не дошла. Метаданные в начале файла целы, разбор ниже построен по тому, что удалось прочитать.',
-    fileTypeImage: 'Изображение',
-    fileTypeUnknown: 'Неизвестно',
     resolutionLabel: 'Разрешение снимка',
     shotDate: 'Дата и время съёмки',
     sceneDescriptionLoading: 'Модель описывает содержимое…',
@@ -389,10 +387,10 @@ export const messages = {
     cleanupMetadataOnly: 'Только метаданные, изображение не трогать',
     cleanupPreviewFailed: 'Не удалось построить предпросмотр. Измените настройки или загрузите файл ещё раз.',
     formatFallback: 'Формат {from} недоступен для сохранения в этом браузере — файл сохранён как {to}.',
-    verifyResult: 'Проверено: было {before} полей метаданных, в файле осталось 0.',
+    verifyResult: 'Проверено: полей метаданных было {before}, в файле осталось 0.',
     verifyResultWarning:
-      'Проверено: было {before} полей метаданных, в файле осталось {after}. Попробуйте другой формат.',
-    verifyUnavailable: 'Было {before} полей метаданных. Проверить итоговый файл этого формата в браузере нельзя.',
+      'Проверено: полей метаданных было {before}, в файле осталось {after}. Попробуйте другой формат.',
+    verifyUnavailable: 'Полей метаданных было {before}. Проверить итоговый файл этого формата в браузере нельзя.',
     metadataAlwaysRemoved: 'EXIF, XMP, IPTC и ICC удаляются всегда — файл пересобирается из пикселей.',
     uploadBatchLimit: 'Можно сразу несколько — до {max} снимков за раз.',
     batchOverLimit:
@@ -617,10 +615,6 @@ export const messages = {
     leakLevelCritical: 'Файл сообщает почти всё',
     leakLevelCriticalDesc:
       'Почти всё из перечисленного ниже есть в файле: место, время, устройство и то, что видно в кадре.',
-    // Severity of a fact card, read out for screen readers (the left rule carries it visually)
-    severityLow: 'низкий риск',
-    severityMedium: 'средний риск',
-    severityHigh: 'высокий риск',
     // «When the photo was taken» card (timeProfile.ts)
     dayWeekend: 'выходной',
     dayWeekday: 'будний день',
@@ -1108,8 +1102,6 @@ export const messages = {
       'The file is cut short: this JPEG never reaches its end-of-image marker. Part of the frame is missing and the browser filled it in grey. The metadata at the front of the file is intact, and the reading below is built from what could be read.',
     truncatedPng:
       'The file is cut short: this PNG has no closing IEND chunk. Part of the frame is missing. The metadata at the front of the file is intact, and the reading below is built from what could be read.',
-    fileTypeImage: 'Image',
-    fileTypeUnknown: 'Unknown',
     resolutionLabel: 'Resolution',
     shotDate: 'Capture time',
     sceneDescriptionLoading: 'Describing the scene…',
@@ -1443,9 +1435,9 @@ export const messages = {
     cleanupMetadataOnly: 'Metadata only, leave the picture as is',
     cleanupPreviewFailed: 'Could not build the preview. Change the settings or upload the file again.',
     formatFallback: 'This browser cannot save {from} — the file was saved as {to}.',
-    verifyResult: 'Verified: {before} metadata fields before, 0 left in the file.',
-    verifyResultWarning: 'Verified: {before} metadata fields before, {after} still in the file. Try another format.',
-    verifyUnavailable: '{before} metadata fields before. The browser cannot verify files of this format.',
+    verifyResult: 'Verified: metadata fields before: {before}; 0 left in the file.',
+    verifyResultWarning: 'Verified: metadata fields before: {before}; {after} still in the file. Try another format.',
+    verifyUnavailable: 'Metadata fields before: {before}. The browser cannot verify files of this format.',
     metadataAlwaysRemoved: 'EXIF, XMP, IPTC and ICC are always removed — the file is rebuilt from pixels.',
     uploadBatchLimit: 'Several at once are fine — up to {max} photos at a time.',
     batchOverLimit: 'Photos chosen: {chosen}. The first {taken} are taken, {skipped} left out — up to {max} at a time.',
@@ -1672,10 +1664,6 @@ export const messages = {
     leakLevelCritical: 'The file says almost everything',
     leakLevelCriticalDesc:
       'Almost all of what is listed below is in the file: the place, the time, the device and what is in the frame.',
-    // Severity of a fact card, read out for screen readers (the left rule carries it visually)
-    severityLow: 'low risk',
-    severityMedium: 'medium risk',
-    severityHigh: 'high risk',
     // «When the photo was taken» card (timeProfile.ts)
     dayWeekend: 'weekend',
     dayWeekday: 'weekday',
@@ -2170,8 +2158,6 @@ export const messages = {
       'Fayl to‘liq emas: JPEG tasvir oxiri markerisiz tugagan. Kadrning bir qismi yuklanmagan — brauzer uni kulrang rang bilan to‘ldirgan. Fayl boshidagi metama’lumotlar butun, quyidagi tahlil o‘qib olingan ma’lumotlar asosida tuzilgan.',
     truncatedPng:
       'Fayl to‘liq emas: PNGda yakuniy IEND bloki yo‘q. Kadrning bir qismi yuklanmagan. Fayl boshidagi metama’lumotlar butun, quyidagi tahlil o‘qib olingan ma’lumotlar asosida tuzilgan.',
-    fileTypeImage: 'Tasvir',
-    fileTypeUnknown: 'Noma’lum',
     resolutionLabel: 'Rasm o‘lchami',
     shotDate: 'Suratga olish sanasi va vaqti',
     sceneDescriptionLoading: 'Model tarkibni tavsiflamoqda...',
@@ -2741,10 +2727,6 @@ export const messages = {
     leakLevelCritical: 'Fayl deyarli barcha ma’lumotni beradi',
     leakLevelCriticalDesc:
       'Quyida sanab o‘tilganlarning deyarli barchasi faylda bor: joy, vaqt, qurilma va kadrda ko‘ringan narsalar.',
-    // Severity of a fact card, read out for screen readers (the left rule carries it visually)
-    severityLow: 'past xavf',
-    severityMedium: 'o‘rtacha xavf',
-    severityHigh: 'yuqori xavf',
     // «When the photo was taken» card (timeProfile.ts)
     dayWeekend: 'dam olish kuni',
     dayWeekday: 'ish kuni',

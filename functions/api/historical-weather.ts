@@ -23,6 +23,14 @@ export const onRequest = defineHandler(async ({ url, context }) => {
     return json({ ok: false, error: target }, 400);
   }
 
+  // The archive ends today (UTC). A day after it is a date a camera can truly show — the wall
+  // clock east of Greenwich is ahead of UTC for part of every day — so it is not a bad request,
+  // but the archive answers it 400 «out of allowed range», which reached the page as a 502 it
+  // retried twice. There is no hour to find there: say so, without asking.
+  if (Date.parse(`${target.date}T00:00:00Z`) > todayUtc()) {
+    return json({ ok: false, error: 'no-hourly-data' }, 404);
+  }
+
   const rlat = round4(lat);
   const rlon = round4(lon);
   const [lat4, lon4] = coordKey(rlat, rlon);
@@ -106,11 +114,19 @@ function resolveTarget(
   return { date: parsed.toISOString().slice(0, 10), hour: parsed.getUTCHours(), mode: 'utc' };
 }
 
-/** Open-Meteo's archive starts 1940-01-01; anything past tomorrow (UTC) is a bogus EXIF date. */
-function withinArchive(dayUtc: number): boolean {
+/** Midnight of the current day, UTC. */
+function todayUtc(): number {
   const now = new Date();
-  const maxUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  return dayUtc >= ARCHIVE_START_UTC && dayUtc <= maxUtc;
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+}
+
+/**
+ * Open-Meteo's archive starts 1940-01-01; anything past tomorrow (UTC) is a bogus EXIF date.
+ * Tomorrow itself is a valid date with nothing in the archive yet: the handler answers it
+ * `no-hourly-data` before any request.
+ */
+function withinArchive(dayUtc: number): boolean {
+  return dayUtc >= ARCHIVE_START_UTC && dayUtc <= todayUtc() + DAY * 1000;
 }
 
 function pad(value: number, width = 2): string {

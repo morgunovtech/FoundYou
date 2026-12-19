@@ -51,7 +51,7 @@ describe('useAPIFetch: success path', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
 
     const { url, init } = fetchCall(fetch);
-    expect(url).toBe('/api/hello?x=1'); // VITE_FUNCTIONS_BASE is empty in tests
+    expect(url).toBe('/api/hello?x=1'); // as given: `/api/*` is this origin's, there is no other base
     expect(init?.method).toBe('GET');
     expect(new Headers(init?.headers).has('Content-Type')).toBe(false); // no preflight on GET
     expect(init?.signal).toBeDefined();
@@ -89,16 +89,17 @@ describe('useAPIFetch: success path', () => {
     expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json');
   });
 
-  it('prefixes relative URLs with VITE_FUNCTIONS_BASE and leaves absolute ones alone', async () => {
+  it('no environment variable moves `/api/*` to another host', async () => {
+    // `VITE_FUNCTIONS_BASE` used to prefix every request. Nothing set it, and a build with it
+    // set would have asked a host the CSP and the network guard refuse — or, without them,
+    // sent the rounded coordinates of a photo to an origin the privacy text does not name.
     vi.stubEnv('VITE_FUNCTIONS_BASE', 'https://fn.test');
     const fetch = mockFetch(async () => jsonResponse({ ok: true, data: HELLO }));
     const { result } = renderHook(() => useAPIFetch<Hello>());
     await act(async () => {
       await result.current.request('/api/hello');
-      await result.current.request('https://other.test/api/hello');
     });
-    expect(fetchCall(fetch, 0).url).toBe('https://fn.test/api/hello');
-    expect(fetchCall(fetch, 1).url).toBe('https://other.test/api/hello');
+    expect(fetchCall(fetch, 0).url).toBe('/api/hello');
   });
 });
 

@@ -131,14 +131,6 @@ export const CAPTURE_TYPE_KEYS: Record<AppleCaptureType, MessageKey> = {
   scene: 'captureScene'
 };
 
-export type Severity = 'low' | 'medium' | 'high';
-
-export const SEVERITY_KEYS: Record<Severity, MessageKey> = {
-  low: 'severityLow',
-  medium: 'severityMedium',
-  high: 'severityHigh'
-};
-
 export const SCREENSHOT_LEVEL_KEYS: Record<ScreenshotLevel, MessageKey> = {
   unlikely: 'screenshotUnlikely',
   possible: 'screenshotPossible',

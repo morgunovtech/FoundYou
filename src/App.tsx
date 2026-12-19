@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import exifr from 'exifr';
-import { sniffContainer, stripContainerMetadata } from './utils/containerMetadata';
+import { stripContainerMetadata } from './utils/containerMetadata';
+import { countRemainingMetadata, losslessCopy } from './utils/verifyExport';
 import { hammingDistance, phashFromBlob } from './utils/phash';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
 import { extensionForMime } from './utils/format';
@@ -166,15 +166,6 @@ const BATCH_DOWNLOAD_GAP_MS = 400;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** The byte count of the «metadata only» export: the container rewrite is cheap enough to run for the summary. */
-async function losslessSize(info: BasicFileInfo): Promise<number> {
-  const source = info.originalFile ?? info.file;
-  const bytes = await source.arrayBuffer();
-  const container = sniffContainer(new Uint8Array(bytes));
-  if (!container) return source.size;
-  return (await stripContainerMetadata(new Blob([bytes], { type: container }))).size;
-}
-
 /**
  * The encoder quality for a mode. «match» re-encodes at the quality the source was written
  * with (its tables say so, exactly for libjpeg and roughly otherwise), clamped to what is
@@ -225,36 +216,6 @@ function mimeLabel(mime: string): string {
   if (sub === 'jpeg' || sub === 'jpg') return 'JPEG';
   if (sub === 'webp') return 'WebP';
   return sub.toUpperCase();
-}
-
-/**
- * Re-parses the exported blob and counts what survived. `null` means exifr
- * could not read the container at all (WebP), not that fields remain.
- */
-async function countRemainingMetadata(blob: Blob): Promise<number | null> {
-  try {
-    const parsed = await exifr.parse(blob, {
-      tiff: true,
-      xmp: true,
-      iptc: true,
-      icc: true,
-      ihdr: true,
-      mergeOutput: false
-    });
-    if (!parsed || typeof parsed !== 'object') return 0;
-    let count = 0;
-    for (const [segment, value] of Object.entries(parsed as Record<string, unknown>)) {
-      // PNG IHDR is the structural header (size, bit depth), not identifying metadata.
-      if (segment === 'ihdr') continue;
-      if (value && typeof value === 'object') {
-        count += Object.keys(value as Record<string, unknown>).length;
-      }
-    }
-    return count;
-  } catch (err) {
-    console.warn('verify-metadata', err);
-    return null;
-  }
 }
 
 interface ProcessedResult {
@@ -363,6 +324,11 @@ const App: React.FC = () => {
   useEffect(() => {
     latestFileRef.current = fileInfo;
   }, [fileInfo]);
+  /** `t` for a message written from inside an effect that must not run again because the language changed. */
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const inlineErrorLabels = useMemo(() => ({ inlineTitle: t('errorInlineTitle'), retry: t('errorRetry') }), [t]);
   const { metadata, settledFile: metadataFile } = useExifMetadata(fileInfo);
   const credentials = useContentCredentials(sectionFile);
@@ -585,6 +551,8 @@ const App: React.FC = () => {
   const [previewDimensions, setPreviewDimensions] = useState<CleanupPreviewDimensions | null>(null);
   const [platformCapped, setPlatformCapped] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
+  /** The photo whose «metadata only» copy did not pass its check: it is re-encoded instead (`losslessExport`). */
+  const [losslessRefused, setLosslessRefused] = useState<BasicFileInfo | null>(null);
   /** The quality the source JPEG was written with, from its tables; null for other containers or before they are read. */
   const sourceQuality = useMemo(() => (jpeg ? (jpeg.ijgQuality ?? jpeg.estimatedQuality) : null), [jpeg]);
   /*
@@ -619,16 +587,28 @@ const App: React.FC = () => {
   const leakBefore = pixelsPending ? null : (digitalProfile?.leakScore ?? null);
   const leakAfter = pixelsPending ? null : predictedLeak;
   const reduceColor = antiSearchEnabled && antiSearchLevel === 3;
-  const watermark = watermarkEnabled;
+  /**
+   * What the watermark draws, null while it is off. The default text is the only thing in the
+   * pipeline that depends on the language, and it is resolved here, to a string: `t` itself is
+   * a new function after every language switch, and as a dependency of the pipeline it redrew
+   * the preview, dropped the line of the last check and threw away a file prepared for the
+   * share sheet — for a picture that had not changed. Now the pipeline changes with the
+   * language only when the default text is what is drawn.
+   */
+  const watermarkLabel = watermarkEnabled ? watermarkText.trim() || t('watermarkText') : null;
   /**
    * «Только метаданные» on a JPEG or PNG source: nothing in the settings touches the pixels, so
    * the export keeps the original picture bytes and only rewrites the container (every
    * metadata segment and anything after the end of the image go). Other sources (HEIC,
-   * WebP) have no original JPEG/PNG bytes to keep and are re-encoded once instead.
+   * WebP) have no original JPEG/PNG bytes to keep and are re-encoded once instead — and so is
+   * a JPEG or PNG whose rewritten copy did not pass its own check (`losslessCopy`: a file cut
+   * short, a structure the walk cannot follow): the preview below finds that out and names the
+   * photo in `losslessRefused`, so the summary stops promising the original bytes.
    */
   const losslessExport = useMemo(
     () =>
       Boolean(fileInfo) &&
+      losslessRefused !== fileInfo &&
       !fileInfo?.wasConverted &&
       (fileInfo?.mimeType === 'image/jpeg' || fileInfo?.mimeType === 'image/png') &&
       !prnuCleanup &&
@@ -646,6 +626,7 @@ const App: React.FC = () => {
       outputFormat === 'original',
     [
       fileInfo,
+      losslessRefused,
       prnuCleanup,
       blurFaces,
       blurText,
@@ -971,9 +952,8 @@ const App: React.FC = () => {
         workingCanvas = applyMirror(workingCanvas);
       }
 
-      if (watermark) {
-        const wmText = watermarkText.trim() || t('watermarkText');
-        workingCanvas = applyWatermark(workingCanvas, wmText);
+      if (watermarkLabel != null) {
+        workingCanvas = applyWatermark(workingCanvas, watermarkLabel);
       }
 
       return { canvas: workingCanvas, scale, exportScale, platformCapped };
@@ -994,10 +974,8 @@ const App: React.FC = () => {
       reduceColor,
       mirrorEnabled,
       downscaleMax,
-      watermark,
-      watermarkText,
-      prnuCleanup,
-      t
+      watermarkLabel,
+      prnuCleanup
     ]
   );
 
@@ -1019,12 +997,11 @@ const App: React.FC = () => {
     let platformCapped = false;
     if (losslessExport) {
       // The original bytes, minus every metadata segment and whatever follows the end of the image.
-      // The container is read from the bytes: a file whose extension lies about its format takes
-      // the re-encode path below rather than leaving with its metadata intact.
-      const source = fileInfo.originalFile ?? fileInfo.file;
-      const bytes = await source.arrayBuffer();
-      const container = sniffContainer(new Uint8Array(bytes));
-      if (container) blob = await stripContainerMetadata(new Blob([bytes], { type: container }));
+      // The copy leaves this way only when it was rewritten and re-parses to 0 fields; anything
+      // else — a file whose extension lies about its format, a JPEG the walk cannot follow, a
+      // copy that still counts a field — is null and takes the re-encode path below. The
+      // original itself is never what is downloaded.
+      blob = await losslessCopy(fileInfo.originalFile ?? fileInfo.file);
     }
     if (!blob) {
       const result = await createProcessedCanvas();
@@ -1218,11 +1195,9 @@ const App: React.FC = () => {
       outputFormat,
       downscaleMax,
       mirrorEnabled,
-      watermarkEnabled,
-      watermarkText,
+      watermarkLabel,
       antiSearchEnabled,
-      antiSearchLevel,
-      t
+      antiSearchLevel
     ]
   );
   const batchReady = batchResult && batchResult.token === settingsToken ? batchResult.entries : null;
@@ -1599,7 +1574,7 @@ const App: React.FC = () => {
       setEstimatedSize(null);
       setPreviewDimensions(null);
       setPreviewLoading(false);
-      setNotice({ type: 'error', message: t('cleanupPreviewFailed') });
+      setNotice({ type: 'error', message: tRef.current('cleanupPreviewFailed') });
     };
 
     const debounceTimer = setTimeout(() => {
@@ -1625,16 +1600,21 @@ const App: React.FC = () => {
                 // «Только метаданные» keeps the original bytes: the export is the source's own size
                 // whatever the platform cap says, and its byte count is the stripped container's,
                 // not the re-encode's. The summary used to promise a downscale that never happened.
+                // The copy is made here as the export makes it, check included: its size is the
+                // number in the summary, and a file that cannot leave this way is named, which
+                // turns `losslessExport` off and draws this preview again as a re-encode.
                 setPreviewDimensions({ width: fileInfo.width, height: fileInfo.height });
                 setPlatformCapped(false);
                 setPreviewLoading(false);
-                losslessSize(fileInfo)
-                  .then((size) => {
-                    if (!cancelled) setEstimatedSize(size);
+                losslessCopy(fileInfo.originalFile ?? fileInfo.file)
+                  .then((copy) => {
+                    if (cancelled) return;
+                    if (copy) setEstimatedSize(copy.size);
+                    else setLosslessRefused(fileInfo);
                   })
                   .catch((err: unknown) => {
                     console.warn('lossless-size', err);
-                    if (!cancelled) setEstimatedSize(fileInfo.sizeBytes);
+                    if (!cancelled) setLosslessRefused(fileInfo);
                   });
                 return;
               }
@@ -1679,8 +1659,7 @@ const App: React.FC = () => {
     losslessExport,
     replacePreviewUrl,
     sampledExportSize,
-    walking,
-    t
+    walking
   ]);
 
   const handleManualMaskAdd = useCallback(
