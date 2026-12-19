@@ -27,7 +27,7 @@ node scripts/make-sample.mjs               # redraws the second sample, public/i
 node scripts/make-exif-fixture.mjs in.jpg out.jpg …   # writes an EXIF block into a JPEG; the flags: docs/testing.md
 ```
 
-`prepare:assets` needs network access (storage.googleapis.com). The `.claude/launch.json` entry `vite-dev` starts the dev server for the browser preview. CI (`.github/workflows/ci.yml`) has two required checks: `lint · typecheck · test · build` (`npm ci --ignore-scripts`, `ds-sync --check`, `ds-lint`, lint, `format:check`, typecheck, test, build) and `browser smoke`; `secrets` (gitleaks) is not required.
+`prepare:assets` needs network access (storage.googleapis.com). The `.claude/launch.json` entry `vite-dev` starts the dev server for the browser preview. CI (`.github/workflows/ci.yml`) has two required checks: `lint · typecheck · test · build` (`npm ci --ignore-scripts`, `ds-sync --check`, `ds-lint`, lint, `format:check`, typecheck, test, build, `chrome-check`) and `browser smoke`; `secrets` (gitleaks) is not required.
 
 ## Release
 

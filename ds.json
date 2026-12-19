@@ -54,5 +54,16 @@
     "only": {
       "9px": ".fy-shot-diagram text"
     }
+  },
+  "chrome": {
+    "pages": [
+      "dist/404.html"
+    ],
+    "changelog": "CHANGELOG.md",
+    "languages": [
+      "ru",
+      "en",
+      "uz"
+    ]
   }
 }
