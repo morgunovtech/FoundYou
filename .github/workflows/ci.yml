@@ -89,6 +89,12 @@ jobs:
       # .tflite models (network access is fine on GitHub-hosted runners), then `vite build`.
       - run: npm run build
 
+      # The family's bar-and-footer check on the one built page that is plain HTML with
+      # chrome.js: dist/404.html (`chrome` of ds.json). The three language pages draw their
+      # chrome in React; chrome.test.tsx holds them to the same rules through the kit's
+      # functions (docs/pages.md, «The family chrome»).
+      - run: node scripts/chrome-check.mjs
+
   smoke:
     name: browser smoke
     runs-on: ubuntu-latest
