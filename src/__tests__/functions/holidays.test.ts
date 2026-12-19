@@ -186,9 +186,12 @@ describe('holidays: Nager 200', () => {
   });
 });
 
-describe('holidays: static fallback', () => {
-  it('204 for UZ → Mustaqillik kuni on 2026-09-01', async () => {
-    const fetch = mockFetch(async () => new Response(null, { status: 204 }));
+describe('holidays: the built-in table', () => {
+  /** Nager as it answers for UZ; the table must not wait for it. */
+  const nager = () => mockFetch(async () => new Response(null, { status: 204 }));
+
+  it('UZ is answered from the table and Nager is not asked', async () => {
+    const fetch = nager();
     const { response, body } = await callJson<ApiResponse<HolidaysResult>>(
       onRequest,
       urlOf(PATH, { country: 'uz', date: '2026-09-01' })
@@ -201,23 +204,30 @@ describe('holidays: static fallback', () => {
         holidays: [{ date: '2026-09-01', localName: 'Mustaqillik kuni', name: 'Independence Day', global: true }]
       }
     });
-    expect(fetchCall(fetch).url).toBe('https://date.nager.at/api/v3/PublicHolidays/2026/UZ');
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('404 for UZ → the same static table (Navruz)', async () => {
-    mockFetch(async () => jsonResponse({ status: 404, title: 'SECRET Not Found' }, 404));
-    const { response, body, text } = await callJson<ApiResponse<HolidaysResult>>(
+  it('the table answers while Nager is down or refuses the year', async () => {
+    // The request used to come first: a 500 or a timeout of a public server failed an answer
+    // that never needed it, and a year outside Nager's window (400) was a 502 for UZ too.
+    const fetch = mockFetch(async () => jsonResponse({ title: 'SECRET' }, 500));
+    const navruz = await callJson<ApiResponse<HolidaysResult>>(
       onRequest,
       urlOf(PATH, { country: 'UZ', date: '2026-03-21' })
     );
-    expect(response.status).toBe(200);
-    expect(body.data!.isHoliday).toBe(true);
-    expect(body.data!.holidays[0]).toMatchObject({ date: '2026-03-21', name: 'Navruz', global: true });
-    expect(text).not.toContain('SECRET');
+    expect(navruz.response.status).toBe(200);
+    expect(navruz.body.data!.holidays[0]).toMatchObject({ date: '2026-03-21', name: 'Navruz', global: true });
+    const old = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'UZ', date: '1950-01-01' })
+    );
+    expect(old.response.status).toBe(200);
+    expect(old.body.data!.holidays[0]).toMatchObject({ date: '1950-01-01', localName: 'Yangi yil' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('UZ ordinary day → isHoliday:false', async () => {
-    mockFetch(async () => new Response(null, { status: 204 }));
+    nager();
     const { body } = await callJson<ApiResponse<HolidaysResult>>(
       onRequest,
       urlOf(PATH, { country: 'UZ', date: '2026-09-02' })
@@ -226,7 +236,7 @@ describe('holidays: static fallback', () => {
   });
 
   it('the static year follows the requested date', async () => {
-    mockFetch(async () => new Response(null, { status: 204 }));
+    nager();
     const { body } = await callJson<ApiResponse<HolidaysResult>>(
       onRequest,
       urlOf(PATH, { country: 'UZ', date: '2031-12-08' })
@@ -237,13 +247,15 @@ describe('holidays: static fallback', () => {
   });
 
   it('the static list is cached: the second UZ lookup in the year is a HIT', async () => {
-    const fetch = mockFetch(async () => new Response(null, { status: 204 }));
+    const fetch = nager();
     await call(onRequest, urlOf(PATH, { country: 'UZ', date: '2026-09-01' }));
     const second = await call(onRequest, urlOf(PATH, { country: 'UZ', date: '2026-01-01' }));
     expect(second.headers.get('X-Cache')).toBe('HIT');
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
   });
+});
 
+describe('holidays: no list is an answer', () => {
   it.each([204, 404])('unknown country on %d → isHoliday:false, 200', async (status) => {
     mockFetch(async () => new Response(status === 204 ? null : '{}', { status }));
     const { response, body } = await callJson<ApiResponse<HolidaysResult>>(
@@ -253,6 +265,41 @@ describe('holidays: static fallback', () => {
     expect(response.status).toBe(200);
     expect(body).toEqual({ ok: true, data: { isHoliday: false, holidays: [] } });
     expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('a year Nager does not keep (400) → an empty list, not a 502', async () => {
+    // Nager answers the current year ± 50; a scan dated 1970 got «upstream-400» as a 502,
+    // which the page retried twice. The body Nager sends with it does not leave.
+    const caches = installCaches();
+    const fetch = mockFetch(async () =>
+      jsonResponse({ status: 400, errors: { year: ["SECRET The specified year '1970' is not supported."] } }, 400)
+    );
+    const first = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'US', date: '1970-01-01' })
+    );
+    expect(first.response.status).toBe(200);
+    expect(first.body).toEqual({ ok: true, data: { isHoliday: false, holidays: [] } });
+    expect(first.text).not.toContain('SECRET');
+    expect(fetchCall(fetch).url).toBe('https://date.nager.at/api/v3/PublicHolidays/1970/US');
+
+    // Kept for a day, not for the thirty of a real list: the window moves with the calendar.
+    const stored = caches.store.get('https://cache.foundyou.internal/holidays/US/1970');
+    expect(stored?.body).toBe('[]');
+    expect(new Map(stored?.headers).get('cache-control')).toContain('max-age=86400');
+    const second = await call(onRequest, urlOf(PATH, { country: 'US', date: '1970-07-04' }));
+    expect(second.headers.get('X-Cache')).toBe('HIT');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['1900-01-01', '2100-12-31'])('%s is a date: 200 with what there is, never invalid-params', async (date) => {
+    mockFetch(async () => jsonResponse({ status: 400 }, 400));
+    const { response, body } = await callJson<ApiResponse<HolidaysResult>>(
+      onRequest,
+      urlOf(PATH, { country: 'DE', date })
+    );
+    expect(response.status).toBe(200);
+    expect(body.data).toEqual({ isHoliday: false, holidays: [] });
   });
 });
 

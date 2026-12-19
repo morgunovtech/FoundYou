@@ -581,8 +581,10 @@ const PNG_TEXT_MAX_CHUNK = 4 * 1024 * 1024;
  * PNG text chunks. exifr surfaces `tEXt` only (and XMP hidden in iTXt); generators such as
  * Automatic1111 write non-Latin prompts as `iTXt`, and some tools compress them (`zTXt`,
  * compressed `iTXt`). Read all three so `parameters` / `prompt` / `workflow` show up.
+ * The check after an export reads the copy with the same function (`verifyExport.ts`), so a
+ * text chunk counted before the export is one the count after it can see.
  */
-async function readPngTextChunks(file: File): Promise<Record<string, unknown>> {
+export async function readPngTextChunks(file: Blob): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);

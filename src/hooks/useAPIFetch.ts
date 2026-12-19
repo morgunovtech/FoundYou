@@ -161,8 +161,6 @@ export function useAPIFetch<T>(accepts?: ShapeGuard) {
   const abortRef = useRef<AbortController | null>(null);
   const lastRef = useRef<{ url: string; init?: RequestInit } | null>(null);
 
-  const base: string = import.meta.env.VITE_FUNCTIONS_BASE ?? '';
-
   // Whatever is still in flight when the component goes away must not resolve into setState.
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -174,8 +172,7 @@ export function useAPIFetch<T>(accepts?: ShapeGuard) {
       lastRef.current = { url, init };
 
       setState((prev) => ({ ...prev, loading: true, error: null, status: null, retryable: false }));
-      const target = url.startsWith('http://') || url.startsWith('https://') ? url : `${base}${url}`;
-      const result = await fetchWithRetry<T>(target, init, controller.signal, accepts);
+      const result = await fetchWithRetry<T>(url, init, controller.signal, accepts);
 
       if (controller.signal.aborted) return result;
 
@@ -192,7 +189,7 @@ export function useAPIFetch<T>(accepts?: ShapeGuard) {
       }
       return result;
     },
-    [base, accepts]
+    [accepts]
   );
 
   /** Re-fire the last request (for the "retry" button after 429 / 5xx / timeout). */

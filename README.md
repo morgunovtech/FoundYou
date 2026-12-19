@@ -112,7 +112,7 @@ npm run prepare:assets   # once after install, and after updating tesseract.js o
 npm run dev              # http://localhost:5173
 ```
 
-`prepare:assets` (`scripts/prepare-assets.mjs`) copies the Tesseract, MediaPipe, `c2pa` and `zxing-wasm` runtimes from `node_modules` into `public/` and downloads the three `.tflite` models; its output is git-ignored. In dev mode `/api/*` runs the same Functions code as production through a Vite plugin (`functionsDevProxy` in `vite.config.ts`), without the edge cache. `VITE_FUNCTIONS_BASE` points `/api/*` at another host.
+`prepare:assets` (`scripts/prepare-assets.mjs`) copies the Tesseract, MediaPipe, `c2pa` and `zxing-wasm` runtimes from `node_modules` into `public/` and downloads the three `.tflite` models; its output is git-ignored. In dev mode `/api/*` runs the same Functions code as production through a Vite plugin (`functionsDevProxy` in `vite.config.ts`), without the edge cache.
 
 ## Tests
 

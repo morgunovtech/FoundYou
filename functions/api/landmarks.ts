@@ -22,7 +22,7 @@ import {
  * reasonable proxy for «a public place with a name people recognise».
  *
  * **This is a new external host, and that was a decision, not a config change.** It is the
- * fourth upstream after Nominatim, Open-Meteo, Overpass and Nager. What leaves the device does
+ * fifth upstream, after Nominatim, Open-Meteo, Overpass and Nager. What leaves the device does
  * not change: the same coordinates rounded to four decimals, sent to our own Function, which
  * asks Wikipedia. The browser never talks to Wikipedia, so no IP address of a reader reaches
  * it and the CSP stays as it is — the request is made from Cloudflare, like the others.

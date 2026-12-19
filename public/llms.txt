@@ -32,7 +32,7 @@ JPEG, PNG, WebP, AVIF, GIF, BMP, HEIC, HEIF
 
 ## Languages
 
-Russian, English, Uzbek; the first visit follows the browser's language list, then the saved choice. Interface themes: light, dark, auto, high-contrast.
+Russian at `/`, English at `/en/`, Uzbek at `/uz/`: the address names the language. `/` alone moves a reader who did not come from a page of this site to the page of their browser's language, when the site has one; no language choice is stored. Interface themes: light, dark, auto, high-contrast.
 
 ## Technology
 

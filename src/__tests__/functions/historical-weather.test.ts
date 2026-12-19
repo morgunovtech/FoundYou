@@ -205,6 +205,46 @@ describe('historical-weather: target resolution', () => {
   });
 });
 
+describe('historical-weather: a day after today (UTC)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-19T21:30:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('tomorrow by the wall clock → 404 no-hourly-data, and the archive is not asked', async () => {
+    // 21:30 UTC on the 19th is 02:30 on the 20th in Tashkent: a true date, a day the archive
+    // does not have. It answered 400 «out of allowed range», the page got a 502 and retried it.
+    const fetch = archiveFetch();
+    const { response, body } = await callJson(onRequest, urlOf(PATH, { ...TASHKENT, local: '2026-12-20T02:30:00' }));
+    expect(response.status).toBe(404);
+    expect(body).toEqual({ ok: false, error: 'no-hourly-data' });
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('the answer is not cached: the same request is asked upstream once the day has come', async () => {
+    const fetch = archiveFetch();
+    const url = urlOf(PATH, { ...TASHKENT, local: '2026-12-20T02:30:00' });
+    expect((await call(onRequest, url)).status).toBe(404);
+    vi.setSystemTime(new Date('2026-12-20T03:00:00Z'));
+    expect((await call(onRequest, url)).status).toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('today (UTC) is still asked, and the day after tomorrow is still a bad date', async () => {
+    const fetch = archiveFetch();
+    expect((await call(onRequest, urlOf(PATH, { ...TASHKENT, local: '2026-12-19T23:00' }))).status).toBe(200);
+    expect(new URL(fetchCall(fetch).url).searchParams.get('start_date')).toBe('2026-12-19');
+    const { response, body } = await callJson(onRequest, urlOf(PATH, { ...TASHKENT, local: '2026-12-21T00:00' }));
+    expect(response.status).toBe(400);
+    expect(body).toEqual({ ok: false, error: 'invalid-timestamp' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('historical-weather: payload handling', () => {
   it('404 no-hourly-data when the requested hour is absent', async () => {
     mockFetch(async () => jsonResponse({ ...openMeteo('2024-06-13', 'GMT'), timezone: 'GMT' }));
