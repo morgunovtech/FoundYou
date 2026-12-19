@@ -248,7 +248,7 @@ look-alikes.
     </main>
 
     <footer class="v4-foot">
-      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v4.23.0</a>&nbsp;· <a href="https://s.morgunov.tech/thanks">Сказать спасибо или сообщить об ошибке</a></span>
+      <span>morgunov.tech / service&nbsp;· 2026&nbsp;· <a class="v4-build" href="https://github.com/morgunovtech/SERVICE/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v1.2.3</a>&nbsp;· <a href="https://s.morgunov.tech/thanks">Сказать спасибо или сообщить об ошибке</a></span>
       <span class="v4-foot-privacy">Без cookies, трекеров и аналитики</span>
     </footer>
   </div>
@@ -491,6 +491,7 @@ weekly sync PR like a stylesheet.
 | `chrome-check.mjs` | a page's bar and footer against the snippet of «Service chrome» above, the build mark against the changelog | `scripts/chrome-check.mjs` |
 | `edge.js` | for Pages Functions and Workers: `technicalHostRedirect`, `buildOf` / `withBuild` (the `X-Build` header), `sameOrigin`, `json`, `getOrHead`, `fetchWithTimeout`, `rateLimit`, `clientIp` | `functions/_lib/edge.js` |
 | `locale-pages.mjs` | writes the page of every language but the first, before deploy: `/en/`, `/uz/` as files next to the first page, each a whole page in its language — `<html lang>`, title, description, canonical, the `og:` and `twitter:` tags, the JSON-LD `description`, the language switch of the chrome, and the words of the body the service hands over as its rules. `--write` builds them from the first page and the service's words, `--check` in CI fails when a built page is not what they give today or a rule found no place; the built pages are committed, and nothing rewrites a page while it is served | `scripts/locale-pages.mjs` |
+| `tilmoch.mjs` | Russian → Uzbek (Latin) through Tilmoch (tahrirchi.uz, model `sayqalchi`): the client every Uzbek text of the family goes through — `translate()` in batches, `apostrophes()` (o‘ g‘ with U+2018, the glottal stop with U+2019), `apiKey()` (`TILMOCH_API_KEY` from the environment or `.dev.vars`, never on a page or in git) — and a tool for a service's JSON dictionaries: the Uzbek file is the build of the Russian one and a translation memory (Russian string → Uzbek), a string the memory has is never sent again, a `{placeholder}` or a tag comes back as it was or the run stops. `--translate` asks for what the memory lacks (the owner's paid key), `--write` builds offline, `--check` in CI. A native speaker's correction goes into the memory, never into the built file. A page says it is a machine translation | `scripts/tilmoch.mjs` |
 | `shots.mjs` | a picture of every page, taken the same way each time: it serves the built folder with `wrangler pages dev`, drives a headless Chrome over the DevTools socket and writes one full-page PNG per page, width and theme — the pictures a pull request is compared by. Which pages, widths and themes is the service's list, the `shots` key of its `ds.json` | `scripts/shots.mjs` |
 
 `locale-pages.mjs` and the pages of a language. A language page is a whole
@@ -557,18 +558,21 @@ The manifest, with every key the kit reads (all but `origin`, `root` and
     "kit/v1/ds-sync.mjs": "00000000",
     "kit/v1/edge.js": "00000000",
     "kit/v1/locale-pages.mjs": "00000000",
-    "kit/v1/shots.mjs": "00000000"
+    "kit/v1/shots.mjs": "00000000",
+    "kit/v1/tilmoch.mjs": "00000000"
   },
   "paths": {
     "kit/v1/ds-sync.mjs": "scripts/ds-sync.mjs",
     "kit/v1/edge.js": "functions/_lib/edge.js",
     "kit/v1/locale-pages.mjs": "scripts/locale-pages.mjs",
-    "kit/v1/shots.mjs": "scripts/shots.mjs"
+    "kit/v1/shots.mjs": "scripts/shots.mjs",
+    "kit/v1/tilmoch.mjs": "scripts/tilmoch.mjs"
   },
   "links": { "ds/v1/components.css": "00000000", "ds/v1/chrome.js": "00000000" },
   "pages": ["public/index.html", "public/en/index.html", "public/404.html"],
   "critical": ["public/index.html"],
   "locales": { "page": "public/index.html", "words": "scripts/locales.mjs" },
+  "translate": [{ "from": "public/locales/ru.json", "to": "public/locales/uz.json", "memory": "scripts/uz/locales.json" }],
   "lint": { "css": ["public/styles.css"], "text": ["public/index.html"], "round": [".dot"] },
   "chrome": { "pages": ["public/index.html", "public/en/index.html"], "changelog": "CHANGELOG.md", "languages": ["ru", "en"] },
   "shots": {
@@ -601,6 +605,10 @@ The manifest, with every key the kit reads (all but `origin`, `root` and
   stops the tool before the module is loaded. A language is two or three
   small letters; the module names it, so a bad one stops the build after the
   module is loaded and before any page is made.
+- `translate` — the dictionaries `tilmoch.mjs` builds in Uzbek: `from`, the
+  Russian JSON file, `to`, the Uzbek one it writes, and `memory`, the
+  translation memory it reads and keeps. All three are `.json` paths inside
+  the repository, symlinks resolved.
 - `lint` — the stylesheets and texts `ds-lint.mjs` reads; `sizes` adds steps
   to the scale, `only` gives a size to exactly one selector, `round` names the
   selectors that may be round. An exception is written here, next to its
@@ -634,6 +642,7 @@ node scripts/ds-sync.mjs --write        # the weekly workflow, or by hand after 
 node scripts/ds-lint.mjs                # CI
 node scripts/chrome-check.mjs           # CI
 node scripts/locale-pages.mjs --check   # CI; --write after a change of the first page or of a word
+node scripts/tilmoch.mjs --check        # CI; --translate after a change of a Russian string (TILMOCH_API_KEY)
 node scripts/shots.mjs --out .shots     # every picture; --only home, --list, --base http://localhost:8788
 ```
 
