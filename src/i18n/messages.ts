@@ -1001,7 +1001,7 @@ export const messages = {
     siteHowStep2:
       'Прочитайте факты. Что записано в файле, что видно на картинке и что из этого следует — каждый факт со своим объяснением.',
     siteHowStep3:
-      'Скачайте очищенную копию. Итоговый файл разбирается заново, и интерфейс показывает: было N полей метаданных, осталось 0.',
+      'Скачайте очищенную копию. Итоговый файл разбирается заново, и интерфейс показывает: «Проверено: полей метаданных было N, в файле осталось 0».',
     siteModesTitle: 'Что удаляется, а что остаётся',
     siteModesLead: 'Два пресета: «Только метаданные» не трогает картинку, «Применить всё» пересобирает её.',
     siteModesColWhat: 'Что',
@@ -2053,7 +2053,7 @@ export const messages = {
     siteHowStep2:
       'Read the facts. What the file records, what the picture shows and what follows from it — each fact with its own explanation.',
     siteHowStep3:
-      'Download the cleaned copy. The exported file is parsed again and the interface reports: N metadata fields before, 0 left.',
+      'Download the cleaned copy. The exported file is parsed again and the interface reports: “Verified: metadata fields before: N; 0 left in the file.”',
     siteModesTitle: 'What is removed and what stays',
     siteModesLead: 'Two presets: “Metadata only” leaves the picture untouched, “Apply all” rebuilds it.',
     siteModesColWhat: 'What',
@@ -3120,7 +3120,7 @@ export const messages = {
     siteHowStep2:
       'Dalillarni ko‘rib chiqing. Faylda nimalar yozilgani, tasvirda nimalar ko‘ringani va bundan qanday xulosa kelib chiqishi — har bir dalil o‘z izohi bilan beriladi.',
     siteHowStep3:
-      'Tozalangan nusxasini yuklab oling. Yakuniy fayl qaytadan tahlil qilinadi va interfeysda shunday ko‘rinadi: N ta metama’lumot maydoni bor edi, 0 ta qoldi.',
+      'Tozalangan nusxasini yuklab oling. Yakuniy fayl qaytadan tahlil qilinadi va interfeysda shunday ko‘rinadi: «Tekshirildi: N ta metama’lumot maydoni bor edi, faylda 0 ta qoldi».',
     siteModesTitle: 'Nimalar o‘chiriladi-yu, nimalar qoladi?',
     siteModesLead:
       'Ikkita tayyor sozlama: «Faqat metama’lumotlar» rasmga tegmaydi, «Hammasini qo‘llash» esa uni qaytadan yig‘adi.',
