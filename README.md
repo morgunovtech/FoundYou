@@ -152,6 +152,7 @@ The build needs internet access: `prepare:assets` downloads the MediaPipe models
 
 - [docs/adr/0001-heic-decoding-and-metadata-extraction.md](docs/adr/0001-heic-decoding-and-metadata-extraction.md): why HEIC is decoded and parsed in the browser (in Russian).
 - [CHANGELOG.md](CHANGELOG.md): change history (in Russian).
+- [SECURITY.md](SECURITY.md): how to report a vulnerability, and what leaves the device.
 - [CLAUDE.md](CLAUDE.md): the rules for working in the code.
 - Reference by area, with the measurement behind each threshold: [pages](docs/pages.md), [design system](docs/design.md), [Functions](docs/server.md), [analysis](docs/analysis.md), [the app's sections](docs/ui.md), [privacy invariants](docs/privacy.md), [tests and reports](docs/testing.md).
 
