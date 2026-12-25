@@ -1,8 +1,10 @@
 # Found You
 
-A photo check before you post: what a picture gives away — the place, the time, your phone and the people in it. The app makes a clean copy, and the file never leaves your device.
+See what a photo gives away before you post it: the place, the time, your phone, the people and the text in the picture. Then make a clean copy. The photo is checked in your browser and is never uploaded.
 
-**Live:** https://foundyou.morgunov.tech · **License:** [MIT](LICENSE) (code; see [`NOTICE`](NOTICE) for the sample photo and the cards) · **Русская версия:** [README.ru.md](README.ru.md)
+**Try it:** https://foundyou.morgunov.tech/en/ — free, no account, nothing to install. Two sample files are built in, so you can look around without a photo of your own.
+
+**License:** [MIT](LICENSE) (code; see [`NOTICE`](NOTICE) for the sample photo and the cards) · **Русская версия:** [README.ru.md](README.ru.md)
 
 ![Found You after checking a made-up photo: the leak index and where the photo was taken — address, nearby landmarks, coordinates, weather. The picture is a drawing; its GPS position, date and camera are invented.](docs/images/foundyou-findings.png)
 
@@ -10,27 +12,46 @@ A photo check before you post: what a picture gives away — the place, the time
 
 ## What it does
 
-- **Opens common photo formats:** JPEG, PNG, WebP, AVIF, GIF, BMP and HEIC/HEIF. HEIC is decoded locally: `createImageBitmap`, then `<img>`, then the bundled `libheif-js`. A JPEG that never reaches its end-of-image marker or a PNG without `IEND` still opens, with a warning that the file is truncated and that the analysis covers what could be read.
-- **Takes up to five photos at once:** the picker and the drop zone accept several files; with more than five the first five are taken and the page says how many it left out. A strip of thumbnails shows two facts from each file (coordinates, the device, the date); one photo at a time is open in full, and a click on a thumbnail switches. «Common to the batch» says what the files show together — the same camera serial number or model, how many distinct places, the time between the first shot and the last — as facts and arithmetic only. The cleanup settings apply to every photo or to the open one, and each copy gets its own «N fields before, 0 left» line. Recognition, OCR and the place requests run for the open photo only; the tags of all files are read on the device at once.
-- **Try it on a sample:** two buttons under «Choose a photo» load a file from the site's own origin and run it through the same pipeline as a dropped one. «A geotagged photo» is `public/images/demo.jpg`, the author's own photograph with an EXIF block written by `scripts/make-exif-fixture.mjs` (GPS, capture time, an iPhone, exposure); the note under the button says the location was chosen for the demo and is not where the picture was taken. «A boarding pass» is `public/images/demo-pass.png`, a screenshot drawn by `scripts/make-sample.mjs` with an invented passenger, flight and booking reference and an Aztec code that carries the same invented data; the note says so.
-- **Reads the metadata:** EXIF, XMP, IPTC and ICC via `exifr`; for PNG also IHDR and the `tEXt`/`zTXt`/`iTXt` chunks (a Stable Diffusion prompt, for example). For HEIC the EXIF block is pulled out of the container by hand.
-- **Finds faces, people and objects** with MediaPipe Tasks Vision: two BlazeFace passes (short- and full-range, on the frame as is and rotated 90° each way) for faces, EfficientDet-Lite2 (COCO labels) for people and objects. The result is drawn over the photo with a plain-language description of the scene.
-- **Reads text** with Tesseract.js (Russian and English): a page reading first, then, when it finds little, a reading of the frame straightened by the measured tilt and a reading for scattered words (signs, labels). What was measured and where it still fails — plates, small print, a slight tilt — is in [`docs/ocr-bench-2026-12-04.md`](docs/ocr-bench-2026-12-04.md). The page looks in the text for license plates, card numbers (Luhn check), IBANs (mod 97), passport machine-readable zones, phone numbers, e-mail addresses, account names and document keywords. Text on signs is matched against the street, house number and nearby places already fetched; nothing extra is sent.
-- **Decodes QR codes** on the device (`BarcodeDetector` or the bundled `jsqr`) and says what they are: Wi-Fi with a password, contact card, boarding pass, payment code, invite link. Contents are shown masked. If no QR code is found, `zxing-wasm` is loaded to read other barcodes (PDF417, Aztec, Data Matrix, Code 128).
-- **Lists facts, not verdicts.** "What the photo says about you" covers where it was taken (map, nearby places), how (shot diagram), when, text and codes, and what it was taken on: device and OS, creation and edit dates with editing traces, authenticity. Each fact shows only the data; nothing is inferred about habits or routine, and the one inference about the person the page does make — the «Is this where you live?» card — is labelled as a hypothesis. "Show raw data" opens a table with every field.
-- **Checks authenticity:** AI-generator traces down to the model and the prompt, screenshot likelihood with reasons, JPEG quantization tables against the camera named in EXIF, exposure against the sun's position, timestamp consistency, Live/Motion Photo as a sign of an untouched original, serial numbers and Content Credentials (C2PA: the self-hosted `c2pa` toolkit is loaded only when the file carries a signed manifest, and validates it). An AI generator is named only when the file itself names one; the pixels are not examined for it.
-- **Judges where the file came from:** one judge (`src/utils/originJudge.ts`) combines the EXIF camera block, file name, a size at a messenger's limit, quantization tables, Live/Motion Photo markers, dates, the size against the one the camera recorded, and the thumbnail into one line with a confidence level and the reasons.
-- **Scores the leak:** a 0–100 index with the cards and weights behind it, marked as an estimate rather than a fact. The same calculation predicts the index of the cleaned copy for the chosen settings (for example "73 → 20").
-- **Adds place context** when EXIF has coordinates: address, historical weather for the hour of the shot, public holidays, nearby places (venues within 250 m, sights within 1 km, parks within 500 m, natural features and settlements within 1.5 km), surveillance cameras mapped in OpenStreetMap within 300 m, and a map (MapLibre GL, OSM raster tiles). The shot diagram is built from GPS and camera tags: direction and field of view, portrait or landscape, front or rear camera, speed, sun position (NOAA algorithm), camera clock against the local time zone, GPS altitude against the terrain. A tip explains how to turn off geotags for the device maker and model found in EXIF. When the file records the camera heading, the map draws the view cone with the same heading and field of view as the shot diagram.
-- **Asks «Is this where you live?»** when there are coordinates and place context: `src/utils/homeGuess.ts` adds up signals that are already on the card — residential land use, whether the point resolves to an address, whether anything within 250 m has a Wikipedia article, the weekday and the hour, a station or a school nearby — into «likely», «possible», «unlikely» or «cannot tell from this photo», lists every signal for and against, and marks the answer as a hypothesis: arithmetic over ordinary facts, not a prediction. It is the one inference about the person the page makes, and it is there because it is the first question a stranger holding the photo asks.
-- **Makes a safe copy:** re-encodes through `<canvas>`, strips segments the browser adds itself (ICC profile, COM and so on), then re-reads the result with `exifr` (for a PNG also with the page's own reader of the text chunks) and shows "metadata fields before: N; 0 left in the file". The "Metadata only" preset keeps JPEG/PNG pixels byte for byte: it copies only the segments a decoder reads and drops the metadata and anything after the end of the image (Samsung trailer, Motion Photo); a file the rewrite cannot follow to its end, or whose copy still counts a field, is re-encoded instead and never downloads as the original. Other sources are re-encoded once at the highest quality.
-- **Cleanup options:** blur faces, OCR text, license plates, QR codes, documents and contacts, or areas painted with a brush; weaken the camera sensor fingerprint (PRNU; off by default, part of «Apply all»); mirror; downscale; a watermark with the reader's own text, to mark photos posted to a marketplace; output format (original, JPEG, PNG, WebP) and quality; a neutral `photo-xxxxxx.ext` file name (on by default). The presets and the «Clean and download» / «Clean and share» buttons open the section, and the same two buttons close it. Where the Web Share API is available (iOS, Android, macOS Safari), "Clean and share" sends the file straight to the share sheet, bypassing the gallery. The «reverse image search» card is hidden: measured against four search engines, its three levels left the copies findable ([`docs/anti-search-2026-12-04.md`](docs/anti-search-2026-12-04.md)).
-- **Three languages, four themes:** Russian, English and Uzbek at `/`, `/en/` and `/uz/`, each with its own title, description, `hreflang`, JSON-LD and a static copy of the page text for crawlers that do not run JavaScript. Themes: light, dark, auto, high-contrast.
-- **How the Uzbek is made:** the Uzbek text was machine-translated from the Russian by Tilmoch, an Uzbek startup, in one pass in 1.13.0 (the dictionary `src/i18n/messages.ts`, the Uzbek strings of the heuristics, the 404 page, the share card). Apostrophes follow the family rule: o‘ and g‘ take U+2018, other glottal stops U+2019 (`apostrophes.test.ts`). A new or changed Russian string goes through Tilmoch the same way; there is no pipeline that does it on its own. `/uz/` says so under the intro: «Sahifa rus tilidan Tilmoch yordamida avtomatik ravishda tarjima qilingan…». The Uzbek share card is `public/images/og-card-uz.png`: the family's share-card template has no FoundYou Uzbek card yet, so it was rendered outside the template in its layout, faces and colours with Tilmoch's words (the same render of the Russian words differs from `og-card-ru.png` by 0.4 of 255 per pixel on average); a template render replaces it when the template gets the card.
+- **Shows what the file says about you:** where the photo was taken, when, and on which phone or camera. For a photo with coordinates it adds the address, the weather at that hour and the places nearby.
+- **Reads the picture itself:** faces, people and objects, text in Russian and English, license plates, QR codes and barcodes. It tells you when a code is a boarding pass or holds a Wi-Fi password.
+- **Takes up to five photos at once** and shows what they have in common: the same camera, how many different places, how much time between the first and the last.
+- **Makes a clean copy** without the metadata and with a neutral file name, then reads the copy again and shows how many fields are left. You can also blur faces, text, plates, codes and documents, or cover any area by hand with a brush.
+- **Gives hints about authenticity:** whether the file looks like a camera original, a messenger copy, a screenshot or a re-saved picture, and whether the file itself names an AI generator.
+
+## Good to know before you start
+
+- **What leaves your device.** The photo, its file name and the rest of its metadata stay in the browser. If the photo has GPS coordinates, the page sends some data to this site's own server as soon as you open it, without a click: the coordinates rounded to 4 decimals (about 11 m), the date and time of the shot and the country code. The server passes the rounded coordinates to OpenStreetMap services, Open-Meteo and Wikipedia, the date to Open-Meteo, and the country and year to Nager.Date; they see the server's address, not yours. The map loads only after you press a button. The Google Maps and Street View links give Google the exact coordinates, only if you open them. Details: [Privacy](#privacy).
+- **A clean copy removes the metadata; what is visible in the picture stays** until you cover it. The cover is a blur (pixelation in Safari before 18), so look at the preview before you share. The "0 fields left" check works for JPEG and PNG copies; for WebP the page says it cannot check.
+- **Recognition misses things:** a face turned away, small print, many license plates. Use the brush for whatever was not found. The leak index and the authenticity hints are estimates, and a photo without an AI mark may still be generated.
+- **Nearby places and cameras come from a public OpenStreetMap server (Overpass)** that is sometimes overloaded; on 2026-12-25 it answered with errors 500, 502 and 504. The page then says it could not load the places and offers Retry. The camera list is simply absent in that case, so no list does not mean no cameras.
+
+## What was checked
+
+On 2026-12-25, on the live site, by a script in Chrome with a made-up photo:
+
+- the Russian, English and Uzbek pages at 375 and 1280 px wide;
+- the clean copy, read again: 0 of 35 metadata fields left;
+- the photo, its file name and the author's name in its metadata did not leave the browser.
+
+Not tested: Safari and a real phone.
+
+## In more detail
+
+- **Formats:** JPEG, PNG, WebP, AVIF, GIF, BMP and HEIC/HEIF. A JPEG or PNG that was cut short may still open, with a warning.
+- **Metadata:** EXIF, XMP, IPTC, ICC and the text blocks of a PNG, where image generators leave their prompt. A button opens a table with every field.
+- **The place:** nearby places, public holidays, mapped surveillance cameras, a map, and a sketch of where the camera pointed. «Is this where you live?» adds up the signs for and against and is marked as a hypothesis.
+- **Leak index:** a number from 0 to 100 with the facts and weights behind it, and the index the clean copy would have.
+- **Documents and contacts in the text:** card numbers, IBANs, passport machine-readable zones, phone numbers, e-mail addresses and account names.
+- **Cleanup presets:** "Metadata only" keeps the pixels of a JPEG or PNG as they are when the file can be rewritten safely, and re-encodes it otherwise. "Apply all" also blurs what was found and weakens the camera sensor fingerprint, except in PNG files and screenshots.
+- **Other cleanup options:** mirror, downscale, your own watermark, output format and quality. Where the browser can share files, the copy goes straight to the share sheet.
+- **Languages and themes:** Russian, English and Uzbek; light, dark, auto and high contrast.
+- **How the Uzbek is made:** machine-translated from the Russian by Tilmoch, an Uzbek startup; `/uz/` says so under the intro.
+
+The full list, with the names of the parts behind each feature: [docs/features.md](docs/features.md).
 
 ## Privacy
 
-**The photo never leaves the browser.** The file and its pixels stay on the device. Metadata parsing, detection, OCR, the profile heuristics, cleanup, export and verification of the result run there and make no network requests.
+**The photo never leaves the browser.** The file and its pixels stay on the device. Metadata parsing, detection, OCR, the profile heuristics, cleanup, export and verification of the result run there. The only thing they download is the models and runtimes, from the site itself.
 
 **What the Functions receive.** Only when EXIF has coordinates, the page automatically asks the site's own Cloudflare Pages Functions for place context and says right under the result what was sent:
 
@@ -38,7 +59,7 @@ A photo check before you post: what a picture gives away — the place, the time
 - the capture date and time (ISO `timestamp` and the camera's wall-clock `local`), only for the weather request;
 - the country code from the geocoder's answer and the date, only for the holidays request (the code also picks the Wikipedia languages for landmarks).
 
-The image, the file name and the rest of the metadata are not sent.
+The image, the file name and the rest of the metadata are not sent. From this the server passes on the rounded coordinates, the date without the hour (to Open-Meteo) and the country with the year (to Nager.Date).
 
 | Endpoint                       | Receives                           | Upstream                                                                         |
 | ------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------- |
@@ -56,7 +77,7 @@ The image, the file name and the rest of the metadata are not sent.
 
 **The map loads only on request.** Tiles are fetched only after "Show the map", through `/api/tiles`, so OpenStreetMap sees Cloudflare's address and our User-Agent, not the reader. Tiles are cached at the edge for a week and sent to the browser with `no-store` (a tile cache on the device is a history of places).
 
-**The Google links are the reader's choice.** Under the map, «Open in Google Maps» and «Street View» are plain links (`src/utils/mapLinks.ts`): the coordinates go into a `google.com` URL only when the reader taps one, in a new tab, and the line under the buttons says Google will then see the coordinates and the reader's IP address. The page itself never requests anything from Google, so the CSP still names no third-party host.
+**The Google links are the reader's choice.** Under the map, «Open in Google Maps» and «Street View» are plain links (`src/utils/mapLinks.ts`): the exact coordinates from the file (and the camera heading, for Street View) go into a `google.com` URL only when the reader taps one, in a new tab, and the line under the buttons says Google will then see the coordinates and the reader's IP address. The page itself never requests anything from Google, so the CSP still names no third-party host.
 
 **Models and runtimes are self-hosted.** Tesseract (worker, core, language data), the MediaPipe WASM runtime and detection models, the Content Credentials toolkit and the `zxing-wasm` reader are served from the app's own domain; nothing is loaded from a CDN at run time. The only third-party request during the build is `prepare:assets` downloading the `.tflite` models from `storage.googleapis.com` (pinned version, size and SHA-256 checked).
 
@@ -73,13 +94,13 @@ The image, the file name and the rest of the metadata are not sent.
 - **Face blur covers detected faces only.** People whose face is not found (turned away, masked) have to be covered with the brush.
 - **Detection can be unavailable.** If the MediaPipe runtime or a model fails to load, the page says so and disables the face option.
 - **Authenticity checks are signals, not proof.** An AI generator is reported only when the file names one — in its metadata or in a C2PA manifest. A file without such a mark gets no row, and the absence is not a statement that a camera made it. The leak index is marked as an estimate.
-- **Place context depends on public services** (Nominatim, Open-Meteo, Overpass, Nager.Date, Wikipedia). A 429 is not retried automatically, only by the "Retry" button, because public servers ban for it. Weather is available only for dates from 1940-01-01 up to today (UTC): tomorrow's date, which a camera clock east of Greenwich can show, gets no weather, and the archive is not asked.
+- **Place context depends on public services** (Nominatim, Open-Meteo, Overpass, Nager.Date, Wikipedia). A 429 is not retried automatically, only by the "Retry" button, because public servers ban for it. When Overpass fails, the nearby places show an error with "Retry", while the camera list and the notes on the kind of place are left out without a message. Weather is available only for dates from 1940-01-01 up to today (UTC): tomorrow's date, which a camera clock east of Greenwich can show, gets no weather, and the archive is not asked.
 - **A batch is five photos at most and has no archive.** Copies are downloaded one after another (a browser may ask before it takes several files from one page; every copy also has its own button) or shared in one sheet where the browser accepts several files. With a blur switched on, every photo is read in full before its copy, which takes several seconds per photo. Checked in Chromium; the multi-file picker and share sheet on iOS and Android are not verified yet.
 - **Browser differences:** without canvas filter support (Safari before 18) blur falls back to pixelation; a format the browser cannot encode is exported as JPEG with a notice; "Clean and share" appears only where the Web Share API can share files.
 
 ## Tech stack
 
-- **App:** React, TypeScript, Vite; a single-page app with no backend and no database.
+- **App:** React, TypeScript, Vite; a single-page app with no database; its only server code is the Functions below.
 - **In the browser:** `exifr` (metadata), `libheif-js` (HEIC), `@mediapipe/tasks-vision` (faces and objects), `tesseract.js` (OCR), `c2pa` (Content Credentials), `jsqr` and `zxing-wasm` (codes), `maplibre-gl` (map), `@photostructure/tz-lookup` (time zone of the place).
 - **Server side:** Cloudflare Pages Functions in TypeScript (`functions/api/`), sharing helpers in `functions/api/_geo.ts` and one Overpass query in `functions/api/_overpass.ts`. Functions run on `/api/*` and on the three pages only (`public/_routes.json`); on the pages the one Function is `functions/_middleware.ts`, which sends a page on the technical host to the site and passes everything else on.
 - **Quality:** Vitest, ESLint, Prettier, a browser smoke test on `playwright-core`, and the family's checks: `ds-sync --check` (the shared layer's copies match their hashes), `ds-lint` (the design system's rules) and `chrome-check` (the bar and the footer). GitHub Actions runs them with lint, typecheck, tests, build, the smoke test and a gitleaks scan of the commits on every pull request and push to `main`; the scan, the Dependabot auto-merge and the weekly layer sync are the shared pieces of [morgunovtech/ci](https://github.com/morgunovtech/ci).
@@ -150,6 +171,7 @@ The build needs internet access: `prepare:assets` downloads the MediaPipe models
 
 ## Further reading
 
+- [docs/features.md](docs/features.md): everything the page does, in full.
 - [docs/adr/0001-heic-decoding-and-metadata-extraction.md](docs/adr/0001-heic-decoding-and-metadata-extraction.md): why HEIC is decoded and parsed in the browser (in Russian).
 - [CHANGELOG.md](CHANGELOG.md): change history (in Russian).
 - [SECURITY.md](SECURITY.md): how to report a vulnerability, and what leaves the device.

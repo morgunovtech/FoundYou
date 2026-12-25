@@ -53,7 +53,7 @@ https://foundyou.morgunov.tech/
 
 - Check what metadata a phone camera embeds before posting to social media
 - Remove GPS location and device information from photos before sharing
-- Blur faces, people, text and licence plates in a photo; cover documents with the brush
+- Blur faces, text and licence plates in a photo; cover anything else, such as a person seen from behind, with the brush
 - Check whether a photo carries Content Credentials and whether it is signed as AI-generated
 - Inspect camera and editing-software metadata, including AI-generation prompts in PNG files
 - Prepare photos for work chats, listings or publication with a verified-clean copy
