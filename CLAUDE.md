@@ -1,6 +1,6 @@
 # CLAUDE.md — Found You (GitHub repo `FoundYou`; the npm package is still `meta-data`)
 
-Guidance for Claude Code sessions in this repository. Product: https://foundyou.morgunov.tech/ — a browser-only photo privacy analyzer and cleaner. Read `README.md` for the full feature and privacy description. This file holds the rules that bind every task; how each part is built, what was measured and why is in `docs/` — read the file for an area before changing it.
+Guidance for Claude Code sessions in this repository. Product: https://foundyou.morgunov.tech/ — a browser-only photo privacy analyzer and cleaner. Features: `docs/features.md`; the privacy promise: `README.md`. This file holds the rules that bind every task; how each part is built, what was measured and why is in `docs/` — read the file for an area before changing it.
 
 ## Stack
 
