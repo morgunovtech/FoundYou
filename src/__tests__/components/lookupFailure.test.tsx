@@ -24,7 +24,7 @@ const CAMERAS = '/api/surveillance-candidates';
 const PLACE = '/api/place-context';
 const NO_PLACE = { sensitive: [], transport: [] };
 
-/** Endpoint → what it answers now; `undefined` is a 429. Everything else on the page has nothing to say. */
+/** Endpoint → what it answers now. Absent: a 429 for these two, an empty list for the rest. */
 let answers: Record<string, unknown>;
 let asked: string[];
 
