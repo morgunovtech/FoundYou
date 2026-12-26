@@ -56,10 +56,9 @@ describe('a failed lookup in the location card', () => {
     vi.stubGlobal('fetch', (url: string) => {
       const path = String(url).split('?')[0];
       asked.push(path);
+      if (path in answers) return json({ ok: true, data: answers[path] });
       if (path !== CAMERAS && path !== PLACE) return json({ ok: true, data: [] });
-      return path in answers
-        ? json({ ok: true, data: answers[path] })
-        : json({ ok: false, error: 'rate-limited' }, 429);
+      return json({ ok: false, error: 'rate-limited' }, 429);
     });
   });
 
@@ -75,11 +74,11 @@ describe('a failed lookup in the location card', () => {
       window.history.replaceState(null, '', path);
       renderCard();
       const m = messages[lang];
-      const cameras = await screen.findByText(m.insightSurveillanceError, { exact: false });
+      const cameras = await screen.findByText(m.insightSurveillanceError);
       const place = await screen.findByText(m.insightPlaceContextError);
       expect(screen.getByText(m.insightSurveillanceTitle)).toBeTruthy();
       expect(screen.getByText(m.insightCompactPlaceContext)).toBeTruthy();
-      expect(within(cameras).getByRole('button', { name: m.retry })).toBeTruthy();
+      expect(within(cameras.parentElement as HTMLElement).getByRole('button', { name: m.retry })).toBeTruthy();
       expect(within(place.parentElement as HTMLElement).getByRole('button', { name: m.retry })).toBeTruthy();
     }
   );
@@ -88,34 +87,43 @@ describe('a failed lookup in the location card', () => {
     window.history.replaceState(null, '', '/en/');
     renderCard();
     const m = messages.en;
-    const cameras = await screen.findByText(m.insightSurveillanceError, { exact: false });
+    const cameras = await screen.findByText(m.insightSurveillanceError);
     const place = await screen.findByText(m.insightPlaceContextError);
     answers[CAMERAS] = [{ name: 'Gate camera', category: 'surveillance', distance: 40 }];
     answers[PLACE] = { ...NO_PLACE, sensitive: [{ kind: 'school', name: 'No. 1', distance: 120 }] };
     asked = [];
-    fireEvent.click(within(cameras).getByRole('button'));
+    fireEvent.click(within(cameras.parentElement as HTMLElement).getByRole('button'));
     fireEvent.click(within(place.parentElement as HTMLElement).getByRole('button'));
 
     expect(await screen.findByText('Gate camera')).toBeTruthy();
     expect(await screen.findByText(m.insightCompactSensitive)).toBeTruthy();
-    expect(screen.queryByText(m.insightSurveillanceError, { exact: false })).toBeNull();
+    expect(screen.queryByText(m.insightSurveillanceError)).toBeNull();
     expect(screen.queryByText(m.insightCompactPlaceContext)).toBeNull();
     expect(asked.sort()).toEqual([PLACE, CAMERAS]);
   });
 
-  it('a retry that finds nothing says so instead of taking the block away', async () => {
+  it('a retry that finds nothing names what was not found, next to places from the same map', async () => {
+    answers['/api/nearby-poi'] = [{ name: 'Corner cafe', category: 'cafe', distance: 30 }];
     window.history.replaceState(null, '', '/en/');
     renderCard();
     const m = messages.en;
-    const cameras = await screen.findByText(m.insightSurveillanceError, { exact: false });
+    const cameras = await screen.findByText(m.insightSurveillanceError);
     const place = await screen.findByText(m.insightPlaceContextError);
     answers[CAMERAS] = [];
     answers[PLACE] = NO_PLACE;
-    fireEvent.click(within(cameras).getByRole('button'));
+    fireEvent.click(within(cameras.parentElement as HTMLElement).getByRole('button'));
     fireEvent.click(within(place.parentElement as HTMLElement).getByRole('button'));
 
     expect(await screen.findByText(m.insightSurveillanceEmpty)).toBeTruthy();
     expect(await screen.findByText(m.insightPlaceContextEmpty)).toBeTruthy();
+    // The map does have something here, so the line must not say it has nothing.
+    expect(screen.getByText('Corner cafe')).toBeTruthy();
+    expect(m.insightPlaceContextEmpty).toContain('land use');
+    // The same regions that announced the failure announce the outcome.
+    expect(cameras.isConnected && cameras.getAttribute('role')).toBe('status');
+    expect(place.isConnected && place.getAttribute('role')).toBe('status');
+    expect(cameras.textContent).toBe(m.insightSurveillanceEmpty);
+    expect(place.textContent).toBe(m.insightPlaceContextEmpty);
   });
 
   it('control: an answer with nothing in it leaves no block', async () => {

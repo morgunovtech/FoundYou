@@ -236,7 +236,7 @@ export const messages = {
     insightPlaceContextError:
       'Не удалось загрузить назначение территории, чувствительные объекты, транспорт рядом и населённый пункт.',
     insightPlaceContextEmpty:
-      'В OpenStreetMap рядом с этой точкой не отмечены назначение территории, чувствительные объекты, транспорт и число жителей.',
+      'В OpenStreetMap рядом с этой точкой не отмечены назначение территории, чувствительные объекты, станции, аэропорты и число жителей.',
     insightCompactLanduse: 'Назначение территории',
     landuse_residential: 'жилая застройка',
     landuse_industrial: 'промзона',
@@ -1290,7 +1290,7 @@ export const messages = {
     insightCompactPlaceContext: 'About this place',
     insightPlaceContextError: 'Could not load the land use, sensitive places, transport nearby and the settlement.',
     insightPlaceContextEmpty:
-      'OpenStreetMap has no land use, sensitive places, transport or population marked near this point.',
+      'OpenStreetMap has no land use, sensitive places, stations, airports or population marked near this point.',
     insightCompactLanduse: 'What the land is used for',
     landuse_residential: 'housing',
     landuse_industrial: 'industrial area',
@@ -2355,7 +2355,7 @@ export const messages = {
     insightPlaceContextError:
       'Hududning vazifasi, nozik obyektlar, yaqin atrofdagi transport va aholi punkti haqidagi ma’lumotni yuklab bo‘lmadi.',
     insightPlaceContextEmpty:
-      'OpenStreetMap’da ushbu nuqta yaqinida hududning vazifasi, nozik obyektlar, transport va aholi soni ko‘rsatilmagan.',
+      'OpenStreetMap’da ushbu nuqta yaqinida hududning vazifasi, nozik obyektlar, stansiyalar, aeroportlar va aholi soni ko‘rsatilmagan.',
     insightCompactLanduse: 'Hududning vazifasi',
     landuse_residential: 'aholi turar joylari',
     landuse_industrial: 'sanoat hududi',

@@ -215,20 +215,15 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({
     emptyKey: MessageKey,
     labelOf: (poi: PoiResult) => string
   ) => {
-    if (status.loading)
-      return (
-        <p className="fy-hint" role="status">
-          {t('insightCompactLoading')}
-        </p>
-      );
-    if (status.error) {
+    // One status region through loading, failure and an empty answer, so a screen reader hears the
+    // outcome of «Повторить»; the button stays outside the announced text.
+    if (status.loading || status.error || items.length === 0)
       return (
         <p className="fy-hint">
-          {t(errorKey)} <RetryButton status={status} />
+          <span role="status">{t(status.loading ? 'insightCompactLoading' : status.error ? errorKey : emptyKey)}</span>{' '}
+          <RetryButton status={status} />
         </p>
       );
-    }
-    if (items.length === 0) return <p className="fy-hint">{t(emptyKey)}</p>;
     return (
       <ul className="fy-rows">
         {items.map((poi, index) => (
@@ -317,7 +312,7 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({
             <>
               <dt>{t('insightCompactPlaceContext')}</dt>
               <dd>
-                <span>
+                <span role="status">
                   {placeCtxLookup.status.loading
                     ? t('insightCompactLoading')
                     : placeCtxLookup.status.error
