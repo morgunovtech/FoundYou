@@ -77,6 +77,20 @@ interface LocationDetailsProps {
 }
 
 /**
+ * An empty answer normally leaves no block, and a failed one says so. After «Повторить» the block
+ * stays for this point whatever comes back: one that disappeared at a press of the button would
+ * not say whether the retry worked. `shown` — the lookup has something to say without data.
+ */
+function useRetriedStatus(status: RemoteStatus, point: string | null): { shown: boolean; status: RemoteStatus } {
+  const [retriedAt, setRetriedAt] = useState<string | null>(null);
+  const retry = () => {
+    setRetriedAt(point);
+    status.retry();
+  };
+  return { shown: Boolean(status.error) || (point !== null && retriedAt === point), status: { ...status, retry } };
+}
+
+/**
  * The «Местоположение» card body: the address and the place type, the coordinates, the
  * weather and the holiday at that hour, the map and its links, the places and cameras nearby,
  * the device-specific tip on switching geotags off, and the disclosure of what was sent.
@@ -110,6 +124,11 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({
     return names.length > 0 ? names.join(', ') : null;
   }, [remote, geo.holidays.data]);
   const placeCtx = remote ? geo.placeContext.data : null;
+  const point = geo.requestCoords ? `${geo.requestCoords.lat},${geo.requestCoords.lon}` : null;
+  const cameras = useRetriedStatus(geo.surveillance.status, point);
+  const placeCtxLookup = useRetriedStatus(geo.placeContext.status, point);
+  const placeCtxEmpty =
+    !placeCtx?.landuse && !placeCtx?.sensitive.length && !placeCtx?.transport.length && placeCtx?.population == null;
   // A lunar holiday whose day was computed rather than announced must not read as a fact.
   const holidayApproximate = useMemo(
     () => Boolean(remote && geo.holidays.data?.holidays.some((h) => h.approximate)),
@@ -289,6 +308,23 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({
               <dt>{t('insightCompactLocalName')}</dt>
               <dd>
                 <span>{geo.reverse.data.localName}</span>
+              </dd>
+            </>
+          ) : null}
+          {/* The four rows below are one lookup and only appear with data; a failed one says so
+              once, instead of leaving out a school or a station without a word. */}
+          {remote && placeCtxLookup.shown && placeCtxEmpty ? (
+            <>
+              <dt>{t('insightCompactPlaceContext')}</dt>
+              <dd>
+                <span>
+                  {placeCtxLookup.status.loading
+                    ? t('insightCompactLoading')
+                    : placeCtxLookup.status.error
+                      ? t('insightPlaceContextError')
+                      : t('insightPlaceContextEmpty')}
+                </span>
+                <RetryButton status={placeCtxLookup.status} />
               </dd>
             </>
           ) : null}
@@ -484,19 +520,19 @@ export const LocationDetails: React.FC<LocationDetailsProps> = ({
             )}
           </div>
           {/* Only cameras someone mapped, and only when there are any: a list of shops «that may
-              have a camera» answered no question, and an empty block is noise. */}
-          {geo.surveillance.items.length > 0 ? (
+              have a camera» answered no question, and an empty block is noise. A failed lookup is
+              not an empty one: without a word it read as «no cameras here». */}
+          {geo.surveillance.items.length > 0 || cameras.shown ? (
             <div>
               <h4 className="v4-h3">{t('insightSurveillanceTitle')}</h4>
-              <p className="fy-hint">{t('insightSurveillanceHelper')}</p>
-              <ul className="fy-rows">
-                {geo.surveillance.items.map((poi, index) => (
-                  <li key={`${poi.category}-${poi.distance}-${index}`}>
-                    <span>{poi.name?.trim() ? poi.name : localizeCategoryKey(poi.category, t)}</span>
-                    <span className="fy-mono">{formatPoiDistance(poi.distance)}</span>
-                  </li>
-                ))}
-              </ul>
+              {geo.surveillance.items.length > 0 ? <p className="fy-hint">{t('insightSurveillanceHelper')}</p> : null}
+              {renderList(
+                cameras.status,
+                geo.surveillance.items,
+                'insightSurveillanceError',
+                'insightSurveillanceEmpty',
+                (poi) => (poi.name?.trim() ? poi.name : localizeCategoryKey(poi.category, t))
+              )}
             </div>
           ) : null}
         </div>

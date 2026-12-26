@@ -204,6 +204,8 @@ export const messages = {
     insightSurveillanceTitle: 'Камеры наблюдения рядом',
     insightSurveillanceHelper:
       'Камеры, отмеченные в OpenStreetMap в радиусе 300 м. Список неполный: отмечена малая часть камер.',
+    insightSurveillanceError: 'Не удалось загрузить список камер. Это не значит, что камер рядом нет.',
+    insightSurveillanceEmpty: 'В OpenStreetMap нет камер в радиусе 300 м. Список неполный: отмечена малая часть камер.',
     insightCompactHoliday: 'Праздник',
     mapUnavailable: 'Карта недоступна: браузер не поддерживает WebGL.',
     authorTitle: 'Автор и контакты в метаданных',
@@ -230,6 +232,10 @@ export const messages = {
     insightCompactBuildingLevels: 'Этажность здания',
     buildingLevelsValue: '{levels} эт. по данным OpenStreetMap',
     insightCompactLocalName: 'Местное название',
+    insightCompactPlaceContext: 'Сведения о месте',
+    insightPlaceContextError:
+      'Не удалось загрузить назначение территории, чувствительные объекты, транспорт рядом и населённый пункт.',
+    insightPlaceContextEmpty: 'Для этой точки в OpenStreetMap ничего не отмечено.',
     insightCompactLanduse: 'Назначение территории',
     landuse_residential: 'жилая застройка',
     landuse_industrial: 'промзона',
@@ -1251,6 +1257,9 @@ export const messages = {
     insightSurveillanceTitle: 'Surveillance cameras nearby',
     insightSurveillanceHelper:
       'Cameras mapped in OpenStreetMap within 300 m. The list is incomplete: only a small share of cameras is mapped.',
+    insightSurveillanceError: 'Could not load the camera list. It does not mean there are no cameras nearby.',
+    insightSurveillanceEmpty:
+      'OpenStreetMap has no cameras within 300 m. The list is incomplete: only a small share of cameras is mapped.',
     insightCompactHoliday: 'Holiday',
     mapUnavailable: 'Map unavailable: this browser has no WebGL support.',
     authorTitle: 'Author and contacts in the metadata',
@@ -1277,6 +1286,9 @@ export const messages = {
     insightCompactBuildingLevels: 'Storeys in the building',
     buildingLevelsValue: '{levels} according to OpenStreetMap',
     insightCompactLocalName: 'Local name',
+    insightCompactPlaceContext: 'About this place',
+    insightPlaceContextError: 'Could not load the land use, sensitive places, transport nearby and the settlement.',
+    insightPlaceContextEmpty: 'OpenStreetMap has nothing marked for this point.',
     insightCompactLanduse: 'What the land is used for',
     landuse_residential: 'housing',
     landuse_industrial: 'industrial area',
@@ -2308,6 +2320,9 @@ export const messages = {
     insightSurveillanceTitle: 'Yaqin-atrofdagi kuzatuv kameralari',
     insightSurveillanceHelper:
       '300 metr radiusda OpenStreetMap’da belgilangan kameralar. Ro‘yxat to‘liq emas: kameralarning faqat oz qismi ko‘rsatilgan.',
+    insightSurveillanceError: 'Kameralar ro‘yxatini yuklab bo‘lmadi. Bu yaqin atrofda kameralar yo‘q degani emas.',
+    insightSurveillanceEmpty:
+      'OpenStreetMap xaritasida 300 m radiusda kameralar yo‘q. Ro‘yxat to‘liq emas: kameralarning kichik bir qismigina belgilangan.',
     insightCompactHoliday: 'Bayram',
     mapUnavailable: 'Xarita ochilmadi: brauzer WebGL’ni qo‘llab-quvvatlamaydi.',
     authorTitle: 'Metama’lumotlardagi muallif va kontaktlar',
@@ -2334,6 +2349,10 @@ export const messages = {
     insightCompactBuildingLevels: 'Binoning qavatliligi',
     buildingLevelsValue: 'OpenStreetMap ma’lumotiga ko‘ra {levels} qavat',
     insightCompactLocalName: 'Mahalliy nomi',
+    insightCompactPlaceContext: 'Joy haqida ma’lumot',
+    insightPlaceContextError:
+      'Hududning vazifasi, nozik obyektlar, yaqin atrofdagi transport va aholi punkti haqidagi ma’lumotni yuklab bo‘lmadi.',
+    insightPlaceContextEmpty: 'OpenStreetMap xaritasida ushbu nuqta uchun hech narsa belgilanmagan.',
     insightCompactLanduse: 'Hududning vazifasi',
     landuse_residential: 'aholi turar joylari',
     landuse_industrial: 'sanoat hududi',
