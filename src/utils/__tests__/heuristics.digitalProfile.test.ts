@@ -137,13 +137,6 @@ const TEMPORAL_LOW: TemporalInsight[] = [{ fact: 'Lunchtime', inference: '', sev
 const HASH = { sha256: '0123456789abcdef'.repeat(4), phash: 'a1b2c3d4e5f60718' };
 
 const box = (label: string, score: number): BoundingBox => ({ x: 0, y: 0, width: 10, height: 10, score, label });
-const PLATES: ProfileInput['plates'] = [
-  { x: 0, y: 0, width: 10, height: 10, text: '01A123BC', confidence: 90, source: 'pattern' }
-];
-const QR_SENSITIVE: ProfileInput['qrCodes'] = [
-  { x: 0, y: 0, width: 10, height: 10, raw: 'WIFI:S:home;;', kind: 'wifi', summary: 'home', sensitive: true }
-];
-const PII_CARD: ProfileInput['pii'] = [{ kind: 'card', sample: '•••• 1234', regions: [0] }];
 const region = (text: string) => ({ text, x: 0, y: 0, width: 1, height: 1, confidence: 90 });
 
 function metadata(overrides: Partial<StructuredMetadata> = {}): StructuredMetadata {
@@ -387,26 +380,6 @@ describe('generateDigitalProfile: leak levels', () => {
     expect(profile.leakLevel.level).toBe(level);
   });
 
-  it.each(LANGS)(
-    '%s: a band is a sum of points, so its description names no fact the points do not promise',
-    (lang) => {
-      const named = /мест|врем|устройств|кадр|place|time|device|frame|joy|vaqt|qurilma|kadr/i;
-      const scores = [
-        // Place, camera and date together are 48 points, still «medium».
-        { metadata: metadata({ gps: { lat: 1, lon: 2 }, cameraModel: 'X100V' }), temporal: TEMPORAL_LOW },
-        // A person, a plate, a code and a document reach the upper bands with no metadata at all.
-        { detections: [box('person', 0.8)], plates: PLATES, qrCodes: QR_SENSITIVE },
-        { detections: [box('person', 0.8)], plates: PLATES, qrCodes: QR_SENSITIVE, pii: PII_CARD }
-      ].map((overrides) => generateDigitalProfile({ ...base(lang), ...overrides }));
-      expect(scores.map((p) => [p.leakScore, p.leakLevel.level])).toEqual([
-        [48, 'medium'],
-        [55, 'high'],
-        [80, 'critical']
-      ]);
-      for (const profile of scores) expect(profile.leakLevel.description).not.toMatch(named);
-    }
-  );
-
   it('the always-on sections are present even for an empty input; the missing date is listed, not carded', () => {
     const empty = generateDigitalProfile(base());
     expect(kinds(empty)).toEqual(['editing', 'origin']);
@@ -550,7 +523,6 @@ describe('generateDigitalProfile: languages', () => {
     for (const input of [fullInput(lang), strippedInput(lang), base(lang)]) {
       const profile = generateDigitalProfile(input);
       expect(profile.leakLevel.label.trim().length).toBeGreaterThan(0);
-      expect(profile.leakLevel.description.trim().length).toBeGreaterThan(0);
       for (const s of profile.sections) {
         expect(typeof s.title, `${s.kind} title (${lang})`).toBe('string');
         expect(s.title.trim().length, `${s.kind} title (${lang})`).toBeGreaterThan(0);

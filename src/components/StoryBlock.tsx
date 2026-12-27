@@ -416,7 +416,6 @@ const StoryBlockInner: React.FC<StoryBlockProps> = ({
             <span className="fy-mono">{t('leakIndexValue', { score: profile.leakScore })}</span>
             <span className="fy-leak-level">{profile.leakLevel.label}</span>
           </p>
-          <p className="fy-hint">{profile.leakLevel.description}</p>
           {/* The index is shown from the file's own records; what the models read off the picture adds to it later. */}
           {pixelsPending ? (
             <p className="fy-hint" role="status">
