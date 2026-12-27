@@ -1,6 +1,8 @@
 import exifr from 'exifr';
 import { phashFromImage } from './phash';
 import type { EmbeddedThumbnail } from './fileHistory';
+import { fitPixels } from './exportSize';
+import { maxExportPixels } from './platform';
 
 type RawMetadata = {
   exifData: Record<string, unknown> | undefined;
@@ -695,8 +697,6 @@ type HeicDecodeResult = {
   height: number;
 };
 
-const HEIC_MAX_SIDE = 2200;
-
 /**
  * Try native browser HEIC decoding via createImageBitmap.
  * Works on Safari 17+, macOS Chrome (with system HEIC codec).
@@ -817,14 +817,22 @@ export async function decodeHeicToJpegForPreview(sourceFile: File): Promise<Heic
         });
       });
 
-      image = { width: w, height: h, source: canvas };
+      image = {
+        width: w,
+        height: h,
+        source: canvas,
+        // Up to 48 MP of decoded pixels: given back at once, not whenever the collector comes.
+        cleanup: () => {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+      };
     }
   }
 
-  const maxSide = Math.max(image.width, image.height);
-  const scale = Math.min(1, HEIC_MAX_SIDE / Math.max(1, maxSide));
-  const targetWidth = Math.max(1, Math.round(image.width * scale));
-  const targetHeight = Math.max(1, Math.round(image.height * scale));
+  // The cleaned copy is drawn from this JPEG, so it keeps every pixel the device can write back:
+  // a fixed side of 2200 px used to turn a 12 MP photo into a 3.6 MP copy without a word.
+  const { width: targetWidth, height: targetHeight } = fitPixels(image.width, image.height, maxExportPixels());
 
   const canvas = document.createElement('canvas');
   canvas.width = targetWidth;
@@ -847,7 +855,8 @@ export async function decodeHeicToJpegForPreview(sourceFile: File): Promise<Heic
         resolve(result);
       },
       'image/jpeg',
-      0.92
+      // The copy is drawn from this file: the same top quality as the export («original» in App.tsx).
+      0.98
     );
   });
 

@@ -29,6 +29,7 @@ import { BatchCommonBlock } from './components/BatchCommonBlock';
 import { unreadBlurTargets, type HideTarget } from './utils/hideTargets';
 import { useExifMetadata } from './hooks/useExifMetadata';
 import { maxExportPixels, megapixels } from './utils/platform';
+import { exportSize } from './utils/exportSize';
 import { StoryBlock } from './components/StoryBlock';
 import { SceneBlock } from './components/SceneBlock';
 import { CleanupDownloadBlock } from './components/CleanupDownloadBlock';
@@ -602,8 +603,9 @@ const App: React.FC = () => {
    * metadata segment and anything after the end of the image go). Other sources (HEIC,
    * WebP) have no original JPEG/PNG bytes to keep and are re-encoded once instead — and so is
    * a JPEG or PNG whose rewritten copy did not pass its own check (`losslessCopy`: a file cut
-   * short, a structure the walk cannot follow): the preview below finds that out and names the
-   * photo in `losslessRefused`, so the summary stops promising the original bytes.
+   * short, a structure the walk cannot follow, a photo that only its metadata turns upright):
+   * the preview below finds that out and names the photo in `losslessRefused`, so the summary
+   * stops promising the original bytes.
    */
   const losslessExport = useMemo(
     () =>
@@ -857,13 +859,13 @@ const App: React.FC = () => {
       // Base scale first: resolution preset, then the platform pixel cap, then
       // (preview only) the preview ceiling. Every op below runs on that canvas,
       // so nothing is ever rendered larger than the file that leaves the app.
-      const pixelCap = Math.sqrt(MAX_EXPORT_PIXELS / Math.max(1, sourceWidth * sourceHeight));
-      let exportScale = 1;
-      if (downscaleMax > 0) {
-        exportScale = Math.min(exportScale, downscaleMax / longest);
-      }
-      const platformCapped = pixelCap < exportScale;
-      exportScale = Math.min(exportScale, pixelCap);
+      const { exportScale, platformCapped } = exportSize({
+        width: sourceWidth,
+        height: sourceHeight,
+        originalWidth: fileInfo.originalWidth,
+        downscaleMax,
+        maxPixels: MAX_EXPORT_PIXELS
+      });
       const scale = options?.maxDimension ? Math.min(exportScale, options.maxDimension / longest) : exportScale;
       const targetWidth = Math.max(1, Math.round(sourceWidth * scale));
       const targetHeight = Math.max(1, Math.round(sourceHeight * scale));
