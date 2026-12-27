@@ -52,7 +52,6 @@ export interface ProfileSection {
 export interface LeakLevel {
   level: 'low' | 'medium' | 'high' | 'critical';
   label: string;
-  description: string;
 }
 
 /** A fact the file does not carry at all; listed under the leak index instead of as an empty card. */
@@ -84,14 +83,15 @@ export interface DigitalProfile {
 /**
  * The four bands of the leak index, from the dictionary. The index was computed all along and,
  * since the verdict card went on 2026-09-16, shown nowhere but the raw table; the owner asked
- * for it back on 2026-09-24 as a number with its arithmetic next to it. The descriptions say
- * what the file states, not what the reader should do: the «не публикуйте» and the habits went.
+ * for it back on 2026-09-24 as a number with its arithmetic next to it. A band is a sum of
+ * points and knows neither which facts made it nor how many, so it has a label and no
+ * description: the lines under it name what was counted and what the file does not hold.
  */
-const LEVEL_KEYS: Record<LeakLevel['level'], { label: MessageKey; description: MessageKey }> = {
-  critical: { label: 'leakLevelCritical', description: 'leakLevelCriticalDesc' },
-  high: { label: 'leakLevelHigh', description: 'leakLevelHighDesc' },
-  medium: { label: 'leakLevelMedium', description: 'leakLevelMediumDesc' },
-  low: { label: 'leakLevelLow', description: 'leakLevelLowDesc' }
+const LEVEL_KEYS: Record<LeakLevel['level'], MessageKey> = {
+  critical: 'leakLevelCritical',
+  high: 'leakLevelHigh',
+  medium: 'leakLevelMedium',
+  low: 'leakLevelLow'
 };
 
 /** The bands: 80 and above, 50, 25, below. */
@@ -104,11 +104,7 @@ export function leakLevelOf(score: number): LeakLevel['level'] {
 
 function getLeakLevel(score: number, lang: Lang): LeakLevel {
   const level = leakLevelOf(score);
-  return {
-    level,
-    label: formatMessage(lang, LEVEL_KEYS[level].label),
-    description: formatMessage(lang, LEVEL_KEYS[level].description)
-  };
+  return { level, label: formatMessage(lang, LEVEL_KEYS[level]) };
 }
 
 /* ── the index after cleanup ────────────────────────────── */

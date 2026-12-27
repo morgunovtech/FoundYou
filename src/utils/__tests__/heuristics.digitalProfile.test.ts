@@ -523,7 +523,6 @@ describe('generateDigitalProfile: languages', () => {
     for (const input of [fullInput(lang), strippedInput(lang), base(lang)]) {
       const profile = generateDigitalProfile(input);
       expect(profile.leakLevel.label.trim().length).toBeGreaterThan(0);
-      expect(profile.leakLevel.description.trim().length).toBeGreaterThan(0);
       for (const s of profile.sections) {
         expect(typeof s.title, `${s.kind} title (${lang})`).toBe('string');
         expect(s.title.trim().length, `${s.kind} title (${lang})`).toBeGreaterThan(0);

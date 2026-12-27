@@ -613,15 +613,9 @@ export const messages = {
     leakIndexExplainBody:
       'Каждый факт из этой секции получает баллы по тому, насколько он сужает круг: координаты дают больше, чем модель телефона. Баллы складываются и обрезаются на 100. Это не вероятность и не оценка риска, а мера того, сколько из перечисленного ниже файл сообщает; рядом перечислено, какие карточки вошли и с каким весом, и чего в файле нет.',
     leakLevelLow: 'Файл сообщает мало',
-    leakLevelLowDesc: 'Метаданных почти нет; из перечисленного ниже в файле один-два факта или ни одного.',
     leakLevelMedium: 'Файл сообщает часть',
-    leakLevelMediumDesc:
-      'Несколько фактов из перечисленных ниже есть в файле, но ни точного места, ни устройства среди них нет или есть только одно из них.',
     leakLevelHigh: 'Файл сообщает многое',
-    leakLevelHighDesc: 'Большинство фактов ниже есть в файле, в том числе точное место или устройство.',
     leakLevelCritical: 'Файл сообщает почти всё',
-    leakLevelCriticalDesc:
-      'Почти всё из перечисленного ниже есть в файле: место, время, устройство и то, что видно в кадре.',
     // «When the photo was taken» card (timeProfile.ts)
     dayWeekend: 'выходной',
     dayWeekday: 'будний день',
@@ -1669,15 +1663,9 @@ export const messages = {
     leakIndexExplainBody:
       'Every fact in this section earns points for how much it narrows the circle: coordinates give more than a phone model. Points add up and are capped at 100. It is not a probability and not a risk rating but a measure of how much of what is listed below the file states; next to it are the cards that went in, their weight, and what the file does not carry.',
     leakLevelLow: 'The file says little',
-    leakLevelLowDesc: 'Almost no metadata; of the facts listed below the file holds one or two, or none.',
     leakLevelMedium: 'The file says some of it',
-    leakLevelMediumDesc:
-      'Several of the facts listed below are in the file, but not the exact place and the device together — one of them at most.',
     leakLevelHigh: 'The file says a lot',
-    leakLevelHighDesc: 'Most of the facts below are in the file, including the exact place or the device.',
     leakLevelCritical: 'The file says almost everything',
-    leakLevelCriticalDesc:
-      'Almost all of what is listed below is in the file: the place, the time, the device and what is in the frame.',
     // «When the photo was taken» card (timeProfile.ts)
     dayWeekend: 'weekend',
     dayWeekday: 'weekday',
@@ -2739,16 +2727,9 @@ export const messages = {
     leakIndexExplainBody:
       'Ushbu bo‘limdagi har bir fakt qidiruv doirasini qanchalik toraytirganiga qarab ball oladi: koordinatalar telefon modeliga qaraganda ko‘proq ball beradi. Ballar jamlanadi va maksimal 100 ball bilan cheklanadi. Bu ehtimollik yoki xavf darajasi emas, balki fayl quyida sanab o‘tilgan ma’lumotlarning qanchasini o‘z ichiga olganining o‘lchovidir; yonida qaysi kartochkalar qanday vazn bilan kiritilgani va faylda nimalar yo‘qligi sanab o‘tilgan.',
     leakLevelLow: 'Faylda ma’lumot kam',
-    leakLevelLowDesc:
-      'Metama’lumotlar deyarli yo‘q; quyida sanab o‘tilgan faktlardan faylda faqat bir-ikkitasi bor yoki umuman yo‘q.',
     leakLevelMedium: 'Faylda ayrim ma’lumotlar bor',
-    leakLevelMediumDesc:
-      'Quyida sanab o‘tilgan faktlardan bir nechtasi faylda bor, ammo ular orasida aniq joy ham, qurilma ham yo‘q yoki faqat bittasigina mavjud.',
     leakLevelHigh: 'Fayl ko‘p ma’lumot beradi',
-    leakLevelHighDesc: 'Quyidagi faktlarning aksariyati, jumladan, aniq joy yoki qurilma faylda mavjud.',
     leakLevelCritical: 'Fayl deyarli barcha ma’lumotni beradi',
-    leakLevelCriticalDesc:
-      'Quyida sanab o‘tilganlarning deyarli barchasi faylda bor: joy, vaqt, qurilma va kadrda ko‘ringan narsalar.',
     // «When the photo was taken» card (timeProfile.ts)
     dayWeekend: 'dam olish kuni',
     dayWeekday: 'ish kuni',
