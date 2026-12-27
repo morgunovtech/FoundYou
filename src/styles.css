@@ -1652,10 +1652,32 @@
 }
 
 @media (max-width: 640px) {
-  /* Three columns do not fit a phone: the table scrolls sideways inside its section. */
-  .fy-site-table {
+  /* Three columns do not fit a phone (Uzbek needs 385 px, Russian 356): the row's name takes a line
+     of its own and the two answers stand under it, in the two columns the head names. */
+  .fy-site-table,
+  .fy-site-table thead,
+  .fy-site-table tbody {
     display: block;
-    overflow-x: auto;
+  }
+
+  .fy-site-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fy-site-table thead th:first-child {
+    display: none;
+  }
+
+  .fy-site-table tbody th {
+    grid-column: 1 / -1;
+    width: auto;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .fy-site-table tbody td {
+    padding-top: 4px;
   }
 }
 

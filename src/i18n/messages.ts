@@ -615,13 +615,11 @@ export const messages = {
     leakLevelLow: 'Файл сообщает мало',
     leakLevelLowDesc: 'Метаданных почти нет; из перечисленного ниже в файле один-два факта или ни одного.',
     leakLevelMedium: 'Файл сообщает часть',
-    leakLevelMediumDesc:
-      'Несколько фактов из перечисленных ниже есть в файле, но ни точного места, ни устройства среди них нет или есть только одно из них.',
+    leakLevelMediumDesc: 'Несколько фактов из перечисленных ниже есть в файле.',
     leakLevelHigh: 'Файл сообщает многое',
-    leakLevelHighDesc: 'Большинство фактов ниже есть в файле, в том числе точное место или устройство.',
+    leakLevelHighDesc: 'Большинство фактов ниже есть в файле.',
     leakLevelCritical: 'Файл сообщает почти всё',
-    leakLevelCriticalDesc:
-      'Почти всё из перечисленного ниже есть в файле: место, время, устройство и то, что видно в кадре.',
+    leakLevelCriticalDesc: 'Почти всё из перечисленного ниже есть в файле.',
     // «When the photo was taken» card (timeProfile.ts)
     dayWeekend: 'выходной',
     dayWeekday: 'будний день',
@@ -1671,13 +1669,11 @@ export const messages = {
     leakLevelLow: 'The file says little',
     leakLevelLowDesc: 'Almost no metadata; of the facts listed below the file holds one or two, or none.',
     leakLevelMedium: 'The file says some of it',
-    leakLevelMediumDesc:
-      'Several of the facts listed below are in the file, but not the exact place and the device together — one of them at most.',
+    leakLevelMediumDesc: 'Several of the facts listed below are in the file.',
     leakLevelHigh: 'The file says a lot',
-    leakLevelHighDesc: 'Most of the facts below are in the file, including the exact place or the device.',
+    leakLevelHighDesc: 'Most of the facts below are in the file.',
     leakLevelCritical: 'The file says almost everything',
-    leakLevelCriticalDesc:
-      'Almost all of what is listed below is in the file: the place, the time, the device and what is in the frame.',
+    leakLevelCriticalDesc: 'Almost all of what is listed below is in the file.',
     // «When the photo was taken» card (timeProfile.ts)
     dayWeekend: 'weekend',
     dayWeekday: 'weekday',
@@ -2742,13 +2738,11 @@ export const messages = {
     leakLevelLowDesc:
       'Metama’lumotlar deyarli yo‘q; quyida sanab o‘tilgan faktlardan faylda faqat bir-ikkitasi bor yoki umuman yo‘q.',
     leakLevelMedium: 'Faylda ayrim ma’lumotlar bor',
-    leakLevelMediumDesc:
-      'Quyida sanab o‘tilgan faktlardan bir nechtasi faylda bor, ammo ular orasida aniq joy ham, qurilma ham yo‘q yoki faqat bittasigina mavjud.',
+    leakLevelMediumDesc: 'Quyida sanab o‘tilgan faktlardan bir nechtasi faylda bor.',
     leakLevelHigh: 'Fayl ko‘p ma’lumot beradi',
-    leakLevelHighDesc: 'Quyidagi faktlarning aksariyati, jumladan, aniq joy yoki qurilma faylda mavjud.',
+    leakLevelHighDesc: 'Quyidagi faktlarning aksariyati faylda mavjud.',
     leakLevelCritical: 'Fayl deyarli barcha ma’lumotni beradi',
-    leakLevelCriticalDesc:
-      'Quyida sanab o‘tilganlarning deyarli barchasi faylda bor: joy, vaqt, qurilma va kadrda ko‘ringan narsalar.',
+    leakLevelCriticalDesc: 'Quyida sanab o‘tilganlarning deyarli barchasi faylda bor.',
     // «When the photo was taken» card (timeProfile.ts)
     dayWeekend: 'dam olish kuni',
     dayWeekday: 'ish kuni',

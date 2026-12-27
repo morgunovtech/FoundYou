@@ -227,6 +227,21 @@ try {
   if ((await items.nth(1).getAttribute('aria-current')) !== 'true')
     fail('after the batch export the open photo is not the one the reader had open');
 
+  // The comparison table fits the narrowest phone in every language: the longest Uzbek words were cut off at its edge.
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const path of ['/', '/en/', '/uz/']) {
+    await page.goto(new URL(path, url).href);
+    const table = page.locator('.fy-site-table');
+    await table.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const cut = await table.evaluate((node) =>
+      [node, ...node.querySelectorAll('th, td')]
+        .filter((box) => box.scrollWidth > box.clientWidth)
+        .map((box) => box.textContent.trim().slice(0, 40))
+    );
+    if (cut.length > 0) fail(`the comparison table on ${path} does not fit 320 px: ${cut.join(' | ')}`);
+  }
+
   if (errors.length > 0) fail(`page errors: ${errors.join('; ')}`);
   if (consoleErrors.length > 0) fail(`console errors: ${consoleErrors.join(' | ')}`);
   console.log(
