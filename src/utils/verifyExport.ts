@@ -68,6 +68,19 @@ export async function countRemainingMetadata(blob: Blob): Promise<number | null>
   }
 }
 
+/** Whether EXIF asks for the picture to be turned or mirrored: Orientation 2–8, where 1 is «as stored». */
+async function turnedByMetadata(source: Blob): Promise<boolean> {
+  try {
+    // The whole file, not the Blob: exifr reads a Blob in chunks and may stop before a late segment.
+    const orientation = await exifr.orientation(await source.arrayBuffer());
+    return orientation != null && orientation >= 2 && orientation <= 8;
+  } catch (err) {
+    // Not known is not upright: the re-encode draws the photo the way the browser shows it.
+    console.warn('verify-orientation', err);
+    return true;
+  }
+}
+
 /**
  * The «metadata only» copy of a JPEG or PNG — the original picture bytes in a rewritten
  * container — or null when the file has to be re-encoded instead. Nothing but this rewrite
@@ -75,9 +88,13 @@ export async function countRemainingMetadata(blob: Blob): Promise<number | null>
  * both hold: the container was rewritten (`rewriteContainer`: the bytes are a JPEG or a PNG and
  * the walk reached the end of the picture) and its re-parse counts exactly 0 fields. A count
  * above 0 and a file that cannot be re-parsed are the same answer here: not this way.
+ *
+ * Nor does a photo that only its metadata turns upright (`turnedByMetadata`): a phone held
+ * vertically writes the picture lying down plus an Orientation tag, and a copy without the tag
+ * lies on its side. Keeping the tag would make «0 fields left» untrue, so the turn goes into the pixels.
  */
 export async function losslessCopy(source: Blob): Promise<Blob | null> {
   const copy = await rewriteContainer(source);
-  if (!copy) return null;
+  if (!copy || (await turnedByMetadata(source))) return null;
   return (await countRemainingMetadata(copy)) === 0 ? copy : null;
 }

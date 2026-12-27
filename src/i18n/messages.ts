@@ -1016,7 +1016,8 @@ export const messages = {
     siteModesRow2Meta: 'удаляются',
     siteModesRow2All: 'удаляются',
     siteModesRow3Name: 'Пиксели картинки',
-    siteModesRow3Meta: 'без изменений у JPEG и PNG; другие форматы перекодируются один раз с наивысшим качеством',
+    siteModesRow3Meta:
+      'без изменений у JPEG и PNG; другие форматы и снимки, повёрнутые отметкой в метаданных, перекодируются с наивысшим качеством',
     siteModesRow3All: 'перекодируются заново',
     siteModesRow4Name: 'Лица, текст, номера машин, коды, документы',
     siteModesRow4Meta: 'остаются',
@@ -2069,7 +2070,8 @@ export const messages = {
     siteModesRow2Meta: 'removed',
     siteModesRow2All: 'removed',
     siteModesRow3Name: 'The picture’s pixels',
-    siteModesRow3Meta: 'unchanged for JPEG and PNG; other formats are re-encoded once at the highest quality',
+    siteModesRow3Meta:
+      'unchanged for JPEG and PNG; other formats and photos turned by a metadata tag are re-encoded at the highest quality',
     siteModesRow3All: 're-encoded',
     siteModesRow4Name: 'Faces, text, licence plates, codes, documents',
     siteModesRow4Meta: 'kept',
@@ -3139,7 +3141,7 @@ export const messages = {
     siteModesRow2All: 'o‘chiriladi',
     siteModesRow3Name: 'Rasm piksellari',
     siteModesRow3Meta:
-      'JPEG va PNG formatlarida o‘zgarishsiz qoladi; boshqa formatlar esa eng yuqori sifatda bir marta qayta kodlanadi',
+      'JPEG va PNG formatlari o‘zgarishsiz qoladi; boshqa formatlar hamda metama’lumotlardagi belgi bo‘yicha burilgan suratlar eng yuqori sifatda qayta kodlanadi',
     siteModesRow3All: 'qaytadan kodlanadi',
     siteModesRow4Name: 'Yuzlar, matn, avtomobil raqamlari, kodlar, hujjatlar',
     siteModesRow4Meta: 'qoladi',

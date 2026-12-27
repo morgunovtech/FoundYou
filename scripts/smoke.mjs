@@ -26,7 +26,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
-/* global document */ // the `page.evaluate` callback below runs inside the browser page
+/* global document, Image */ // the `page.evaluate` callback below runs inside the browser page
 
 const url = process.env.SMOKE_URL ?? 'http://localhost:5173';
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -59,7 +59,7 @@ async function drawBaseJpeg(page) {
   return Buffer.from(dataUrl.split(',')[1], 'base64');
 }
 
-function buildFixture(baseJpeg) {
+function buildFixture(baseJpeg, extra = []) {
   const dir = mkdtempSync(join(tmpdir(), 'found-you-smoke-'));
   const base = join(dir, 'base.jpg');
   const out = join(dir, 'fixture.jpg');
@@ -70,7 +70,8 @@ function buildFixture(baseJpeg) {
     out,
     ...['--lat', '41.36123', '--lon', '69.92395', '--heading', '312', '--speed', '0.4'],
     ...['--offset', '+05:00', '--gps-time', '08:20:03', '--make', 'Apple', '--model', 'iPhone 15 Pro'],
-    ...['--software', '17.6', '--samsung-mcc', '434']
+    ...['--software', '17.6', '--samsung-mcc', '434'],
+    ...extra
   ];
   const result = spawnSync(process.execPath, args, { encoding: 'utf8' });
   if (result.status !== 0) fail(`fixture script: ${result.stderr || result.stdout}`);
@@ -178,6 +179,30 @@ try {
   const fullText = (await verify.textContent()) ?? '';
   if (!/осталось 0|0 left|0 ta|0 qoldi/.test(fullText))
     fail(`unexpected verification text after «apply all»: ${fullText}`);
+
+  // A portrait phone photo: stored lying down, turned upright by Orientation 6 alone. «Metadata only»
+  // drops the tag, so the turn has to be in the pixels of the copy: 480×640, not 640×480.
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'IMG_0043.jpg',
+    mimeType: 'image/jpeg',
+    buffer: buildFixture(baseJpeg, ['--orientation', '6'])
+  });
+  await verify.waitFor({ state: 'hidden' });
+  await page.locator('#sec-cleanup').waitFor();
+  await page.locator('[data-smoke="metadata-only"]').click();
+  const turnedDownload = page.waitForEvent('download');
+  await page.locator('[data-smoke="download"]').click();
+  const turnedPath = await (await turnedDownload).path();
+  if (!turnedPath) fail('no download path for the portrait photo');
+  const turned = readFileSync(turnedPath);
+  if (turned.includes(Buffer.from('Exif\0\0', 'latin1'))) fail('an Exif segment survived in the portrait photo');
+  const turnedSize = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/jpeg;base64,${base64}`;
+    await image.decode();
+    return `${image.naturalWidth}x${image.naturalHeight}`;
+  }, turned.toString('base64'));
+  if (turnedSize !== '480x640') fail(`the copy of a portrait photo is ${turnedSize} instead of 480x640`);
 
   // A batch: the photo with EXIF and the bare JPEG it was made from. The strip appears, the first
   // photo is open, a click opens the second. «Metadata only» with «all photos» then walks both

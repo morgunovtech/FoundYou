@@ -355,9 +355,12 @@ const CleanupDownloadBlockInner: React.FC<CleanupDownloadBlockProps> = ({
     if (!fileInfo || !finalDimensions) {
       return t('emptyValue');
     }
-    const before = `${fileInfo.width}×${fileInfo.height}`;
+    // The size of the photo itself: a large HEIC is opened already scaled to what the device can write.
+    const width = fileInfo.originalWidth ?? fileInfo.width;
+    const height = fileInfo.originalHeight ?? fileInfo.height;
+    const before = `${width}×${height}`;
     const after = `${finalDimensions.width}×${finalDimensions.height}`;
-    if (fileInfo.width === finalDimensions.width && fileInfo.height === finalDimensions.height) {
+    if (width === finalDimensions.width && height === finalDimensions.height) {
       return t('privacyDiffResolutionSame', { value: before });
     }
     return t('privacyDiffResolutionChanged', { before, after });

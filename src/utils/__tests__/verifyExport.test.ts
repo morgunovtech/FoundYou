@@ -54,25 +54,27 @@ const DQT = segment(0xdb, [0, ...new Array(64).fill(1)]);
 const SOF = segment(0xc0, [8, 0, 1, 0, 1, 1, 1, 0x11, 0]);
 const SOS = segment(0xda, [1, 1, 0, 0, 63, 0]);
 const SCAN = [0x12, 0x34, 0xff, 0x00, 0x56, 0xff, 0xd9];
-/** APP1 with a little-endian TIFF: IFD0 holds Orientation and a 4-byte Make. */
-const EXIF = segment(0xe1, [
-  ...ascii('Exif\0\0'),
-  ...ascii('II'),
-  0x2a,
-  0,
-  8,
-  0,
-  0,
-  0,
-  2,
-  0,
-  ...[0x0f, 0x01, 2, 0, 4, 0, 0, 0, ...ascii('Abc'), 0],
-  ...[0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0],
-  0,
-  0,
-  0,
-  0
-]);
+/** APP1 with a little-endian TIFF: IFD0 holds a 4-byte Make and the Orientation given. */
+const exifWithOrientation = (orientation: number) =>
+  segment(0xe1, [
+    ...ascii('Exif\0\0'),
+    ...ascii('II'),
+    0x2a,
+    0,
+    8,
+    0,
+    0,
+    0,
+    2,
+    0,
+    ...[0x0f, 0x01, 2, 0, 4, 0, 0, 0, ...ascii('Abc'), 0],
+    ...[0x12, 0x01, 3, 0, 1, 0, 0, 0, orientation, 0, 0, 0],
+    0,
+    0,
+    0,
+    0
+  ]);
+const EXIF = exifWithOrientation(1);
 const jpeg = (...parts: number[][]) => new Uint8Array([0xff, 0xd8, ...parts.flat()]);
 
 /* ── the count ─────────────────────────────────────────────── */
@@ -159,6 +161,20 @@ describe('losslessCopy', () => {
     const bytes = new Uint8Array(await copy!.arrayBuffer());
     expect(String.fromCharCode(...bytes)).not.toContain('Jane Doe');
     expect(bytes.length).toBe(cut.length - AUTHOR.length - COMMENT.length);
+  });
+
+  it('a JPEG stored turned or mirrored is not copied: without its Orientation it would lie on its side', async () => {
+    for (const orientation of [2, 3, 4, 5, 6, 7, 8]) {
+      const photo = new Blob([jpeg(JFIF, exifWithOrientation(orientation), DQT, SOF, SOS, SCAN)]);
+      expect(await losslessCopy(photo), `Orientation ${orientation}`).toBeNull();
+    }
+  });
+
+  it('an Orientation the specification does not define turns nothing: the copy keeps its bytes', async () => {
+    for (const orientation of [0, 9]) {
+      const photo = new Blob([jpeg(JFIF, exifWithOrientation(orientation), DQT, SOF, SOS, SCAN)]);
+      expect(await losslessCopy(photo), `Orientation ${orientation}`).not.toBeNull();
+    }
   });
 
   it('answers null — re-encode instead — for what was not rewritten', async () => {

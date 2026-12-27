@@ -42,7 +42,7 @@ Not tested: Safari and a real phone.
 - **The place:** nearby places, public holidays, mapped surveillance cameras, a map, and a sketch of where the camera pointed. «Is this where you live?» adds up the signs for and against and is marked as a hypothesis.
 - **Leak index:** a number from 0 to 100 with the facts and weights behind it, and the index the clean copy would have.
 - **Documents and contacts in the text:** card numbers, IBANs, passport machine-readable zones, phone numbers, e-mail addresses and account names.
-- **Cleanup presets:** "Metadata only" keeps the pixels of a JPEG or PNG as they are when the file can be rewritten safely, and re-encodes it otherwise. "Apply all" also blurs what was found and weakens the camera sensor fingerprint, except in PNG files and screenshots.
+- **Cleanup presets:** "Metadata only" keeps the pixels of a JPEG or PNG as they are when the file can be rewritten safely, and re-encodes it otherwise (a portrait phone JPEG is one such case: its turn is written in the metadata). "Apply all" also blurs what was found and weakens the camera sensor fingerprint, except in PNG files and screenshots.
 - **Other cleanup options:** mirror, downscale, your own watermark, output format and quality. Where the browser can share files, the copy goes straight to the share sheet.
 - **Languages and themes:** Russian, English and Uzbek; light, dark, auto and high contrast.
 - **How the Uzbek is made:** machine-translated from the Russian by Tilmoch, an Uzbek startup; `/uz/` says so under the intro.
