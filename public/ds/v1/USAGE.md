@@ -442,8 +442,10 @@ and updates the manifest; the consumer's `.github/workflows/ds-sync.yml` runs
 it weekly and opens a PR when anything changed, so a change here reaches
 every copy as a PR within a week (or at once: run the workflow by hand). A PR
 that moves only this guide merges by itself once the consumer's required
-checks pass; any other waits for a human. The hash algorithm is therefore part of this layer's contract: keep
-`?v=` at `sha1[:8]`.
+checks pass; any other waits for a human. GitHub does not run the checks of a
+PR its own robot opened until somebody starts them, unless the consumer has a
+`DS_SYNC_TOKEN` to open the PR with. The hash algorithm is part of this
+layer's contract: keep `?v=` at `sha1[:8]`.
 
 A copy of `fonts.css` goes with every font file it names. The manifest lists
 files one by one, so a face added here does not reach a copy by itself: since
@@ -456,8 +458,8 @@ there.
 
 A service keeps copies: its page then stands when this origin does not answer,
 and this origin does not see its visitors (Found You from the start,
-Fingerprint since its 4.8.0). A service that still links this origin directly
-(Good Pass, for one) pins the same `?v=` values in its HTML. A pin is a cache key, not a version: the
+Fingerprint since its 4.8.0, Good Pass since its 1.14.0). A page that links
+this origin directly pins the same `?v=` values in its HTML. A pin is a cache key, not a version: the
 origin ignores the query and answers with the file of the current deployment,
 and the edge keeps that answer under the pinned address for as long as its
 cache holds it. So an old pin is not a frozen version: it serves whatever the
