@@ -440,8 +440,9 @@ into `?v=`, so an entry reads «synced to `tokens.css` `fa7fc139`»:
 half-done sync fails it. `--write` fetches every listed file from the origin
 and updates the manifest; the consumer's `.github/workflows/ds-sync.yml` runs
 it weekly and opens a PR when anything changed, so a change here reaches
-every copy as a reviewable PR within a week (or at once: run the workflow by
-hand). The hash algorithm is therefore part of this layer's contract: keep
+every copy as a PR within a week (or at once: run the workflow by hand). A PR
+that moves only this guide merges by itself once the consumer's required
+checks pass; any other waits for a human. The hash algorithm is therefore part of this layer's contract: keep
 `?v=` at `sha1[:8]`.
 
 A copy of `fonts.css` goes with every font file it names. The manifest lists
@@ -453,8 +454,10 @@ face only where a text is set in it, so a service with no italics shows no
 difference; one that sets an `<em>` without the file gets the system font
 there.
 
-The services that link this origin directly (Fingerprint, for one) pin the
-same `?v=` values in their HTML. A pin is a cache key, not a version: the
+A service keeps copies: its page then stands when this origin does not answer,
+and this origin does not see its visitors (Found You from the start,
+Fingerprint since its 4.8.0). A service that still links this origin directly
+(Good Pass, for one) pins the same `?v=` values in its HTML. A pin is a cache key, not a version: the
 origin ignores the query and answers with the file of the current deployment,
 and the edge keeps that answer under the pinned address for as long as its
 cache holds it. So an old pin is not a frozen version: it serves whatever the
