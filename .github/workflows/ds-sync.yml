@@ -6,9 +6,10 @@
 # https://s.morgunov.tech (scripts/ds-sync.mjs --write, the manifest is
 # ds.json). When anything changed, the run pushes the branch `ds-sync` (its
 # own branch: a force-push replaces a stale unmerged sync) and opens one PR. A
-# human merges it: the page changes its look or its server code. CI checks the
-# copies on every PR (ds-sync.mjs --check), so a hand edit of one fails the
-# build.
+# human merges it: the page changes its look or its server code; a PR that moves
+# only the layer's guide (USAGE.md) merges by itself once the required checks
+# pass. CI checks the copies on every PR (ds-sync.mjs --check), so a hand edit
+# of one fails the build.
 #
 # Prerequisites, either one: the repository setting «Allow GitHub Actions to
 # create and approve pull requests» (Settings → Actions → General → Workflow
@@ -30,6 +31,6 @@ permissions:
 
 jobs:
   sync:
-    uses: morgunovtech/ci/.github/workflows/ds-sync.yml@34cd7665a4347d0c2c69411bf2c4168477c91638 # v0.4.2
+    uses: morgunovtech/ci/.github/workflows/ds-sync.yml@3352eafdfc32e6ed95a6d62c8efe5c64a8cd7ab2 # v0.7.0
     secrets:
       DS_SYNC_TOKEN: ${{ secrets.DS_SYNC_TOKEN }}
