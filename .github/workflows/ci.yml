@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: morgunovtech/ci/secrets@34cd7665a4347d0c2c69411bf2c4168477c91638 # v0.4.2
+      - uses: morgunovtech/ci/secrets@3352eafdfc32e6ed95a6d62c8efe5c64a8cd7ab2 # v0.7.0
 
   verify:
     name: lint · typecheck · test · build
