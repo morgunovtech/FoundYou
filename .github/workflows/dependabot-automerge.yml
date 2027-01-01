@@ -15,4 +15,4 @@ permissions:
 
 jobs:
   automerge:
-    uses: morgunovtech/ci/.github/workflows/dependabot-automerge.yml@fd9c65a9f3fed98efc1a74e10c7a7a4a436b500f # v0.5.0
+    uses: morgunovtech/ci/.github/workflows/dependabot-automerge.yml@3352eafdfc32e6ed95a6d62c8efe5c64a8cd7ab2 # v0.7.0
